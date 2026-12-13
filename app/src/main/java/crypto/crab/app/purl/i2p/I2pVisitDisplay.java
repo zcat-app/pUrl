@@ -30,6 +30,24 @@ public final class I2pVisitDisplay {
             default -> Phase.UNKNOWN;
         };
     }
+    // Router checks can recur and cached peers can bypass a download. Report
+    // prerequisites proved by this observation, never a count of earlier phases.
+    static int waitStep(I2pGenerationOwner.Snapshot snapshot, String stage) {
+        return switch (phase(snapshot, stage)) {
+            case NONE -> 0;
+            case UNKNOWN -> R.string.i2p_phase_unknown;
+            case PRIVATE_WORKER -> R.string.wait_i2p_worker;
+            case ROUTER_STATE -> "starting-router".equals(stage) ? R.string.wait_i2p_start : R.string.i2p_phase_router_state;
+            case NAMING -> R.string.i2p_phase_naming;
+            case BOOTSTRAP -> R.string.wait_i2p_peers;
+            case CACHED_PEERS -> R.string.wait_i2p_cached;
+            case PEERS -> R.string.wait_i2p_check;
+            case CLIENT -> R.string.wait_i2p_client;
+            case TUNNELS -> R.string.wait_i2p_tunnels;
+            case VIEWER -> R.string.wait_i2p_viewer;
+        };
+    }
+
     /** Observed progress for the check list: index of the current step, 6 when the engine route is ready, -1 when unknown/inactive. */
     static int step(I2pGenerationOwner.Snapshot observed, String stage) {
         return switch (phase(observed, stage)) {

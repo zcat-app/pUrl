@@ -21,11 +21,13 @@
     <string name="i2p_visit_destination_label">Destino · %1$s</string>
     <string name="i2p_visit_names_count">Nombres de confianza: %1$d · lista local; nunca inicia I2P.</string>
     <string name="i2p_confirm_title">Visita mediante I2P</string>
-    <string name="i2p_confirm_resources">I2P consume datos y batería al conectar y navegar. Esta versión requiere una red sin medición y que pURL esté en primer plano.</string>
-    <string name="i2p_confirm_session_end">La sesión termina si pURL deja de estar en primer plano, se bloquea el dispositivo o la red cambia o deja de estar disponible.</string>
+    <string name="i2p_confirm_resources">Conectarse y navegar por I2P consume datos y batería. Mantén pURL en primer plano en una red sin medición.</string>
+    <string name="i2p_confirm_session_end">La sesión termina al salir de pURL, bloquear el dispositivo, perder la red o cambiar de red.</string>
     <string name="i2p_confirm_return">Al volver, pulsa el botón «%1$s» y luego el botón «%2$s».</string>
-    <string name="i2p_confirm_identity">Identidad del router</string>
-    <string name="i2p_confirm_identity_label">Crear la primera identidad persistente del router</string>
-    <string name="i2p_confirm_identity_use">Solo se crea una identidad si aún no existe ninguna. Deja la casilla sin marcar para usar la identidad existente.</string>
+    <string name="i2p_confirm_identity">Configuración inicial</string>
+    <string name="i2p_confirm_identity_label">Crear mi identidad de I2P</string>
+    <string name="i2p_confirm_identity_use">Marca la casilla para continuar. pURL guarda tu identidad en este dispositivo para futuras visitas por I2P.</string>
     <string name="i2p_confirm_identity_limits">Esta opción nunca restablece, sustituye ni repara una identidad existente o ambigua.</string>
+    <string name="i2p_confirm_open_together">«%1$s» abre esta página una vez al conectarse.</string>
+    <string name="i2p_confirm_open_separate">«%1$s» solo conecta. Elige «%2$s» para abrir la página.</string>
 </resources>

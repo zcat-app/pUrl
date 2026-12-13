@@ -1,11 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <item type="id" name="viewer_connect_and_open" />
+    <item type="id" name="viewer_connect_only" />
     <string name="viewer_connect_and_open">Connect and open</string>
     <string name="viewer_start_destination_route">Destination and route</string>
     <string name="viewer_start_route_label">Route through %1$s</string>
-    <string name="viewer_start_opening">Opening the page</string>
-    <string name="viewer_start_open_separate">The “%1$s” button prepares the route. Use the “%2$s” button to open the page.</string>
-    <string name="viewer_start_open_together">The “%1$s” button opens this page once when the route is ready.</string>
+    <string name="viewer_start_open_together">The “%1$s” button opens this page once when ready.</string>
     <string name="viewer_start_conditions">Connection conditions</string>
+    <item type="id" name="viewer_start_details" />
+    <string name="viewer_start_more">Advanced</string>
+    <string name="viewer_connect_only">Connect only</string>
+    <string name="viewer_connect_without_opening">Connect without opening the website</string>
+    <string name="viewer_connect_only_benefit">Check the connection first. Use the “%1$s” button later to contact the site.</string>
+    <string name="i2p_start_limits">Connection limits</string>
+    <string name="i2p_start_technical">pURL tries to connect for up to 10 minutes.</string>
+    <string name="i2p_start_session">You can browse for up to 30 minutes once connected. The session always ends within 40 minutes of starting.</string>
+    <string name="i2p_start_identity">Your I2P identity</string>
+    <string name="nym_start_connection">How Nym connects</string>
+    <string name="nym_start_technical">The entry node is your first stop on the Nym network.</string>
+    <string name="nym_start_exit">The public exit node connects to the website for you.</string>
+    <string name="start_store_identity">pURL saves this identity on your device for future visits.</string>
+    <string name="start_saved_identity">Using your saved I2P identity</string>
+    <string name="start_more_below">More below</string>
+    <string name="start_back_to_top">Back to top</string>
+    <string name="start_check_identity">Check “%1$s” to continue.</string>
+    <string name="start_open_later">Connect now. Open the site later.</string>
+    <string name="start_auto_open">If connected in time, pURL opens this page once.</string>
+    <string name="start_keep_open">Keep pURL open</string>
+    <string name="start_unmetered">Use an unmetered network</string>
+    <string name="start_data">Connecting and browsing use data and battery.</string>
+    <string name="start_android">What Android may see</string>
+    <string name="start_nym_network">Use a verified, unmetered network. Nym can use data even when idle.</string>
+    <string name="start_who">Who sees site names?</string>
+    <string name="start_resolver">%1$s sees names sent through Nym. pURL checks the replies and trusts the exit node to use the chosen address.</string>
+    <string name="start_bypass">What may bypass Nym?</string>
+    <string name="start_nym_privacy">In tests, browser hints used Android’s DNS. Safe Browsing and system routes are unverified. Other apps can use the local Nym connection.</string>
+    <string name="start_i2p_lifetime">The visit ends if you leave pURL, lock your phone, or lose or switch networks. To return, start again and use the “%1$s” button.</string>
+    <string name="start_i2p_dns">Page hints can send site names to Android’s DNS service outside I2P, even with scripts off.</string>
 </resources>

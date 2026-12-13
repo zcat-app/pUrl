@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_address_add">Добавить этот адрес</string>
+    <string name="i2p_address_missing">Для этого имени нет доверенного адреса. Введите полный адрес из надёжного источника и проверьте его перед подтверждением.</string>
+    <string name="i2p_addresses_busy">Локальный список адресов занят. Завершите редактирование и обновите список.</string>
+    <string name="i2p_addresses_refresh">Перед повторной попыткой обновите локальный список адресов.</string>
+    <string name="i2p_check_local">Проверка сохранённого идентификатора и адресов</string>
+    <string name="i2p_check_before_network">Подключение к сети ещё не началось.</string>
+    <string name="i2p_not_connected">I2P не запущен. Для подключения нажмите кнопку «Запустить».</string>
+    <string name="i2p_first_use_blocked">Список адресов I2P отсутствует. Возможно, сохранились данные маршрутизатора, поэтому pURL не может создать новый список.</string>
+    <string name="i2p_check_network_changed">Сеть изменилась или недоступна. I2P не запущен. Повторите попытку в безлимитной сети.</string>
+    <string name="i2p_check_timeout">Локальная проверка достигла лимита в десять минут. I2P не запущен.</string>
+    <string name="i2p_check_preparing">Подготовка I2P</string>
+    <string name="i2p_check_still">Подготовка I2P продолжается</string>
+    <string name="i2p_check_running">Локальная проверка ещё идёт. Её можно отменить в любой момент.</string>
+    <string name="i2p_check_expired">Время для автоматического открытия истекло. Проверка продолжается. Её можно отменить.</string>
+    <string name="i2p_check_long">Проверка занимает больше времени. Её по-прежнему можно отменить.</string>
+</resources>

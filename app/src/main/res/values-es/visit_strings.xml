@@ -39,7 +39,7 @@
   <string name="visit_help_invalid_route">Los enlaces onion e I2P no compatibles no pueden abrirse directamente ni en otro navegador.</string>
   <string name="visit_help_i2p_steps"><b>«Abrir»</b> muestra la pantalla I2P.\n<b>«Iniciar»</b> conecta tras la confirmación.\n<b>«Cargar»</b> abre la página. Si <b>«Cargar»</b> está disponible, úsalo directamente.</string>
   <string name="visit_help_i2p_name">Un nombre de sitio .i2p necesita tener guardada su dirección I2P. La lista está en <b>«Herramientas»</b> → <b>«Direcciones I2P»</b>.</string>
-  <string name="visit_help_i2p_b32">Una dirección .b32.i2p no necesita un nombre guardado. El sitio puede seguir sin estar disponible.</string>
+  <string name="visit_help_i2p_b32">Una dirección .b32.i2p completa no necesita un nombre guardado. La primera vez, pURL crea una lista local vacía antes de pedir permiso para conectarse. El sitio podría no estar disponible.</string>
   <string name="visit_help_i2p_session"><b>«Detener»</b> desconecta I2P en todo pURL. Las páginas y los formularios nunca se reenvían automáticamente.</string>
   <string name="visit_help_onion">Este enlace necesita Tor. <b>«Abrir»</b> pide confirmación si hay que iniciar Tor; nunca cambia a <b>«Directa»</b>.</string>
   <string name="visit_help_tor"><b>«Abrir»</b> muestra la página dentro de pURL mediante Tor. La elección se aplica solo a este enlace; la opción predeterminada no cambia.</string>

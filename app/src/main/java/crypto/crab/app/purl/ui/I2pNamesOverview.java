@@ -338,7 +338,7 @@ final class I2pNamesOverview extends LinearLayout {
                 var role = good ? I2pNamesViews.ZorroRole.DONE : info && message != R.string.i2p_names_busy
                         ? I2pNamesViews.ZorroRole.INFO : I2pNamesViews.ZorroRole.LIMIT;
                 if (message == R.string.i2p_names_corrupt || message == R.string.i2p_names_ambiguous
-                        || message == R.string.i2p_names_unavailable) role = I2pNamesViews.ZorroRole.ERROR;
+                        || message == R.string.i2p_first_use_blocked || message == R.string.i2p_names_unavailable) role = I2pNamesViews.ZorroRole.ERROR;
                 zorroStatus.setRole(role);
             } else {
                 view.setBackground(I2pNamesViews.rounded(getContext(), info || good ? R.color.b_primary_soft : R.color.b_error_container, 12));

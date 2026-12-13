@@ -4,11 +4,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -46,6 +44,15 @@ public final class NymVisitActivity extends WebActivity {
     private record InitialOpen(NymVisitController session, String destination) { }
     private boolean mayOfferInitialOpen;
     private InitialOpen initialOpen;
+    private boolean displayingInitialOpen;
+
+    @Override protected boolean pendingVisitOpen() {
+        return displayingInitialOpen && !loadInterrupted;
+    }
+
+    @Override protected void cancelVisitPreparation() {
+        if (stop != null && stop.isEnabled()) stop.performClick();
+    }
     private NymDestinationPolicy.CredentialLink initialLink;
     private String confirmedDestination;
     private volatile NymVisitController controller;
@@ -219,41 +226,26 @@ public final class NymVisitActivity extends WebActivity {
         final var pending = pendingStart;
         final boolean offer = mayOfferInitialOpen;
         final boolean zorro = isZorro(this);
-        final var body = new LinearLayout(this);
-        body.setOrientation(LinearLayout.VERTICAL);
-        final var destination = startText(offer ? pending.display() : getString(R.string.nym_confirm_start, pending.display(), "").strip());
-        destination.setId(R.id.nym_start_destination);
-        final LinearLayout nodes;
-        if (offer) {
-            ViewerStartChoice.destination(body, zorro, destination, R.string.nym_route_name);
-            ViewerStartChoice.opening(body, zorro, R.string.nym_start, R.string.nym_load);
-            nodes = ViewerStartChoice.section(body, zorro, R.string.nym_start_nodes);
-        } else {
-            body.addView(destination);
-            nodes = body;
-        }
-        final var configuration = getResources().getConfiguration();
-        final boolean stackNodes = offer && configuration.screenWidthDp <= 320 && configuration.fontScale >= 2f;
-        final var entry = startChoice(nodes, stackNodes, getString(R.string.nym_entry_summary,
+        final var choice = new ViewerStartChoice(this, zorro, R.string.nym_start_title,
+                R.id.nym_start_destination, pending.display());
+        final var nodes = choice.card();
+        final var entry = choice.node(nodes, getString(R.string.nym_entry_summary,
                 NymEntryPicker.choiceSummary(this, pending.gateway())), R.id.nym_start_entry_summary,
                 R.id.nym_start_change_entry, R.string.nym_entry_change_description);
-        final var exit = startChoice(nodes, stackNodes, NymExitPicker.summary(this, pending.requester(), pending.profile()),
+        final var exit = choice.node(nodes, NymExitPicker.summary(this, pending.requester(), pending.profile()),
                 R.id.nym_start_exit_summary, R.id.nym_start_change_exit, R.string.nym_exit_change_description);
-
-        if (offer) addStartDisclosures(body, zorro, pending.profile());
-        else {
-            final var details = startText(detailsFor(pending.profile()));
-            details.setId(R.id.nym_start_disclosure);
-            body.addView(details);
+        final var network = choice.card();
+        choice.info(network, R.drawable.b_ic_wifi, R.string.start_keep_open, getText(R.string.start_nym_network));
+        final var profile = pending.profile();
+        if (profile != null) {
+            final var resolver = profile.resolver();
+            choice.info(network, R.drawable.b_ic_shield, R.string.start_who,
+                    resolver == NymRequesterPolicy.Resolver.REQUESTER ? getString(R.string.nym_start_requester_resolves)
+                            : getString(R.string.start_resolver, resolver.endpoint.host())).setId(R.id.nym_start_disclosure);
         }
-        final var scroll = new ScrollView(this);
-        scroll.addView(body);
-        final var dialog = new AlertDialog.Builder(this, zorro ? R.style.E_Dialog_Pinned : R.style.B_Dialog_Pinned)
-                .setTitle(offer ? R.string.nym_start_title : R.string.nym_start)
-                .setView(scroll)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.nym_start, (owner, which) -> acceptStart(owner, pending, false))
-                .create();
+        choice.info(network, R.drawable.b_ic_warning, R.string.start_bypass, getText(R.string.start_nym_privacy));
+        choice.nymDetails(offer);
+        final var dialog = choice.dialog(R.string.nym_start);
         entry.setOnClickListener(view -> chooseSessionNode(pending, dialog, true));
         exit.setOnClickListener(view -> chooseSessionNode(pending, dialog, false));
         confirmation = dialog;
@@ -263,62 +255,9 @@ public final class NymVisitActivity extends WebActivity {
             pendingStart = null;
         });
         ScreenCapturePolicy.showDialog(dialog, this);
-        ViewerPresentation.adaptDialog(dialog, this);
-        if (zorro) ViewerPresentation.actionsDivider(dialog);
         final boolean enabled = mayStart(pending.profile())
                 && (pending.gateway() == null || NymEntryCatalog.validIdentity(pending.gateway()));
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(enabled);
-        if (offer) ViewerStartChoice.add(dialog, zorro, enabled, () -> acceptStart(dialog, pending, true));
-    }
-
-    private void addStartDisclosures(LinearLayout body, boolean zorro, NymRequesterPolicy.Profile profile) {
-        final var network = ViewerStartChoice.section(body, zorro, R.string.viewer_start_conditions);
-        ViewerStartChoice.text(network, zorro, R.string.nym_start_network);
-        ViewerStartChoice.text(network, zorro, R.string.nym_start_idle);
-        if (profile != null) {
-            final var dns = ViewerStartChoice.section(body, zorro, R.string.nym_start_dns);
-            final var resolver = profile.resolver();
-            final TextView summary;
-            if (resolver == NymRequesterPolicy.Resolver.REQUESTER) {
-                summary = ViewerStartChoice.text(dns, zorro, R.string.nym_start_requester_resolves);
-            } else {
-                summary = ViewerStartChoice.text(dns, zorro, getString(R.string.nym_start_managed_lookup, resolver.endpoint.host()));
-                ViewerStartChoice.text(dns, zorro, R.string.nym_start_resolver_visibility);
-            }
-            summary.setId(R.id.nym_start_disclosure);
-        }
-        final var privacy = ViewerStartChoice.section(body, zorro, R.string.nym_start_privacy);
-        ViewerStartChoice.text(privacy, zorro, R.string.nym_start_dns_hints);
-        ViewerStartChoice.text(privacy, zorro, R.string.nym_start_system_routes);
-        ViewerStartChoice.text(privacy, zorro, R.string.nym_start_local_interface);
-    }
-
-    private TextView startChoice(LinearLayout body, boolean stack, String label, int summaryId, int changeId, int description) {
-        final var row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        if (stack) row.setOrientation(LinearLayout.VERTICAL);
-        final var summary = startText(label);
-        summary.setId(summaryId);
-        summary.setPaddingRelative(0, 0, dp(12), 0);
-        row.addView(summary, stack ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
-        final var change = ViewerPresentation.detailsLink(this, isZorro(this));
-        change.setId(changeId);
-        change.setText(R.string.nym_exit_change);
-        change.setContentDescription(getString(description));
-        final var action = new LinearLayout.LayoutParams(-2, -2);
-        if (stack) action.gravity = Gravity.END;
-        row.addView(change, action);
-        body.addView(row);
-        return change;
-    }
-
-    private TextView startText(String label) {
-        final var text = new TextView(this);
-        text.setText(label);
-        text.setTextSize(16);
-        text.setLineSpacing(0, 1.15f);
-        text.setPaddingRelative(0, dp(6), 0, dp(8));
-        return text;
+        choice.bind(dialog, enabled, open -> acceptStart(dialog, pending, open));
     }
 
     private int dp(int value) {
@@ -399,6 +338,7 @@ public final class NymVisitActivity extends WebActivity {
         try {
             controller = NymVisitController.start(this, destination, nymInitialLink(destination), profile, gateway, this::changed);
             confirmedDestination = destination;
+            displayingInitialOpen = open;
             if (open) {
                 loadInterrupted = false;
                 initialOpen = new InitialOpen(controller, destination);
@@ -576,12 +516,16 @@ public final class NymVisitActivity extends WebActivity {
         initialOpen = null; // Only the original controller's first acquisition can use this decision.
         current.acquireRenderer(view, new NativeFormProxyCoordinator.RouteCallback() {
             @Override public void acquired(NativeFormProxyCoordinator.RouteLease lease) {
+                if (current == controller) displayingInitialOpen = false;
                 callback.acquired(lease);
                 if (pending != null && pending.session() == controller && pending.session() == current
                         && view == getWebView() && !loadInterrupted && pending.destination().equals(confirmedDestination)) load(true);
                 render();
             }
-            @Override public void failed(NativeFormProxyCoordinator.Failure failure) { callback.failed(failure); }
+            @Override public void failed(NativeFormProxyCoordinator.Failure failure) {
+                if (current == controller) displayingInitialOpen = false;
+                callback.failed(failure);
+            }
             @Override public void invalidated(NativeFormProxyCoordinator.Failure failure) { callback.invalidated(failure); }
         });
     }
@@ -624,6 +568,13 @@ public final class NymVisitActivity extends WebActivity {
         return resolutionFor(presentedProfile());
     }
 
+    @Override protected String nymResolverHost() {
+        final var profile = presentedProfile();
+        if (profile == null) return null;
+        final var resolver = profile.resolver();
+        return resolver == NymRequesterPolicy.Resolver.REQUESTER ? "" : resolver.endpoint.host();
+    }
+
     @Override protected String nymResolverSummary() {
         final var profile = presentedProfile();
         if (profile == null) return super.nymResolverSummary();
@@ -634,17 +585,12 @@ public final class NymVisitActivity extends WebActivity {
         };
     }
 
-    private String detailsFor(NymRequesterPolicy.Profile profile) {
-        final String basics = super.nymDetailsText();
-        final String resolution = resolutionFor(profile);
-        return resolution.isEmpty() ? basics : resolution + "\n\n" + basics;
-    }
-
     private String resolutionFor(NymRequesterPolicy.Profile profile) {
         if (profile == null) return "";
         final var resolver = profile.resolver();
         return resolver == NymRequesterPolicy.Resolver.REQUESTER
-                ? getString(R.string.nym_requester_resolution_details)
-                : getString(R.string.nym_managed_resolution_details, resolver.endpoint.host());
+                ? getString(R.string.nym_start_requester_resolves)
+                : getString(R.string.nym_start_managed_lookup, resolver.endpoint.host()) + " "
+                        + getString(R.string.nym_start_resolver_visibility);
     }
 }

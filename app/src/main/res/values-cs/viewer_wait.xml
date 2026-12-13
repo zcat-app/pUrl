@@ -1,0 +1,32 @@
+<resources>
+    <string-array name="viewer_wait_route">
+        <item>Připojování…</item>
+        <item>Stále se připojujeme…</item>
+        <item>Připojení může chvíli trvat</item>
+        <item>Čekáme na připojení</item>
+        <item>Stále se zkoušíme připojit</item>
+    </string-array>
+    <string-array name="viewer_wait_page">
+        <item>@string/viewer_opening</item>
+        <item>Načítání stránky…</item>
+        <item>Načítání může chvíli trvat</item>
+        <item>@string/viewer_slow_load</item>
+        <item>Stránka se stále načítá</item>
+        <item>Čekáme na stránku</item>
+    </string-array>
+    <string name="wait_tor_start">Spouští se Tor</string>
+    <string name="wait_tor_check">Tor běží. Ověřuje se připojení</string>
+    <string name="wait_tor_viewer">Připojení k Toru ověřeno. Připravuje se prohlížeč</string>
+    <string name="wait_tor_page">Trasa přes Tor je připravena</string>
+    <string name="wait_i2p_worker">I2P se spouští v samostatném procesu</string>
+    <string name="wait_i2p_start">Spouští se směrovač I2P</string>
+    <string name="wait_i2p_peers">Směrovač běží. Ověřují se údaje o uzlech I2P</string>
+    <string name="wait_i2p_cached">Používají se uložené uzly I2P</string>
+    <string name="wait_i2p_check">Ověřuje se počet uzlů I2P</string>
+    <string name="wait_i2p_client">Uzly nalezeny. Připojuje se klient I2P</string>
+    <string name="wait_i2p_tunnels">Klient připojen. Čeká se na tunely I2P</string>
+    <string name="wait_i2p_viewer">Tunely připraveny. Připravuje se prohlížeč</string>
+    <string name="wait_i2p_page">Trasa přes I2P je připravena</string>
+    <string name="wait_nym_viewer">Nym běží. Připravuje se prohlížeč</string>
+    <string name="wait_nym_page">Trasa přes Nym je připravena</string>
+</resources>

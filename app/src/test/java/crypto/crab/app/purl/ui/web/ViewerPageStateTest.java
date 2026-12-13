@@ -28,6 +28,32 @@ public class ViewerPageStateTest {
         assertEquals(0, page.httpStatus());
     }
 
+    @Test public void documentRevealNeedsCurrentFinishEvenAfterFailureOrCancellation() {
+        final var cookies = cookies(); final var page = new ViewerPageState();
+        final var token = navigation(cookies, URL);
+        page.request(token, URL, "GET");
+        page.response(token, 503);
+        page.finished("about:blank");
+        page.finished(URL + "/stale");
+        assertFalse(page.hasFinishedDocument());
+        page.finished(URL + "#section");
+        assertTrue(page.hasFinishedDocument());
+        assertNull(page.loadedGet(URL));
+        page.prepare();
+        page.finished(URL);
+        assertFalse(page.hasFinishedDocument());
+        final var replacement = navigation(cookies, URL);
+        page.request(replacement, URL);
+        page.finished(URL);
+        assertFalse("An old finish alone cannot reveal an outstanding request", page.hasFinishedDocument());
+        page.cancel();
+        page.response(replacement, 503);
+        page.providerFailure(URL, 0, 503);
+        page.finished(URL);
+        assertFalse(page.hasFinishedDocument());
+        assertTrue(page.cancelled());
+    }
+
     @Test public void oldRequestTokenCannotOverwriteNewSameAddressNavigation() {
         final var cookies = cookies(); final var page = new ViewerPageState();
         final var old = navigation(cookies, URL); page.request(old, URL); page.response(old, 200);
@@ -116,12 +142,18 @@ public class ViewerPageStateTest {
     @Test public void finishAndResponseOrderingIsIndependentButRedirectMustFinishItsDestination() {
         final var cookies = cookies(); final var page = new ViewerPageState();
         final var token = navigation(cookies, URL); page.request(token, URL);
-        page.finished(URL); page.response(token, 200);
+        page.finished(URL);
+        assertFalse(page.hasFinishedDocument());
+        page.response(token, 200);
+        assertTrue(page.hasFinishedDocument());
         assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
         final String destination = "https://purl.invalid/destination";
         assertTrue(page.retainedResponse(token, destination, 200));
         assertEquals("Source finish cannot complete retained destination", ViewerPageState.Outcome.LOADING, page.outcome());
+        page.finished(URL);
+        assertFalse(page.hasFinishedDocument());
         page.finished(destination); assertEquals(ViewerPageState.Outcome.LOADED, page.outcome());
+        assertTrue(page.hasFinishedDocument());
     }
 
     @Test public void retainedWorkerAdmittedBeforeCancelCannotRestorePageOrAcceptDelayedFinish() throws Exception {

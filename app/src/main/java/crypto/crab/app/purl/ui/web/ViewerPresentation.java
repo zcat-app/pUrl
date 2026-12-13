@@ -1848,6 +1848,22 @@ public final class ViewerPresentation {
         box.setOrientation(LinearLayout.VERTICAL);
     }
 
+    /** The Tor dock can restart an in-flight or stopped load. Leave its command and enabled state alone. */
+    static void torDockReload(View dock, boolean reload) {
+        if (reload == Boolean.TRUE.equals(dock.getTag(R.id.action_reload_label))) return;
+        dock.setTag(R.id.action_reload_label, reload);
+        final TextView label = dock.findViewById(R.id.action_reload_label);
+        label.setText(reload ? R.string.nym_viewer_reload : R.string.reload);
+        final String description = dock.getContext().getString(dockDescription(dock));
+        dock.setContentDescription(description);
+        androidx.core.view.ViewCompat.setTooltipText(dock, description);
+    }
+
+    private static int dockDescription(View dock) {
+        return dock != null && Boolean.TRUE.equals(dock.getTag(R.id.action_reload_label))
+                ? R.string.nym_viewer_reload_description : R.string.viewer_load_description;
+    }
+
     /**
      * Clear's pinned Step oldest / Drop oldest / Run all / Reload row sits at the foot of the Inspect pane while the Debugger is open and
      * no inline prompt is asking (the prompt carries the same decisions, so no action appears twice). The three debugger buttons are the
@@ -1864,7 +1880,7 @@ public final class ViewerPresentation {
                 {R.id.action_run, R.string.viewer_run_description}, {R.id.debug_prompt_step, R.string.viewer_step_description},
                 {R.id.debug_prompt_drop, R.string.debug_prompt_drop_description}, {R.id.debug_prompt_run, R.string.viewer_run_description},
                 {R.id.action_reload_command, nym ? R.string.nym_viewer_reload_description : R.string.viewer_load_description},
-                {R.id.action_reload, R.string.viewer_load_description}}) {
+                {R.id.action_reload, dockDescription(root.findViewById(R.id.action_reload))}}) {
             final View action = root.findViewById(item[0]);
             if (action != null) { action.setContentDescription(root.getContext().getString(item[1])); androidx.core.view.ViewCompat.setTooltipText(action, root.getContext().getString(item[1])); }
         }

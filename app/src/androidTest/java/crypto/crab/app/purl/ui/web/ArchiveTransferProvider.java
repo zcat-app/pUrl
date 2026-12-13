@@ -36,7 +36,7 @@ public final class ArchiveTransferProvider extends ContentProvider {
         if (!"import".equals(path) && !"blocked".equals(path) && !"export".equals(path)
                 && !"fail-export".equals(path) && !"post".equals(path) && !"raw-links".equals(path)
                 && !"empty".equals(path) && !"ambiguous".equals(path) && !"bad-format".equals(path)
-                && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path) && !"generic-max".equals(path) && !"generic-empty".equals(path) && !"generic-limit-edge".equals(path)) throw new IllegalArgumentException();
+                && !"raw-i2p-b32".equals(path) && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path) && !"generic-max".equals(path) && !"generic-empty".equals(path) && !"generic-limit-edge".equals(path)) throw new IllegalArgumentException();
         return path;
     }
     @Override public Bundle call(String method, String arg, Bundle extras) {
@@ -92,6 +92,8 @@ public final class ArchiveTransferProvider extends ContentProvider {
                     .replace("https://archive.purl.invalid","http://archive.purl.invalid").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "raw-links"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
                     .replace("</body>","<a href='https://purl.invalid/fixture'>Online fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                case "raw-i2p-b32"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("</body>","<a href='http://" + "a".repeat(52) + ".b32.i2p/a?q=1#saved'>I2P fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "raw-i2p-links"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
                     .replace("</body>","<a href='http://demo.i2p/a?q=1#saved'>I2P fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "empty"->"<!doctype html><html><body><script>ignored()</script></body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8);

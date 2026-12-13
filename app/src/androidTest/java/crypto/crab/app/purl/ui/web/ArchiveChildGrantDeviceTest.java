@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.i2p.I2pController;
 import crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest;
 import crypto.crab.app.purl.i2p.I2pVisitActivity;
@@ -105,22 +106,42 @@ public final class ArchiveChildGrantDeviceTest {
         });
     }
     @Test public void actualEntryRetainsTicketThroughRecreationButStartsNothingAndConsentCanCancel() throws Exception {
+        checkEntry(true);
+    }
+    @Test public void readableChildRetainsExactTicketAndCannotBypassMissingMapping() throws Exception {
+        checkEntry(false);
+    }
+    private void checkEntry(boolean full) throws Exception {
+        if (!full) I2pBrowsingDeviceTest.requireUnmapped("demo.i2p");
         final boolean oldJs = SharedPreferencesUtils.isAppUseJavascript(context()), oldTor = SharedPreferencesUtils.isAppUseTor(context());
         final boolean nativeTor = TorActivity.isServiceRunning(context(), org.torproject.jni.TorService.class);
         final Object previous = main(() -> field(controller(), "active"));
         SharedPreferencesUtils.setAppUseJavascript(context(), false); SharedPreferencesUtils.setAppUseTor(context(), true);
-        final var intent = main(this::mint);
+        final var intent = full ? main(() -> ArchiveOnlineActivity.intent(context(),
+                "http://" + "a".repeat(52) + ".b32.i2p/a?q=1#section", NativeRouteIdentity.Policy.I2P_ONLY, null)) : main(this::mint);
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
              final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, full ? R.string.i2p_visit_start : R.string.i2p_address_add);
             final var entry = new java.util.concurrent.atomic.AtomicReference<Object>();
             BoundedActivityAction.onActivity(scenario, activity -> { assertLocalEntry(activity, previous); entry.set(field(activity, "archiveEntry")); assertNotNull(entry.get()); });
             scenario.recreate();
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, full ? R.string.i2p_visit_start : R.string.i2p_address_add);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertLocalEntry(activity, previous); assertSame(entry.get(), field(activity, "archiveEntry"));
-                assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                final TextView start = activity.findViewById(R.id.i2p_visit_start);
+                if (!full) {
+                    assertEquals(activity.getString(R.string.i2p_address_add), start.getText().toString());
+                    assertNull(field(activity, "confirmation"));
+                    assertEquals(activity.getString(R.string.i2p_address_missing),
+                            activity.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
+                    return;
+                }
+                assertTrue(start.performClick());
+            });
+            if (full) I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            if (full) BoundedActivityAction.onActivity(scenario, activity -> {
                 final var confirmation = (AlertDialog) field(activity, "confirmation"); assertNotNull(confirmation);
+                StartChoiceChecks.plain(confirmation, R.string.i2p_visit_start_confirm);
                 confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
                 assertLocalEntry(activity, previous);
             });
@@ -131,11 +152,12 @@ public final class ArchiveChildGrantDeviceTest {
         }
     }
     @Test public void changedIntentCannotStartEvenWithTheRetainedEntryObject() throws Exception {
+        I2pBrowsingDeviceTest.requireUnmapped("demo.i2p");
         final boolean oldJs = SharedPreferencesUtils.isAppUseJavascript(context()); SharedPreferencesUtils.setAppUseJavascript(context(), false);
         final Object previous = main(() -> field(controller(), "active")); final var intent = main(this::mint);
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(intent);
              final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, R.string.i2p_address_add);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertLocalEntry(activity, previous);
                 activity.setIntent(new Intent(intent).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, "http://other.i2p/"));

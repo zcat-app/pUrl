@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="nym_confirm_start">Destino: %1$s\n%2$s</string>
-    <string name="nym_requester_resolution_details">Tras elegir Cargar, el nodo de salida público de Nym seleccionado resuelve los nombres de destino.</string>
-    <string name="nym_managed_resolution_details">Tras elegir Cargar, pURL envía consultas DNS por Nym a %1$s. Ese resolvedor puede ver los nombres de destino. pURL comprueba las direcciones devueltas y confía en que el nodo de salida público de Nym se conecte a la dirección elegida.</string>
     <string name="nym_route_details">Esta visita usa Nym mientras el visor está en primer plano y la red está validada y sin medición. Nym puede consumir datos en reposo. En el prototipo, las sugerencias DNS del navegador usaron el resolvedor del sistema. Falta verificar el enrutamiento de Navegación segura y del resto del tráfico de la plataforma. Otra aplicación puede usar deliberadamente el puerto local de Nym.</string>
     <string name="nym_start">Iniciar Nym</string>
     <string name="nym_load">Cargar página</string>
@@ -53,11 +51,9 @@
     <string name="nym_start_nodes">Nodos de entrada y salida</string>
     <string name="nym_start_network">Nym funciona mientras el visor está en primer plano y dispone de una red validada y sin medición.</string>
     <string name="nym_start_idle">Nym puede consumir datos aunque esté inactivo.</string>
-    <string name="nym_start_dns">Resolución de nombres (DNS)</string>
     <string name="nym_start_managed_lookup">Al abrir la página, pURL envía consultas DNS a %1$s a través de Nym.</string>
     <string name="nym_start_resolver_visibility">El resolvedor ve los nombres de destino. pURL comprueba las direcciones que recibe y confía en que el nodo de salida público se conecte a la dirección elegida.</string>
     <string name="nym_start_requester_resolves">El nodo de salida público de Nym que has elegido resuelve los nombres de destino al abrir la página.</string>
-    <string name="nym_start_privacy">Límites de privacidad</string>
     <string name="nym_start_dns_hints">En las pruebas del prototipo, las sugerencias DNS del navegador usaron el resolvedor del sistema.</string>
     <string name="nym_start_system_routes">Aún no se ha verificado el enrutamiento de Navegación segura ni del resto del tráfico del sistema.</string>
     <string name="nym_start_local_interface">Otra aplicación puede usar deliberadamente la interfaz local de Nym.</string>

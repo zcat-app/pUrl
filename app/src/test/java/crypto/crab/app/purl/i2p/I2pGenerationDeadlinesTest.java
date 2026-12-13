@@ -15,16 +15,36 @@ public final class I2pGenerationDeadlinesTest {
     @Test public void startupNoticesDiscardAndCeilingUseConfirmedStart() {
         final var clock = new AtomicLong(1000);
         final var limits = new I2pGenerationDeadlines(1000, clock::get);
-        clock.set(60999); assertEquals(NONE, limits.observe().notice);
-        clock.set(61000); assertEquals(STILL_CONNECTING, limits.observe().notice);
-        clock.set(120999); assertFalse(limits.observe().discardPendingVisit);
-        clock.set(121000);
+        clock.set(1000 + 59_999);
+        assertEquals(NONE, limits.observe().notice);
+        assertFalse(limits.observe().discardPendingVisit);
+        clock.set(1000 + 60_000);
+        assertEquals(STILL_CONNECTING, limits.observe().notice);
+        assertFalse(limits.observe().discardPendingVisit);
+        clock.set(1000 + 119_999);
+        assertEquals(STILL_CONNECTING, limits.observe().notice);
+        assertFalse(limits.observe().discardPendingVisit);
+        clock.set(1000 + 120_000);
         assertEquals(LOAD_REQUIRED, limits.observe().notice);
         assertTrue(limits.observe().discardPendingVisit);
         assertEquals(ACTIVE, limits.observe().reason);
         clock.set(600999); assertEquals(1, limits.observe().remainingMs);
         clock.set(601000); assertEquals(STARTUP_LIMIT, limits.observe().reason);
         assertFalse(limits.recordFullViewerReadiness().hasReachedFullViewerReadiness);
+    }
+
+    @Test public void cancellationSuppressesStartupNoticesWhileRetirementIsPending() {
+        for (long elapsed : new long[] {59_999, 60_000, 119_999, 120_000}) {
+            final var clock = new AtomicLong(elapsed - 1);
+            final var limits = new I2pGenerationDeadlines(0, clock::get);
+            assertEquals(CANCELLED, limits.cancel().reason);
+            clock.set(elapsed);
+            final var pending = limits.observe();
+            assertEquals(CANCELLED, pending.reason);
+            assertEquals(NONE, pending.notice);
+            assertTrue(pending.discardPendingVisit);
+            assertFalse(limits.recordFullViewerReadiness().hasReachedFullViewerReadiness);
+        }
     }
 
     @Test public void missedWatchdogTickCannotRestorePendingVisitOnLateReadiness() {

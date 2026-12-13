@@ -254,9 +254,9 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | "Bookmark transfer": Import / Export all, counts, selected new rows and Apply | `BookmarkTransferActivity` |
 | "Private library": import/selection/review, Keep/Delete, explicit Send live/Receive live, code/offer/Cancel and opaque warned Save | `PrivateLibraryActivity` |
 | "Sharing servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
-| "I2P trusted names": local names, Add / Replace / Delete and exact confirmations | `I2pNamesActivity` |
+| "I2P trusted names": local names, Add / Replace / Delete / Clear address list and exact confirmations | `I2pNamesActivity` |
 | "Mixnet Settings": saved Entry and Exit choices | `NymMixnetSettingsActivity` |
-| Nym viewer: explicit Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
+| Nym viewer: eligible Connect and open or separate Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
 | "Settings": Connection/App landing; focused Browsing, Appearance and Screen protection pages; Language and Help menu sheets; Sharing servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation` |
 
 The Home Menu’s offline-page command opens `WebActivity` in import mode, showing an
@@ -328,7 +328,26 @@ establish DNS/Safe Browsing containment.
   completion uses the provider's scoped observation, not adapter response proof.
   Not loaded/Loading/Loaded/Page failed is not an all-resource or byte-identity
   guarantee. Cancellation retires the existing pending page work without replay
-  or engine shutdown. All new rows/actions are resource-backed in en/cs/es/ru,
+  or engine shutdown. On Tor and I2P the original cancel action stays outside
+  collapsible notices and reads Stop loading during page work. ViewerPageState
+  tracks foreground wait time for each navigation. The initial request adopts
+  the prepared wait, redirects retain it and a replacement starts a new wait.
+  After 25 seconds of uninterrupted eligible waiting the same row changes its
+  wording. Debugger and consent waits are excluded. This display grants no
+  network authority and says nothing about bytes transferred or time remaining.
+  `hasFinishedDocument()` permits revealing a finished current document even
+  with an HTTP failure such as 503. The failure label survives reveal. The Tor
+  dock labels a fresh page reload Reload, independently of connection retry.
+  `ViewerWait` maps observed route stages to the initial `VisitProgressPanel`.
+  Its elapsed clock is silent. The I2P one-minute notice retains cancellation.
+  At two minutes a plain connection continues with manual Load guidance.
+  For Connect and open the original confirmation deadline controls expiry.
+  Only the automatic-to-manual transition makes the Load guidance a polite
+  live update. Neither a timer nor the panel can dispatch a request.
+  The Nym pre-Start shell (`nym_preparing_viewer`) has no connection panel.
+  A starting worker and a ready worker awaiting a viewer lease
+  (`nym_preparing`) can both show progress before page work.
+  All new rows/actions are resource-backed in en/cs/es/ru,
   wrap vertically, and announce changed summaries politely without moving focus.
 - **Entry and renderer routing (P-049).** `ViewerDestination` validates the raw
   destination before external dispatch or in-app navigation. Public valid v3 onion
@@ -351,12 +370,39 @@ establish DNS/Safe Browsing containment.
   host exceptions for the Nym SDK's directory certificate-revocation lookups.
   These public exceptions exclude subdomains and leave the default Android policy
   in effect for other public hosts.
+- **First connection (B-1).** `ViewerStartChoice` defaults to Connect and open
+  only for eligible new I2P and Nym visits. Confirmation authorizes one initial
+  GET for the exact address after readiness and before expiry, tied to that
+  foreground attempt and its first admitted renderer. Advanced offers an
+  unchecked, per-dialog choice that changes the action to Connect only.
+  Plain Start, Connect only, shared joins and recovery all require explicit Load.
+  Recreating or leaving the viewer never restores an unspent grant.
+  A new I2P viewer checks local names even when another viewer owns a live
+  preparation. A busy timeout leaves Refresh, and joining requires fresh
+  confirmation. For a new generation `observeIdentity` checks local evidence
+  before the dialog. `requirePublicEnrollment` checks the saved record and
+  file shapes. Ambiguity blocks Start. First creation requires an unchecked
+  consent box and Start rechecks authority. For either choice, PendingStart
+  captures elapsed realtime and the original parent network token and revocable
+  fence at confirmation. The local identity/address read shows elapsed time and
+  Cancel. Its 60/120-second notices and ten-minute limit use the same origin
+  as generation startup and the forty-minute ceiling. The thirty-minute session
+  still begins at first full readiness. Losing the interval permanently denies
+  handoff, even after restoration. Cancel, pause and timeout invalidate the
+  pending action without pretending the physical reader has closed.
+  After Stop, reconnect guidance separates Start from Load. A recreated viewer
+  with deferredNames can use one explicit RecoveryStart after verified retirement
+  to recheck the local list read-only and reach plain confirmation. Stale or busy
+  observations require Refresh. Admission failures surface their own reason
+  and require explicit retry. No callback joins another generation. `I2pStopDelivery` can retry a
+  failed STOP transaction once against the same target. Successful delivery
+  never establishes worker retirement or proxy clearing.
 - **Nym viewer (P-063).** An explicit Visit or viewer route choice opens
   `NymVisitActivity` with one fixed Nym route. `NymVisitController` owns one
   confirmed Start and watches its original default network. A private
   `NymWorkerService` owns the embedded SDK and its proved listener and broker.
-  An unarmed renderer holds no destination authority. The separate explicit
-  Load activates the original route and matching renderer lease after the
+  An unarmed renderer holds no destination authority. Explicit Load or the
+  confirmed one-use initial action activates the original route and matching renderer lease after the
   worker acknowledgement. A transient pause drops an interrupted navigation
   while the session remains Ready. Actual Stop, backgrounding, configuration
   recreation and network loss revoke admission and retire the original worker
@@ -909,10 +955,27 @@ Details discloses possible overshoot and counter snapshots remain observations.
 app-owned storage with exclusive writer ownership. The local trusted-name screen
 is `I2pNamesActivity`, reached explicitly from Settings and non-exported. Its shared
 `I2pNamingSession`/Android adapter owns one worker/editor, immutable exact
-Add/Replace/Delete confirmations, and explicit empty first-use generation 1 only
-for positively uninitialized storage. The editor retains ownership through an
-accepted write and actual worker close; idle publication and close ownership use
-one atomic handoff. Mapping changes revoke old route authority before mutation;
+Add/Replace/Delete/Clear-all confirmations (`Action.CLEAR_ALL` commits an atomic
+empty list at `generation + 1` for non-empty `PRESENT` storage and respects
+`ROUTE_BLOCKED`), and explicit empty first-use generation 1 only
+for positively uninitialized storage. Visit checks local storage before offering
+Start. Only a fresh explicit visit to a supported full b32 address may automatically
+commit empty generation 1 through the same editor. A surviving or ambiguous router
+namespace with no list blocks both automatic and manual first use, including
+the first Add. The worker checks before offering setup and again before committing.
+Both screens explain the missing list and possible router data. Refresh only
+rechecks storage and never resets it. Manual setup requires exact acceptance.
+Visit waits up to three seconds for writer release and never retries a write.
+Refresh only reads. Setup grants no identity, trust, Start or Load permission.
+The non-exported editor can receive the exact readable host as an untrusted Add
+draft. Confirmation still requires current naming and route admission, with only
+the B-1 first eligible one-use exception to separate Load.
+The editor retains ownership through an
+accepted write, active draft, and actual worker close, while releasing an idle
+overview editor on Back/`onStop` (reopening on `onStart`) so immediate I2P Start
+acquires the naming snapshot cleanly via atomic `tryOpenOrRetiring()`; idle
+publication and close ownership use one atomic handoff. Mapping changes revoke
+old route authority before mutation;
 router callers still owe their separate authenticated retirement/admission gates.
 The naming UI itself starts no router. Editor Preview and bookmark Visit dispatch
 I2P to its fixed viewer, which requires a fresh confirmed Start and separate Load.

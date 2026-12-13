@@ -100,6 +100,17 @@ final class LoadedViewerNotices {
                 && (stage == ViewerNetworkDisplay.Stage.READY || stage == ViewerNetworkDisplay.Stage.DIRECT);
     }
 
+    /**
+     * Following a link inside an already loaded page keeps the diagnostics folded while the next page loads, so the initial
+     * Load/Options/Checks panel does not reappear over the page. Only an already collapsed viewer on a still available route
+     * qualifies; a first Load, a failure or a lost route expands as before.
+     */
+    static boolean staysCollapsedWhileNavigating(boolean wasCollapsed, boolean pageVisible,
+                                                 ViewerPageState.Outcome outcome, ViewerNetworkDisplay.Stage stage) {
+        return wasCollapsed && pageVisible && outcome == ViewerPageState.Outcome.LOADING
+                && (stage == ViewerNetworkDisplay.Stage.READY || stage == ViewerNetworkDisplay.Stage.DIRECT);
+    }
+
     private TextView i2pWarning(Context context, boolean zorro, Consumer<View> open) {
         final var notice = new androidx.appcompat.widget.AppCompatTextView(context) {
             @Override protected void onMeasure(int widthSpec, int heightSpec) {

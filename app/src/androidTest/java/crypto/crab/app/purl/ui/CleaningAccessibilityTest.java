@@ -318,8 +318,14 @@ public class CleaningAccessibilityTest {
         } finally { instrumentation.removeMonitor(monitor); }
     }
 
-    @Test public void fixedI2pOpensExactCleanedAddressAndStartStillRequiresConsent() {
-        final String cleaned = "http://synthetic.i2p/path#raw";
+    @Test public void fixedI2pOpensExactCleanedAddressAndStartStillRequiresConsent() throws Exception {
+        crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest.requireUnmapped("synthetic.i2p");
+        checkI2pCleaning("synthetic.i2p");
+        checkI2pCleaning("a".repeat(52) + ".b32.i2p");
+    }
+
+    private void checkI2pCleaning(String host) {
+        final String cleaned = "http://" + host + "/path#raw";
         final var oldAppearance = SharedPreferencesUtils.getAppearance(context);
         final boolean savedTor = SharedPreferencesUtils.isAppUseTor(context);
         try {
@@ -328,7 +334,7 @@ public class CleaningAccessibilityTest {
                 final var monitor = instrumentation.addMonitor(I2pVisitActivity.class.getName(), null, false);
                 final var viewer = new AtomicReference<I2pVisitActivity>();
                 final var intent = new Intent(context, PurlActivity.class)
-                        .putExtra(URL_TO_PROCESS, "http://synthetic.i2p/path?utm_source=fixture#raw");
+                        .putExtra(URL_TO_PROCESS, "http://" + host + "/path?utm_source=fixture#raw");
                 try (final var scenario = ActivityScenario.<PurlActivity>launch(intent);
                      final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                     try {
@@ -354,15 +360,28 @@ public class CleaningAccessibilityTest {
                                     || child.findViewById(R.id.i2p_visit_load) == null) return false;
                             assertEquals(cleaned, child.getIntent().getStringExtra(URL_TO_LOAD_IN_WEBVIEW));
                             assertI2pIdle(child);
+                            if (host.equals("synthetic.i2p")) {
+                                assertEquals(child.getString(R.string.i2p_address_add), ((TextView) start).getText().toString());
+                                assertNull(i2pConfirmation(child));
+                                assertEquals(child.getString(R.string.i2p_address_missing),
+                                        child.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
+                                return true;
+                            }
+                            assertEquals(child.getString(R.string.i2p_visit_start), ((TextView) start).getText().toString());
                             assertTrue(start.performClick());
-                            final var dialog = i2pConfirmation(child);
+                            return true;
+                        }), "Actual I2P viewer resumed with enabled Start");
+                        if (!host.equals("synthetic.i2p")) await(() -> read(scenario, activity -> {
+                            final var dialog = i2pConfirmation(viewer.get());
+                            if (dialog == null) return false;
                             assertNotNull("Start opens an explicit confirmation", dialog);
                             assertTrue(dialog.isShowing());
                             assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
                             decision.set(dialog);
                             return true;
                         }), "Actual I2P viewer resumed with enabled Start and opened consent");
-                        await(() -> read(scenario, activity -> !decision.get().isShowing()), "I2P Start cancellation");
+                        if (decision.get() != null)
+                            await(() -> read(scenario, activity -> !decision.get().isShowing()), "I2P Start cancellation");
                         BoundedActivityAction.onActivity(scenario, activity -> assertI2pIdle(viewer.get()));
                     } finally {
                         if (viewer.get() != null) {

@@ -17,6 +17,7 @@ import crypto.crab.app.purl.ViewTapReadiness;
 import crypto.crab.app.purl.i2p.I2pBrowsingDeviceTest;
 import crypto.crab.app.purl.utils.DisplayBreaks;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -530,6 +531,13 @@ public class PrivateLibraryDeviceTest {
         } finally {instrumentation.removeMonitor(monitor);browser.tearDown();}
     }
     @Test public void rawI2pLinkRetiresOriginalReaderAndRequiresExplicitLocalRecovery() throws Exception {
+        I2pBrowsingDeviceTest.requireUnmapped("demo.i2p");
+        checkRawI2pLink("raw-i2p-links", "http://demo.i2p/a?q=1#saved");
+    }
+    @Test public void rawFullAddressChildRequiresSeparateStartAndHasNoShortcut() throws Exception {
+        checkRawI2pLink("raw-i2p-b32", "http://" + "a".repeat(52) + ".b32.i2p/a?q=1#saved");
+    }
+    private void checkRawI2pLink(String fixture, String target) throws Exception {
         final var instrumentation=InstrumentationRegistry.getInstrumentation();
         final boolean oldTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);
         final boolean oldJs=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseJavascript(context);
@@ -543,14 +551,14 @@ public class PrivateLibraryDeviceTest {
         crypto.crab.app.purl.i2p.I2pVisitActivity child=null;
         try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             try {
-                importFixture(screen,"raw-i2p-links");state(screen,PrivateLibrarySession.State.CHOICE);
+                importFixture(screen,fixture);state(screen,PrivateLibrarySession.State.CHOICE);
                 tap(screen,0,R.id.library_choose_raw);state(screen,PrivateLibrarySession.State.RAW);
                 await(()->read(screen,a->owner(a).rawReady),"Original Raw renderer ready");
                 final var page=read(screen,a->owner(a).raw);final var original=read(screen,a->(RawPageRenderer)field(a,"rawRenderer"));
                 final var review=read(screen,a->owner(a).review);final long identity=read(screen,a->owner(a).item.id());
                 final var blob=new java.io.File(context.getNoBackupFilesDir(),"owned-content-v1/p-"+String.format(java.util.Locale.ROOT,"%016x",identity));
                 final byte[] exact=new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
-                        .replace("</body>","<a href='http://demo.i2p/a?q=1#saved'>I2P fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                        .replace("</body>","<a href='" + target + "'>I2P fixture</a></body>").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 assertArrayEquals(exact,java.nio.file.Files.readAllBytes(blob.toPath()));
                 assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY,page.document.sourceKind);
                 assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),a.getString(R.string.destination_offline_snapshot))));
@@ -560,9 +568,9 @@ public class PrivateLibraryDeviceTest {
                             + " · " + a.getString(R.string.library_stamp_pending);
                     return containsText(a.findViewById(R.id.library_rows), DisplayBreaks.text(metadata));
                 }));
-                rawI2pConfirmation(screen,false);assertEquals(0,monitor.getHits());assertTrue(page.hasRenderer());assertSame(original,read(screen,a->field(a,"rawRenderer")));
+                rawI2pConfirmation(screen,target,false);assertEquals(0,monitor.getHits());assertTrue(page.hasRenderer());assertSame(original,read(screen,a->field(a,"rawRenderer")));
                 assertSame(previous,i2pPreparation());assertEquals(torGeneration,crypto.crab.app.purl.tor.TorController.get(context).snapshot().generation);
-                rawI2pConfirmation(screen,true);
+                rawI2pConfirmation(screen,target,true);
                 child=(crypto.crab.app.purl.i2p.I2pVisitActivity)instrumentation.waitForMonitorWithTimeout(monitor,10000);assertNotNull("Actual fixed I2P entry",child);
                 final var shown=child;
                 mainAction(()->{
@@ -571,7 +579,8 @@ public class PrivateLibraryDeviceTest {
                 });
                 final var ready = new AtomicBoolean();
                 await(() -> {
-                    mainAction(() -> ready.set(I2pBrowsingDeviceTest.canStart(shown)
+                    mainAction(() -> ready.set(I2pBrowsingDeviceTest.offers(shown, fixture.equals("raw-i2p-links")
+                            ? R.string.i2p_address_add : R.string.i2p_visit_start)
                             && shown.findViewById(R.id.activity_web_view) != null));
                     return ready.get();
                 }, "The actual I2P child mounts its Start control");
@@ -581,9 +590,26 @@ public class PrivateLibraryDeviceTest {
                     final android.webkit.WebView view=shown.findViewById(R.id.activity_web_view);
                     assertFalse(view.getSettings().getJavaScriptEnabled());assertTrue(view.getSettings().getBlockNetworkLoads());
                     assertFalse(shown.findViewById(R.id.i2p_visit_load).isEnabled());
-                    assertTrue(shown.findViewById(R.id.i2p_visit_start).performClick());
-                    final var dialog=(androidx.appcompat.app.AlertDialog)field(shown,"confirmation");assertNotNull(dialog);
-                    assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+                    final TextView start = shown.findViewById(R.id.i2p_visit_start);
+                    if (fixture.equals("raw-i2p-links")) {
+                        assertEquals(shown.getString(R.string.i2p_address_add), start.getText().toString());
+                        assertNull(field(shown,"confirmation"));
+                        assertEquals(shown.getString(R.string.i2p_address_missing),
+                                shown.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
+                    } else {
+                        assertTrue(start.performClick());
+                    }
+                });
+                if (!fixture.equals("raw-i2p-links")) await(() -> {
+                    mainAction(() -> ready.set(StartChoiceChecks.ready(field(shown, "confirmation"))));
+                    return ready.get();
+                }, "Child identity observation");
+                mainAction(() -> {
+                    if (!fixture.equals("raw-i2p-links")) {
+                        final var dialog=(androidx.appcompat.app.AlertDialog)field(shown,"confirmation");assertNotNull(dialog);
+                        StartChoiceChecks.plain(dialog, R.string.i2p_visit_start_confirm);
+                        assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+                    }
                     assertNull(field(shown,"preparation"));shown.finish();
                 });
                 await(shown::isDestroyed,"Original I2P entry destroyed");child=null;
@@ -615,7 +641,7 @@ public class PrivateLibraryDeviceTest {
             catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
         });return value.get();
     }
-    private static void rawI2pConfirmation(ActivityScenario<PrivateLibraryActivity> screen,boolean positive) throws Exception {
+    private static void rawI2pConfirmation(ActivityScenario<PrivateLibraryActivity> screen,String target,boolean positive) throws Exception {
         tap(screen,0,R.id.archive_links);
         BoundedActivityAction.onActivity(screen,a->{
             final var links=(ArchiveLinksController)field(a,"rawLinks");final var list=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
@@ -623,35 +649,85 @@ public class PrivateLibraryDeviceTest {
             assertEquals(1,rows.getCount()-rows.getHeaderViewsCount()-rows.getFooterViewsCount());
         });
         onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
-        final var inlineList = new AtomicReference<androidx.appcompat.app.AlertDialog>();
-        BoundedActivityAction.onActivity(screen,a->{
-            final var links=(ArchiveLinksController)field(a,"rawLinks");final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
-            final View consent=rawConsentScope(dialog);
-            assertEquals(a.getString(R.string.archive_i2p_confirmation,"http://demo.i2p/a?q=1#saved",a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
+        final var dialog = read(screen, a -> {
+            final var links = (ArchiveLinksController) field(a, "rawLinks");
+            final var current = (androidx.appcompat.app.AlertDialog) field(links, "dialog");
+            final View consent = rawConsentScope(current);
+            assertEquals(a.getString(R.string.archive_i2p_confirmation,target,a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
                     ((TextView)consent.findViewById(android.R.id.message)).getText().toString());
-            final View action=consent.findViewById(positive?android.R.id.button1:android.R.id.button2);
-            assertNotNull(action);
-            if (!positive && !LibraryViews.zorro(a)) inlineList.set(dialog);
-            assertTrue(action.performClick());
+            return current;
         });
+        final int command = positive ? android.R.id.button1 : android.R.id.button2;
+        final boolean inline = read(screen, a -> rawConsentScope(dialog) instanceof android.widget.ListView);
+        // Clear puts the decision inside a scrolling list row. Neither the presence of the
+        // button nor performClick() proves that a user could reach the actual target.
+        final View action = ViewTapReadiness.await(screen, a -> {
+            final var links = (ArchiveLinksController) field(a, "rawLinks");
+            if (field(links, "dialog") != dialog) return null;
+            final View scope = rawConsentScope(dialog);
+            final View button = scope.findViewById(command);
+            if (scope instanceof android.widget.ListView rows) {
+                final var visible = new android.graphics.Rect();
+                if (button == null || !button.getGlobalVisibleRect(visible) || visible.height() < button.getHeight()) {
+                    if (rows.canScrollVertically(1)) rows.scrollListBy(Math.max(1, rows.getHeight() / 4));
+                    return null;
+                }
+            }
+            return button;
+        }, positive ? "Raw I2P confirmation" : "Raw I2P Cancel");
+        tapRawDecision(action, positive ? "Confirm" : "Cancel");
         if (!positive) {
-            final var dialog = inlineList.get();
-            if (dialog != null) {
+            if (inline) {
                 final View close = ViewTapReadiness.await(screen, a -> {
                     final var links = (ArchiveLinksController) field(a, "rawLinks");
-                    return field(links, "dialog") == dialog ? dialog.findViewById(R.id.library_raw_links_close) : null;
+                    if (field(links, "dialog") != dialog || (int) field(links, "expandedLink") != -1
+                            || rawConsentScope(dialog).findViewById(android.R.id.button2) != null) return null;
+                    return dialog.findViewById(R.id.library_raw_links_close);
                 }, "Close after the inline I2P confirmation collapses");
-                onView(sameInstance(close)).inRoot(withDecorView(sameInstance(close.getRootView()))).perform(click());
+                tapRawDecision(close, "Close");
             }
             awaitRawLinksClosed(screen);
         }
     }
 
+    private static void tapRawDecision(View button, String command) {
+        final var events = new java.util.concurrent.atomic.AtomicInteger();
+        final var location = new AtomicReference<String>();
+        onView(sameInstance(button)).inRoot(withDecorView(sameInstance(button.getRootView()))).perform(
+                new androidx.test.espresso.ViewAction() {
+                    @Override public org.hamcrest.Matcher<View> getConstraints() { return isDisplayed(); }
+                    @Override public String getDescription() { return "Observe touch delivery to Raw " + command; }
+                    @Override public void perform(androidx.test.espresso.UiController ui, View view) {
+                        final int[] xy = new int[2];
+                        view.getLocationOnScreen(xy);
+                        location.set(xy[0] + "," + xy[1] + " " + view.getWidth() + "x" + view.getHeight());
+                        view.setOnTouchListener((target, event) -> {
+                            if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) events.getAndUpdate(v -> v | 1);
+                            if (event.getActionMasked() == android.view.MotionEvent.ACTION_UP) events.getAndUpdate(v -> v | 2);
+                            return false;
+                        });
+                    }
+                }, click());
+        assertEquals("Raw " + command + " must receive DOWN and UP at " + location.get(), 3, events.get());
+    }
+
     private static void awaitRawLinksClosed(ActivityScenario<PrivateLibraryActivity> screen) throws Exception {
-        await(() -> read(screen, a -> {
-            final var links = (ArchiveLinksController) field(a, "rawLinks");
-            return a.hasWindowFocus() && field(links, "dialog") == null;
-        }), "Raw parent takes focus after the local dialog closes");
+        try {
+            await(() -> read(screen, a -> {
+                final var links = (ArchiveLinksController) field(a, "rawLinks");
+                return a.hasWindowFocus() && field(links, "dialog") == null;
+            }), "Raw parent takes focus after the local dialog closes");
+        } catch (AssertionError failure) {
+            final String state = read(screen, a -> {
+                final var links = (ArchiveLinksController) field(a, "rawLinks");
+                final var dialog = (androidx.appcompat.app.AlertDialog) field(links, "dialog");
+                return "parentFocus=" + a.hasWindowFocus() + " resumed=" + field(a, "resumed")
+                        + " zorro=" + LibraryViews.zorro(a) + " expanded=" + field(links, "expandedLink")
+                        + " dialog=" + (dialog == null ? "none" : "showing=" + dialog.isShowing()
+                        + " focused=" + dialog.getWindow().getDecorView().hasWindowFocus());
+            });
+            throw new AssertionError("Raw dismissal " + state, failure);
+        }
     }
 
     private static View rawConsentScope(androidx.appcompat.app.AlertDialog dialog) {

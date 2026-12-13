@@ -45,13 +45,6 @@ public final class WebDnsPicker {
         return button;
     }
 
-    /** Tor and I2P warnings link to the global preference without implying route control. */
-    public static TextView ordinaryVisitsAction(AppearanceActivity host) {
-        var button = action(host, Scope.SETTINGS, () -> null, () -> {});
-        button.setText(R.string.web_dns_ordinary);
-        return button;
-    }
-
     public static Dialog show(AppearanceActivity host, Scope scope, String active, Runnable saved) {
         return new WebDnsPicker(host, scope, active, saved).dialog;
     }

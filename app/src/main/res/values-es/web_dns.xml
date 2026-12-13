@@ -34,7 +34,6 @@
     <string name="web_dns_recovery">Si falla una consulta, edita el DNS personalizado o elige una opción predefinida para otra visita. La solicitud no se repetirá automáticamente.</string>
     <string name="web_dns_expanded">Desplegado</string>
     <string name="web_dns_collapsed">Contraído</string>
-    <string name="web_dns_ordinary">DNS web para conexión directa y Nym</string>
     <string name="web_dns_lookup_failed">Falló una consulta DNS durante esta visita. Edita el DNS personalizado o elige una opción predefinida para otra visita. La solicitud no se repetirá automáticamente.</string>
     <string name="web_dns_https_error">Empieza la dirección con https:// e introduce el nombre de host público del proveedor.</string>
     <string name="web_dns_host_error">Introduce el nombre de host público del proveedor sin punto final. Pon la IP en el campo siguiente.</string>

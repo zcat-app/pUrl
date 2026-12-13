@@ -369,9 +369,8 @@ final class ArchiveLinksController {
                                      Consumer<NativeRouteIdentity.Policy> onRouteChanged) {
         final var classification = ViewerDestination.classifyUrl(destination);
         String confirmation = confirmationFor(destination, policy);
-        final boolean warn = classification.kind() == ViewerDestination.Kind.ONION
-                && !crypto.crab.app.purl.tor.TorController.get(activity.getApplicationContext()).hasStarted();
-        if (warn)
+        if (classification.kind() == ViewerDestination.Kind.ONION
+                && !crypto.crab.app.purl.tor.TorController.get(activity.getApplicationContext()).hasStarted())
             confirmation += "\n\n" + activity.getString(R.string.onion_route_confirmation_message, destination)
                     + "\n\n" + activity.getString(R.string.tor_network_privacy_limits);
         final var messageText = new ViewerUrlTextView(activity);
@@ -384,8 +383,6 @@ final class ArchiveLinksController {
         // drawn in the margin of its own Route paragraph (no second route row).
         final var content = ViewerPresentation.archiveConfirmation(activity, zorro, messageText, DestinationLabels.destination(activity, destination));
         ViewerPresentation.styleArchiveMessage(messageText, confirmation, destination, glyphFor(policy, zorro));
-        if (warn && activity instanceof crypto.crab.app.purl.ui.AppearanceActivity owner)
-            content.addView(crypto.crab.app.purl.ui.WebDnsPicker.ordinaryVisitsAction(owner), -1, -2);
         if (classification.kind() == ViewerDestination.Kind.ORDINARY) {
             final var choices = new android.widget.RadioGroup(activity);
             final var direct = new com.google.android.material.radiobutton.MaterialRadioButton(activity);

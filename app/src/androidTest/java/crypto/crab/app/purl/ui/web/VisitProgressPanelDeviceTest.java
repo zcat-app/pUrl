@@ -13,6 +13,7 @@ import org.junit.runner.RunWith;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ui.AppearanceActivity;
 import crypto.crab.app.purl.ui.VisitActivity;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 import static crypto.crab.app.purl.StartChoiceChecks.visibleCopy;
 import static org.junit.Assert.*;
@@ -28,6 +29,34 @@ public final class VisitProgressPanelDeviceTest {
                     && label.getText().toString().contains(text)) count++;
         }
         assertEquals(text, expected, count);
+    }
+
+    @Test public void onlyManagedRoutesOfferWebDnsWhileWarningsStayVisible() {
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        final boolean original = SharedPreferencesUtils.isAppUseTor(context);
+        try {
+            // No destination opens the offline shell without starting Tor or loading a page.
+            for (boolean tor : new boolean[]{true, false}) {
+                SharedPreferencesUtils.setAppUseTor(context, tor);
+                try (var scenario = ActivityScenario.launch(WebActivity.class)) {
+                    scenario.onActivity(host -> {
+                        assertEquals(tor ? WebActivity.ViewerRoute.TOR : WebActivity.ViewerRoute.DIRECT,
+                                host.viewerRoute());
+                        if (tor) assertNull(host.webDnsAction());
+                        else assertEquals(host.getString(R.string.web_dns_change), host.webDnsAction().getText().toString());
+                        for (String route : new String[]{"Tor", "I2P"}) {
+                            final var panel = new VisitProgressPanel(host, route, "https://example.invalid/", () -> {});
+                            host.addContentView(panel, new ViewGroup.LayoutParams(-1, -1));
+                            visibleCopy(panel, host.getString(R.string.vp_dns, route));
+                            visibleCount(panel, host.getString(R.string.web_dns_change), 0);
+                            ((ViewGroup) panel.getParent()).removeView(panel);
+                        }
+                    });
+                }
+            }
+        } finally {
+            SharedPreferencesUtils.setAppUseTor(context, original);
+        }
     }
 
     @Test public void toolsNeedNoDisclosureAndDetailsContainOnlyAdditionalFacts() {

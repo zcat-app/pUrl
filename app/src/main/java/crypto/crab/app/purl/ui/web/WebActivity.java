@@ -477,8 +477,9 @@ public class WebActivity extends WebViewExportActivity {
     private DirectDnsVisit directVisit;
 
     protected final void showLookupFailure() {
-        if (loadedNotices == null || isImport || isTorEnabled || isI2pViewer()) return;
-        loadedNotices.showLookupFailure(webDnsAction());
+        if (loadedNotices == null || isImport) return;
+        final var action = webDnsAction();
+        if (action != null) loadedNotices.showLookupFailure(action);
     }
 
     protected final void clearLookupFailure() {
@@ -495,13 +496,13 @@ public class WebActivity extends WebViewExportActivity {
     protected String activeNymDns() { return null; }
     protected void onWebDnsSaved() { /* No change to a fixed visit. */ }
 
-    final TextView webDnsAction() {
+    @Nullable final TextView webDnsAction() {
         return switch (viewerRoute()) {
             case DIRECT -> WebDnsPicker.action(this, WebDnsEditor.Scope.DIRECT,
                     this::directDnsDescription, this::onWebDnsSaved);
             case NYM -> WebDnsPicker.action(this, WebDnsEditor.Scope.NYM,
                     this::activeNymDns, this::onWebDnsSaved);
-            case TOR, I2P -> WebDnsPicker.ordinaryVisitsAction(this);
+            case TOR, I2P -> null;
         };
     }
 
@@ -809,7 +810,7 @@ public class WebActivity extends WebViewExportActivity {
         final Intent i = getIntent();
         final String requestedUrl = i == null ? null : i.getStringExtra(URL_TO_LOAD_IN_WEBVIEW);
         if (!isNymViewer() && requestedUrl != null) {
-            compactDebugger = InspectorWorkspace.install(this, findViewById(R.id.main), isI2pViewer());
+            compactDebugger = InspectorWorkspace.install(findViewById(R.id.main), isI2pViewer());
             compactDebugger.log.bindConsole(consoleLogItems);
         }
         setAdvancedLayout();

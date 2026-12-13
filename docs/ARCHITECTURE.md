@@ -13,6 +13,9 @@ is a separate exposure. The warning wording now explicitly allows possible exter
 VPN protection without claiming that this session was verified. Current four-locale
 ordinary status/notice checks and the large-font/landscape layout check pass in
 their recorded API30/36 cells; they establish presentation, not DNS/VPN protection.
+Settings, Direct and Nym share the Web DNS picker. Tor and I2P warnings
+retain the Android DNS-hint limitation without a provider shortcut because
+their destinations are resolved within their own routes.
 The VPN diagnostics below remain scoped historical investigation evidence.
 The subsequent user-authorized narrow DNS-prefetch investigation is excluded in
 `app/src/dnsPrefetch/` and adds no shipping response filter. Its bounded source-range

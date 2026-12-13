@@ -67,7 +67,7 @@ final class DirectTorNetworkDetails {
         routeChecks.setVisibility(GONE);
         add(connection.body(), routeChecks);
 
-        warningCard = addWarning(activity, panel);
+        warningCard = addWarning(panel);
         showWarning(false);
 
         final var leaks = section(panel, R.id.viewer_details_leak_checks, R.string.nym_viewer_leak_checks);
@@ -181,7 +181,7 @@ final class DirectTorNetworkDetails {
                         : (open ? R.drawable.b_ic_chevron_up : R.drawable.b_ic_chevron_down), 0);
     }
 
-    private View addWarning(WebActivity activity, LinearLayout panel) {
+    private View addWarning(LinearLayout panel) {
         final var box = new LinearLayout(context);
         box.setGravity(Gravity.TOP);
         box.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_limit : R.drawable.b_bg_round12);
@@ -198,10 +198,7 @@ final class DirectTorNetworkDetails {
         box.addView(icon, iconSize);
         styleBody(warning);
         warning.setTextColor(ink);
-        var detail = column();
-        detail.addView(warning, spacing(0, 0));
-        add(detail, crypto.crab.app.purl.ui.WebDnsPicker.ordinaryVisitsAction(activity));
-        box.addView(detail, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        box.addView(warning, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
         panel.addView(box, spacing(0, 10));
         return box;
     }

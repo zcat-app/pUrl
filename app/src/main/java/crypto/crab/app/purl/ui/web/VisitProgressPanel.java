@@ -161,7 +161,10 @@ final class VisitProgressPanel extends LinearLayout {
         warning.setText(nym ? context.getString(R.string.vp_nym_dns) : format(R.string.vp_dns));
         notice.addView(warning, match(0));
         body.addView(notice, match(16));
-        if (context instanceof WebActivity viewer) body.addView(viewer.webDnsAction(), match(8));
+        if (nym && context instanceof WebActivity viewer) {
+            final var action = viewer.webDnsAction();
+            if (action != null) body.addView(action, match(8));
+        }
         connectionDetails = column();
         connectionDetails.setVisibility(GONE);
         body.addView(connectionDetails, match(0));

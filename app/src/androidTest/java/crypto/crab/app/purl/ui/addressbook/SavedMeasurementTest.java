@@ -211,6 +211,21 @@ public class SavedMeasurementTest {
             topics.invalidate();
         });
         assertTrue("Recreated Topics window did not draw with focus", ready.await(5, TimeUnit.SECONDS));
+        // API 36 can still have no touchable window at the button center during the
+        // recreation transition. Pump the main loop before the click, never retry it.
+        onView(withId(R.id.saved_topics)).perform(new androidx.test.espresso.ViewAction() {
+            @Override public org.hamcrest.Matcher<View> getConstraints() {
+                return click().getConstraints();
+            }
+            @Override public String getDescription() {
+                return "let the recreated Saved window finish its input transition";
+            }
+            @Override public void perform(androidx.test.espresso.UiController controller, View view) {
+                controller.loopMainThreadForAtLeast(750);
+                assertTrue("Topics lost its focused window", view.isAttachedToWindow() && view.hasWindowFocus());
+                assertTrue("Topics is not actionable", view.isShown() && view.isEnabled() && view.isClickable());
+            }
+        });
     }
 
     @Test public void missingAndEmptyTopicSelection() throws InterruptedException {

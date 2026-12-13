@@ -1830,19 +1830,31 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final var consent=liveConsent(R.string.live_origin);
         consent.setSaveEnabled(false);
         final var review=button(R.id.live_start,R.string.live_review_connection,this::confirmLive);
+        final var helper=proseLine("",14,false);
+        helper.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        final var normal=helper.getTextColors();
         final class CodeFeedback {
-            Consumer<String> show;
+            String countMessage(){
+                final int missing=ReceiveCode.wordsMissing(session.liveCode);
+                if(missing==0)return getString(R.string.live_code_separator);
+                final int count=Math.abs(missing);
+                return getResources().getQuantityString(missing>0?R.plurals.live_code_missing:
+                        R.plurals.live_code_extra,count,count);
+            }
             void sync(){
                 final var status=session.receiveCodeStatus();
-                final int message=switch(status){
-                    case EMPTY -> R.string.live_code_format;
-                    case TOO_LONG -> R.string.live_code_too_long;
-                    case PREFIX -> R.string.live_code_prefix;
-                    case WORD_COUNT -> R.string.live_code_format;
-                    case WORD -> R.string.live_code_words;
-                    case VALID -> R.string.live_code_helper;
+                final String message=switch(status){
+                    case EMPTY -> getString(R.string.live_code_format);
+                    case TOO_LONG -> getString(R.string.live_code_too_long);
+                    case PREFIX -> getString(R.string.live_code_prefix);
+                    case WORD_COUNT -> countMessage();
+                    case WORD -> ReceiveCode.wordsMissing(session.liveCode)>0?
+                            countMessage():getString(R.string.live_code_words);
+                    case VALID -> getString(R.string.live_code_helper);
                 };
-                show.accept(getString(message));
+                final boolean error=status!=ReceiveCode.Status.EMPTY && status!=ReceiveCode.Status.VALID;
+                helper.setTextColor(error?getColorStateList(zorro?R.color.e_error:R.color.b_error):normal);
+                if(!message.contentEquals(helper.getText()))helper.setText(message);
                 consent.setEnabled(status==ReceiveCode.Status.VALID);
                 consent.setChecked(session.liveConsent);
                 refreshSetup.run();
@@ -1856,10 +1868,23 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         }
         final var feedback=new CodeFeedback();
         final var code=edit(R.id.live_code,R.string.live_code,session.liveCode,255,feedback::changed);
-        code.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        // Keep edit()'s wrapping layout. Advertise a single-line keyboard without
+        // applying a transformation or stripping line breaks from malformed pastes.
+        code.setRawInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD|
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        code.setHorizontallyScrolling(false);
+        code.setMinLines(2);
         code.setTextDirection(View.TEXT_DIRECTION_LTR);
         code.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        code.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        code.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING|
+                android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        code.setOnEditorActionListener((view,action,event)->{
+            if(event!=null && event.getKeyCode()!=android.view.KeyEvent.KEYCODE_ENTER &&
+                    event.getKeyCode()!=android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)return false;
+            getSystemService(android.view.inputmethod.InputMethodManager.class)
+                    .hideSoftInputFromWindow(view.getWindowToken(),0);
+            return true;
+        });
         final var direction=offerLine(getText(R.string.live_receive_enter_code),14,true,false,4);
         if(zorro)h.add(neutralSpeech(direction,true));
         else{
@@ -1869,17 +1894,8 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         direction.setOnClickListener(v->code.requestFocus());
         direction.setFocusable(true);
         codePanel.addView(label(getString(R.string.live_receive_sender_code)));
-        if(zorro){
-            codePanel.addView(code);
-            final var helper=proseLine("",13,true);
-            helper.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            feedback.show=helper::setText;
-            codePanel.addView(helper);
-        }else{
-            final var field=(com.google.android.material.textfield.TextInputLayout)fieldRoot(code);
-            feedback.show=field::setHelperText;
-            codePanel.addView(field);
-        }
+        codePanel.addView(fieldRoot(code));
+        codePanel.addView(helper);
         h.add(codePanel);
         final var mode=reviewPanel();
         mode.addView(offerLine(getText(R.string.live_how_receive),zorro?17:16,true,false,0));

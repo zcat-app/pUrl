@@ -9,6 +9,16 @@ final class ReceiveCode {
 
     private ReceiveCode() {}
 
+    // Display only. Empty slots are not words and never repair an invalid code.
+    static int wordsMissing(String code) {
+        final String[] parts = code.split("-", -1);
+        int missing = 6;
+        for (int i = 1; i < parts.length; i++) {
+            if (!parts[i].isBlank()) missing--;
+        }
+        return missing;
+    }
+
     static Status check(String code) {
         if (code.length() > 255 || code.getBytes(StandardCharsets.UTF_8).length > 255)
             return Status.TOO_LONG;

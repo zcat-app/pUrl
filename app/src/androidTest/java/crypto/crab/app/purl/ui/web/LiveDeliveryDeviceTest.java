@@ -465,7 +465,15 @@ public final class LiveDeliveryDeviceTest {
                 assertTrue(preview.isChecked() && !file.isChecked() && !owner.liveFileOnly);
                 assertFalse(owner.liveRunning || owner.busy || owner.liveConsent);
                 assertNull(confirmation(a));
-                for(String invalid:new String[]{"", "0"+words, "01"+words, "1".repeat(255),
+                assertFalse(input.isHorizontallyScrollable());
+                assertEquals(0,input.getInputType() & android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+                assertEquals(android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
+                        input.getImeOptions() & android.view.inputmethod.EditorInfo.IME_MASK_ACTION);
+                input.setText(first);
+                input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+                assertTrue(first.equals(owner.liveCode));
+                for(String invalid:new String[]{"",first+"\n",first+"-adviser",first+" ".repeat(256),
+                        "27-adroitness-aardvark", "0"+words, "01"+words, "1".repeat(255),
                         "1".repeat(256), "7-aardvark",first.replace("adviser","absurd")}){
                     input.setText(invalid);
                     assertFalse(consent.isEnabled());

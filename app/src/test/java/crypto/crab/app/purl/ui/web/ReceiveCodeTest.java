@@ -31,6 +31,17 @@ public class ReceiveCodeTest {
         assertEquals(WORD, ReceiveCode.check("1" + WORDS + " "));
     }
 
+    @Test public void countsOnlyEnteredWordsWithoutAcceptingEmptySlots() {
+        assertEquals(6, ReceiveCode.wordsMissing("27"));
+        assertEquals(4, ReceiveCode.wordsMissing("27-adroitness-aardvark"));
+        assertEquals(4, ReceiveCode.wordsMissing("27-adroitness--aardvark-"));
+        assertEquals(1, ReceiveCode.wordsMissing("1" + WORDS.replace("adviser", "")));
+        assertEquals(0, ReceiveCode.wordsMissing("1" + WORDS + "-"));
+        assertEquals(-2, ReceiveCode.wordsMissing("1" + WORDS + "-adviser-absurd"));
+        assertEquals(WORD_COUNT, ReceiveCode.check("1" + WORDS + "-adviser-absurd"));
+        assertEquals(WORD, ReceiveCode.check("1" + WORDS + "\n"));
+    }
+
     @Test public void countsUtf8BytesBeforeParsing() {
         // No real six-word code is this long. At 255 bytes syntax must still be checked.
         assertEquals(PREFIX, ReceiveCode.check("1".repeat(255)));

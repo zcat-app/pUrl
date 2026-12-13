@@ -17,6 +17,19 @@
     <string name="library_title_received">Полученный файл</string>
     <string name="library_storage_title">Хранилище</string>
     <string name="live_title">Живая передача</string>
+    <string name="live_code_separator">Разделяйте части одним дефисом. Проверьте, нет ли лишних дефисов.</string>
+    <plurals name="live_code_missing">
+        <item quantity="one">Не хватает %1$d слова. Попросите полный код и ещё раз проверьте его перед подтверждением.</item>
+        <item quantity="few">Не хватает %1$d слов. Попросите полный код и ещё раз проверьте его перед подтверждением.</item>
+        <item quantity="many">Не хватает %1$d слов. Попросите полный код и ещё раз проверьте его перед подтверждением.</item>
+        <item quantity="other">Не хватает %1$d слов. Попросите полный код и ещё раз проверьте его перед подтверждением.</item>
+    </plurals>
+    <plurals name="live_code_extra">
+        <item quantity="one">%1$d лишнее слово. Попросите полный код и ещё раз проверьте его перед подтверждением.</item>
+        <item quantity="few">%1$d лишних слова. Попросите полный код и ещё раз проверьте его перед подтверждением.</item>
+        <item quantity="many">%1$d лишних слов. Попросите полный код и ещё раз проверьте его перед подтверждением.</item>
+        <item quantity="other">%1$d лишних слов. Попросите полный код и ещё раз проверьте его перед подтверждением.</item>
+    </plurals>
     <string name="live_code_format">Введите число и шесть слов через дефис.</string>
     <string name="live_code_too_long">Код длиннее 255 байт. Вставьте только код.</string>
     <string name="live_code_prefix">Проверьте первое число. Введите число от 1 до 4294967295 без знаков и начальных нулей.</string>

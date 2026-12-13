@@ -43,8 +43,11 @@ public final class BookmarkSavePolicyTest {
         final var legacy = new UrlRecord();
         final String text = "é".repeat(2048);
         final String note = "🌍".repeat(16384);
-        assertEquals(FITS, BookmarkSavePolicy.name(text,null));
-        assertEquals(FITS, BookmarkSavePolicy.topic(text,null));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.name(text,null));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.topic(text,null));
+        legacy.name = legacy.topic = text;
+        assertEquals(FITS, BookmarkSavePolicy.name(text,legacy));
+        assertEquals(FITS, BookmarkSavePolicy.topic(text,legacy));
         assertEquals(TOO_LONG, BookmarkSavePolicy.description(note,null));
         legacy.description = note;
         assertEquals(FITS, BookmarkSavePolicy.description(note,legacy));
@@ -61,6 +64,23 @@ public final class BookmarkSavePolicyTest {
         assertEquals(TOO_LONG, BookmarkSavePolicy.description(note + "y", legacy));
         assertEquals(FITS, BookmarkSavePolicy.topic(null, legacy));
         assertEquals(FITS, BookmarkSavePolicy.description("", legacy));
+    }
+
+    @Test public void metadataCountsWholeCodePointsAndRejectsBrokenBoundaries() {
+        assertEquals(FITS, BookmarkSavePolicy.name("🌍".repeat(200), null));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.name("🌍".repeat(200) + "x", null));
+        assertEquals(FITS, BookmarkSavePolicy.topic("🌍".repeat(60), null));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.topic("🌍".repeat(60) + "x", null));
+        assertEquals(TOO_LONG, BookmarkSavePolicy.topic("e\u0301".repeat(31), null));
+        for (int limit : new int[]{60, 200}) {
+            String full = "🌍".repeat(limit);
+            assertEquals(FITS, BookmarkSavePolicy.metadataEdit(limit, full, 0, 2, "!🌍!", 1, 3));
+            assertEquals(FITS, BookmarkSavePolicy.metadataEdit(limit, full, 0, 2, "", 0, 0));
+            assertEquals(TOO_LONG, BookmarkSavePolicy.metadataEdit(limit, full, 0, 2, "ab", 0, 2));
+            assertEquals(MALFORMED, BookmarkSavePolicy.metadataEdit(limit, full, 1, 2, "", 0, 0));
+            assertEquals(MALFORMED, BookmarkSavePolicy.metadataEdit(limit, full, 0, 1, "", 0, 0));
+            assertEquals(MALFORMED, BookmarkSavePolicy.metadataEdit(limit, full, 0, 2, "🌍", 0, 1));
+        }
     }
 
     @Test public void notesUseUtf8BytesForWholeSelectionAndLegacyShortening() {

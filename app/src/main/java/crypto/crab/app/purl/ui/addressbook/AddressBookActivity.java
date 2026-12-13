@@ -298,7 +298,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
     }
     private String topicLabel(String topic) {
         return topic == null ? getString(R.string.saved_ui_all)
-                : topic.isEmpty() ? getString(R.string.ux_saved_no_topic) : topic;
+                : topic.isEmpty() ? getString(R.string.ux_saved_no_topic) : MetadataEditText.preview(topic, 60);
     }
 
     private void updateTopicsLabel() {
@@ -420,7 +420,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         card.setVisibility(record == null ? GONE : VISIBLE);
         if (record == null || addressAdapter == null) return;
         selectedUrl = record.url;
-        final String shownName = record.name == null || record.name.isBlank() ? record.url : record.name;
+        final String shownName = record.name == null || record.name.isBlank() ? record.url : MetadataEditText.preview(record.name, 200);
         card.setAccessibilityPaneTitle(getString(R.string.address_menu_title, shownName));
         ((TextView) findViewById(R.id.address_pane_name)).setText(shownName);
         final TextView description = findViewById(R.id.address_pane_description);

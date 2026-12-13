@@ -87,14 +87,14 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
         final int adapterPosition = holder.getAdapterPosition();
         final UrlRecord urlRecord = items.get(adapterPosition);
 
-        holder.name.setText(urlRecord.name);
+        holder.name.setText(MetadataEditText.preview(urlRecord.name, 200));
         holder.description.setText(urlRecord.description);
         // An empty description reserves no blank line between the title and the address.
         holder.description.setVisibility(urlRecord.description == null || urlRecord.description.isBlank() ? View.GONE : View.VISIBLE);
         holder.url.setText(urlRecord.url);
         holder.destination.setText(DestinationLabels.destination(context, urlRecord.url));
         holder.topic.setText(urlRecord.topic != null && !urlRecord.topic.isBlank()
-                ? urlRecord.topic : context.getString(R.string.ux_saved_no_topic));
+                ? MetadataEditText.preview(urlRecord.topic, 60) : context.getString(R.string.ux_saved_no_topic));
         final String header = groupHeader(adapterPosition);
         holder.group.setText(header == null ? "" : header);
         holder.group.setVisibility(header == null ? View.GONE : View.VISIBLE);
@@ -129,7 +129,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
             dismissMenu();
             final View menu = LayoutInflater.from(context).inflate(
                     crypto.crab.app.purl.ui.AppearanceActivity.skinLayout(context, R.layout.address_book_menu), null, false);
-            final String shownName = urlRecord.name == null || urlRecord.name.isBlank() ? urlRecord.url : urlRecord.name;
+            final String shownName = urlRecord.name == null || urlRecord.name.isBlank() ? urlRecord.url : MetadataEditText.preview(urlRecord.name, 200);
             menu.setAccessibilityPaneTitle(context.getString(R.string.address_menu_title, shownName));
             ((TextView)menu.findViewById(R.id.saved_record_name)).setText(shownName);
             final Rect visible = new Rect();
@@ -244,7 +244,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
         }
 
         deleteDialog = new Dialog(context);
-        final String shownName = target.name == null || target.name.isBlank() ? target.url : target.name;
+        final String shownName = target.name == null || target.name.isBlank() ? target.url : MetadataEditText.preview(target.name, 200);
         deleteDialog.setTitle(context.getString(R.string.address_delete_title_clear, shownName));
         deleteDialog.setContentView(crypto.crab.app.purl.ui.AppearanceActivity.skinLayout(context, R.layout.address_book_delete_dialog));
         deleteDialog.setCanceledOnTouchOutside(true);
@@ -313,7 +313,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
         if (position > 0 && SavedSearch.topicKey(items.get(position - 1)).equalsIgnoreCase(topic)) return null;
         int count = 0;
         for (int i = position; i < items.size() && SavedSearch.topicKey(items.get(i)).equalsIgnoreCase(topic); i++) count++;
-        return context.getString(R.string.saved_group_header, topic.isEmpty() ? context.getString(R.string.ux_saved_no_topic) : topic, count);
+        return context.getString(R.string.saved_group_header, topic.isEmpty() ? context.getString(R.string.ux_saved_no_topic) : MetadataEditText.preview(topic, 60), count);
     }
 
     @Override

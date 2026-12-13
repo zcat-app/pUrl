@@ -28,8 +28,14 @@
   <string name="editor_url_limit">This link is too long to save. Shorten it to 2,048 bytes or less.</string>
   <string name="editor_url_unchanged">You can keep this link. If you change it, use at most 2,048 bytes.</string>
   <string name="editor_url_backup">This link exceeds 16,384 bytes. You can leave it out of an export or shorten it to 2,048 bytes or less to save a replacement.</string>
-  <string name="editor_name_limit">Shorten the name to 4,096 bytes or less.</string>
-  <string name="editor_topic_limit">Shorten the topic to 4,096 bytes or less.</string>
+  <string name="editor_name_limit">Name can have up to 200 characters.</string>
+  <string name="editor_topic_limit">Topic can have up to 60 characters.</string>
+  <string name="editor_name_preview">Preview only. The full name is kept unless you replace it with up to 200 characters.</string>
+  <string name="editor_topic_preview">Preview only. The full topic is kept unless you replace it with up to 60 characters.</string>
+  <string name="editor_replace_name">Replace name</string>
+  <string name="editor_replace_topic">Replace topic</string>
+  <string name="editor_keep_name">Keep saved name</string>
+  <string name="editor_keep_topic">Keep saved topic</string>
   <string name="editor_note_limit">Shorten the description to 2,048 UTF-8 bytes or less to save it.</string>
   <string name="editor_note_refused">That change would exceed the 2,048-byte limit. Your text is unchanged.</string>
   <string name="editor_note_paste_refused">Couldn’t paste. The description would exceed 2,048 bytes. Your text is unchanged.</string>

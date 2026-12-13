@@ -103,9 +103,11 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     private int urlError;
     private boolean zorro;
     private View removeButton;
-    private EditText addressName;
+    private MetadataEditText addressName;
     private TextView addressNameError;
-    private EditText addressTopic;
+    private MetadataEditText addressTopic;
+    private String legacyTopic;
+    private boolean keepName, keepTopic;
     private UrlDraftEditText addressUrl;
     private TextView addressUrlError;
     private NoteEditText addressDescription;
@@ -144,6 +146,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
                     storageAvailable = false;
                 }
             }
+            legacyTopic = savedInstanceState.getString("bookmark.legacyTopic");
             configureMode();
             restoreDraft(savedInstanceState);
             return;
@@ -178,8 +181,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
                 source.set(record);
                 originalName = record.name;
                 savedTimestamp = record.timestamp;
-                addressName.setText(record.name);
-                addressTopic.setText(record.topic);
+                if (BookmarkSavePolicy.oversized(record.topic, addressTopic.limit())) legacyTopic = record.topic;
+                bindMetadata(addressName, record.name, true);
+                bindMetadata(addressTopic, record.topic, true);
                 addressUrl.loadBookmark(record.url);
                 addressDescription.loadNote(record.description);
             }
@@ -205,13 +209,44 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         View title=findViewById(R.id.saved_details);title.setStateDescription(getString(detailsExpanded?R.string.saved_ui_expanded:R.string.saved_ui_collapsed));
         ((ImageView)findViewById(R.id.saved_details_chevron)).setImageResource(zorro?(detailsExpanded?R.drawable.e_ic_chevron_up:R.drawable.e_ic_chevron_down):(detailsExpanded?R.drawable.b_ic_chevron_up:R.drawable.b_ic_chevron_down));
     }
+    /** The preview never becomes an editable draft or a persistence value. */
+    private void bindMetadata(MetadataEditText field, String draft, boolean preserve) {
+        final boolean name = field == addressName;
+        final String original = name ? originalName : legacyTopic;
+        final boolean legacy = editMode && BookmarkSavePolicy.oversized(original, field.limit());
+        final boolean keeping = legacy && preserve;
+        if (name) keepName = keeping;
+        else keepTopic = keeping;
+        final View preview = findViewById(name ? R.id.add_name_preview : R.id.add_topic_preview);
+        final MaterialButton toggle = findViewById(name ? R.id.add_replace_name : R.id.add_replace_topic);
+        preview.setVisibility(keeping ? View.VISIBLE : View.GONE);
+        toggle.setVisibility(legacy && editable() ? View.VISIBLE : View.GONE);
+        toggle.setText(name ? (keeping ? R.string.editor_replace_name : R.string.editor_keep_name)
+                : (keeping ? R.string.editor_replace_topic : R.string.editor_keep_topic));
+        field.setEnabled(!keeping);
+        field.setText(keeping ? MetadataEditText.preview(original, 32) : draft);
+        if (!name) setTopicChoicesAvailable(!topicChips.isEmpty());
+        toggle.setOnClickListener(v -> {
+            bindMetadata(field, "", !keeping);
+            if (keeping) field.requestFocus();
+            renderSaveReason();
+        });
+    }
+
+    private boolean suggestedTopic(String value) {
+        return value != null && !BookmarkSavePolicy.oversized(value, addressTopic.limit()) && !value.isBlank();
+    }
+
     private void showTopicChoices(){
-        final List<String> values=new ArrayList<>();try{for(String value:readTopics())if(value!=null&&!value.isBlank()&&!values.contains(value))values.add(value);}catch(AddressBookException failure){return;}
+        if (keepTopic) return;
+        final List<String> values=new ArrayList<>();try{for(String value:readTopics())if(suggestedTopic(value)&&!values.contains(value))values.add(value);}catch(AddressBookException failure){return;}
         setTopicChoicesAvailable(!values.isEmpty());
         if (values.isEmpty()) return; // A stale arrow must not open a blank chooser.
         savedChoice=SavedUi.dropdown(this,findViewById(R.id.add_topic),R.string.saved_ui_topics,false,(body,dialog)->{for(String value:values){var row=SavedUi.text(this,value,false);row.setMinHeight(SavedUi.dp(this,52));row.setGravity(android.view.Gravity.CENTER_VERTICAL);row.setFocusable(true);row.setOnClickListener(v->{addressTopic.setText(value);dialog.dismiss();});body.addView(row);}});
     }
     private void setTopicChoicesAvailable(boolean available) {
+        available &= !keepTopic;
+        findViewById(R.id.add_topic_help).setVisibility(available ? View.VISIBLE : View.GONE);
         if (zorro) findViewById(R.id.saved_topic_arrow).setVisibility(available ? View.VISIBLE : View.GONE);
         else ((TextInputLayout)findViewById(R.id.add_topic_layout)).setEndIconVisible(available);
     }
@@ -301,6 +336,14 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         addressUrl = findViewById(R.id.add_url);
         addressUrlError = findViewById(R.id.add_url_error);
         addressDescription = findViewById(R.id.add_description);
+        addressName.onRefusal = (status, clipboard) -> {
+            nameError = status == Status.MALFORMED ? R.string.editor_bad_text : R.string.editor_name_limit;
+            renderNameError();
+        };
+        addressTopic.onRefusal = (status, clipboard) -> {
+            topicError = status == Status.MALFORMED ? R.string.editor_bad_text : R.string.editor_topic_limit;
+            renderOptionalErrors();
+        };
         addressDescription.onRefusal = (status, clipboard) -> {
             noteError = status == Status.MALFORMED ? R.string.editor_bad_text
                     : clipboard ? R.string.editor_note_paste_refused : R.string.editor_note_refused;
@@ -328,8 +371,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         // Names and topics wrap. UrlDraftEditText switches very long links to horizontal scrolling. Enter moves on in all three fields.
         for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl}) {
             if (field != addressUrl) {
-                // Android may install a single-line length filter. Save reports the byte
-                // limit after editing, without clipping input or restored legacy fields.
+                // Reject whole edits in code points before any platform clipping.
                 field.setFilters(java.util.Arrays.stream(field.getFilters())
                         .filter(filter -> !(filter instanceof android.text.InputFilter.LengthFilter))
                         .toArray(android.text.InputFilter[]::new));
@@ -477,6 +519,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         state.putBoolean("bookmark.edit", editMode);
         state.putString("bookmark.originalUrl", originalUrl);
         state.putString("bookmark.originalName", originalName);
+        state.putString("bookmark.legacyTopic", legacyTopic);
+        state.putBoolean("bookmark.keepName", keepName);
+        state.putBoolean("bookmark.keepTopic", keepTopic);
         state.putBoolean("bookmark.available", storageAvailable);
         state.putLong("bookmark.timestamp", savedTimestamp);
         state.putBoolean("bookmark.detailsExpanded",detailsExpanded);
@@ -511,8 +556,8 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
 
     private void restoreDraft(final Bundle state) {
         detailsExpanded=state.getBoolean("bookmark.detailsExpanded",true);renderDetails();
-        addressName.setText(state.getString("bookmark.name", ""));
-        addressTopic.setText(state.getString("bookmark.topic", ""));
+        bindMetadata(addressName, state.getString("bookmark.name", ""), state.getBoolean("bookmark.keepName"));
+        bindMetadata(addressTopic, state.getString("bookmark.topic", ""), state.getBoolean("bookmark.keepTopic"));
         restoreSelection(state, "bookmark.name", addressName);
         restoreSelection(state, "bookmark.topic", addressTopic);
         addressUrl.restoreDraft(state, "bookmark.url");
@@ -557,8 +602,8 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         return source.record != null && original == null && field.length() == 0 ? null : field.getText().toString();
     }
 
-    private String nameValue() { return value(addressName, source.record == null ? null : source.record.name); }
-    private String topicValue() { return value(addressTopic, source.record == null ? null : source.record.topic); }
+    private String nameValue() { return keepName ? originalName : value(addressName, source.record == null ? null : source.record.name); }
+    private String topicValue() { return keepTopic ? legacyTopic : value(addressTopic, source.record == null ? null : source.record.topic); }
     private String noteValue() { return value(addressDescription, source.record == null ? null : source.record.description); }
 
     private int problem(Status status, int limitMessage) {
@@ -638,7 +683,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         }
 
         // The confirmation names the SAVED record (original key), never the edited draft: that key is what Delete removes.
-        final String shownName = originalName == null || originalName.isBlank() ? originalUrl : originalName;
+        final String shownName = originalName == null || originalName.isBlank() ? originalUrl : MetadataEditText.preview(originalName, BookmarkSavePolicy.MAX_NAME);
         deleteDialog = new Dialog(context);
         deleteDialog.setTitle(context.getString(R.string.saved_ui_delete_title));
         deleteDialog.setContentView(skinLayout(this, R.layout.address_book_editor_delete_dialog));
@@ -856,9 +901,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         final var original = source.record;
         if (storageAvailable && original != null) {
             final var fields = new ArrayList<String>();
-            if (source.nameBlocks && original.name.contentEquals(addressName.getText()))
+            if (source.nameBlocks && original.name.equals(nameValue()))
                 fields.add(getString(R.string.editor_name));
-            if (source.topicBlocks && original.topic.contentEquals(addressTopic.getText()))
+            if (source.topicBlocks && original.topic.equals(topicValue()))
                 fields.add(getString(R.string.editor_topic));
             if (source.noteBlocks && original.description.contentEquals(addressDescription.getText()))
                 fields.add(getString(R.string.editor_description_clear));
@@ -918,16 +963,14 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         final List<String> topics = new ArrayList<>();
         try {
             for (final String stored : readTopics()) {
-                if (stored == null || stored.isBlank()) continue;
+                if (!suggestedTopic(stored)) continue;
                 final String topic = stored.trim();
                 if (!topics.contains(topic)) topics.add(topic);
             }
         } catch (AddressBookException failure) {
             topics.clear(); // suggestions are optional; Save reports its own storage result
         }
-        final int visibility = topics.isEmpty() ? View.GONE : View.VISIBLE;
         setTopicChoicesAvailable(!topics.isEmpty());
-        findViewById(R.id.add_topic_help).setVisibility(visibility);
         group.setVisibility(View.GONE);
         group.setContentDescription(getString(zorro ? R.string.editor_topic_existing_zorro : R.string.editor_topic_help_clear));
         final var inflater = LayoutInflater.from(this);
@@ -935,6 +978,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             final Chip chip = (Chip) inflater.inflate(skinLayout(this, R.layout.address_book_editor_topic_chip), group, false);
             chip.setText(topic);
             chip.setOnClickListener(v -> {
+                if (keepTopic) return;
                 final boolean selected = topic.equals(addressTopic.getText().toString().trim());
                 addressTopic.setText(selected ? "" : topic);
                 addressTopic.setSelection(addressTopic.getText().length());

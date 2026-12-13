@@ -27,8 +27,14 @@
   <string name="editor_url_limit">El enlace es demasiado largo para guardarlo. Acórtalo a 2048 bytes o menos.</string>
   <string name="editor_url_unchanged">Puedes conservar el enlace. Si lo cambias, usa 2048 bytes como máximo.</string>
   <string name="editor_url_backup">El enlace supera los 16 384 bytes. Puedes omitirlo al exportar o acortarlo a 2048 bytes o menos para guardar un enlace nuevo en su lugar.</string>
-  <string name="editor_name_limit">Acorta el nombre a 4096 bytes o menos.</string>
-  <string name="editor_topic_limit">Acorta el tema a 4096 bytes o menos.</string>
+  <string name="editor_name_limit">El nombre admite hasta 200 caracteres.</string>
+  <string name="editor_topic_limit">El tema admite hasta 60 caracteres.</string>
+  <string name="editor_name_preview">Vista previa. Se conserva el nombre completo salvo que lo cambies por uno de hasta 200 caracteres.</string>
+  <string name="editor_topic_preview">Vista previa. Se conserva el tema completo salvo que lo cambies por uno de hasta 60 caracteres.</string>
+  <string name="editor_replace_name">Cambiar nombre</string>
+  <string name="editor_replace_topic">Cambiar tema</string>
+  <string name="editor_keep_name">Conservar el nombre guardado</string>
+  <string name="editor_keep_topic">Conservar el tema guardado</string>
   <string name="editor_note_limit">Para guardar, acorta la descripción a 2048 bytes en UTF-8 o menos.</string>
   <string name="editor_note_refused">Ese cambio superaría el límite de 2048 bytes. El texto sigue igual.</string>
   <string name="editor_note_paste_refused">No se pudo pegar. La descripción superaría los 2048 bytes. El texto sigue igual.</string>

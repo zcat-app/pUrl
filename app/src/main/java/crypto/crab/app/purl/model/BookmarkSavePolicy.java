@@ -6,6 +6,7 @@ import crypto.crab.app.purl.utils.BookmarkUrlValidator;
 
 /** Manual Saved edits only. Import and export keep their independent D-3 limits. */
 public final class BookmarkSavePolicy {
+    public static final int MAX_NAME = 200, MAX_TOPIC = 60;
     public static final int MAX_URL = 2048, MAX_NOTE = 2048;
 
     public enum Status {
@@ -28,13 +29,33 @@ public final class BookmarkSavePolicy {
 
     public static Status name(String value, UrlRecord original) {
         final boolean unchanged = original != null && Objects.equals(value, original.name);
+        if (!unchanged && oversized(value, MAX_NAME)) return Status.TOO_LONG;
         if (!unchanged && (value == null || value.codePoints().allMatch(c ->
                 c <= ' ' || Character.isWhitespace(c) || Character.isSpaceChar(c)))) return Status.REQUIRED;
         return field(value, unchanged, BookmarkTransferCodec.MAX_NAME);
     }
 
     public static Status topic(String value, UrlRecord original) {
-        return field(value, original != null && Objects.equals(value, original.topic), BookmarkTransferCodec.MAX_TOPIC);
+        final boolean unchanged = original != null && Objects.equals(value, original.topic);
+        if (!unchanged && oversized(value, MAX_TOPIC)) return Status.TOO_LONG;
+        return field(value, unchanged, BookmarkTransferCodec.MAX_TOPIC);
+    }
+
+    public static boolean oversized(String value, int limit) {
+        return value != null && (value.length() > limit * 2 || value.codePointCount(0, value.length()) > limit);
+    }
+
+    /** Validate the retained parts separately so a cut through a surrogate pair cannot
+     * silently join it to an unrelated incoming character. Drafts are always bounded. */
+    public static Status metadataEdit(int limit, CharSequence draft, int first, int last,
+                                      CharSequence source, int start, int end) {
+        if (end - start > 2 * limit) return Status.TOO_LONG;
+        if (utf8(draft, 0, first) < 0 || utf8(draft, last, draft.length()) < 0
+                || utf8(source, start, end) < 0) return Status.MALFORMED;
+        int points = Character.codePointCount(draft, 0, first)
+                + Character.codePointCount(draft, last, draft.length())
+                + Character.codePointCount(source, start, end);
+        return points <= limit ? Status.FITS : Status.TOO_LONG;
     }
 
     public static Status description(String value, UrlRecord original) {

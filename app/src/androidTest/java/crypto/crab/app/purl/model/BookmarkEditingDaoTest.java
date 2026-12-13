@@ -110,12 +110,12 @@ public class BookmarkEditingDaoTest {
         final var draft = record(B, "valid", 10);
         draft.name = "   ";
         assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
-        draft.name = "a".repeat(4097);
+        draft.name = "🌍".repeat(201);
         assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
-        draft.name = "a".repeat(4096);
-        draft.topic = "b".repeat(4097);
+        draft.name = "🌍".repeat(200);
+        draft.topic = "🌍".repeat(61);
         assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
-        draft.topic = "b".repeat(4096);
+        draft.topic = "🌍".repeat(60);
         draft.description = "x".repeat(65537);
         assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
         assertNull(UrlRecordDao.findByUrl(B));

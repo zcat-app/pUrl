@@ -27,8 +27,14 @@
   <string name="editor_url_limit">Odkaz je pro uložení příliš dlouhý. Zkraťte ho na nejvýše 2 048 bajtů.</string>
   <string name="editor_url_unchanged">Odkaz můžete ponechat. Při změně dodržte limit 2 048 bajtů.</string>
   <string name="editor_url_backup">Odkaz přesahuje 16 384 bajtů. Při exportu ho můžete vynechat. Chcete-li uložit nový odkaz místo něj, zkraťte ho na 2 048 bajtů nebo méně.</string>
-  <string name="editor_name_limit">Zkraťte název na nejvýše 4 096 bajtů.</string>
-  <string name="editor_topic_limit">Zkraťte téma na nejvýše 4 096 bajtů.</string>
+  <string name="editor_name_limit">Název může mít nejvýše 200 znaků.</string>
+  <string name="editor_topic_limit">Téma může mít nejvýše 60 znaků.</string>
+  <string name="editor_name_preview">Pouze náhled. Celý název zůstane uložený, pokud ho nenahradíte novým (nejvýše 200 znaků).</string>
+  <string name="editor_topic_preview">Pouze náhled. Celé téma zůstane uložené, pokud ho nenahradíte novým (nejvýše 60 znaků).</string>
+  <string name="editor_replace_name">Nahradit název</string>
+  <string name="editor_replace_topic">Nahradit téma</string>
+  <string name="editor_keep_name">Ponechat uložený název</string>
+  <string name="editor_keep_topic">Ponechat uložené téma</string>
   <string name="editor_note_limit">Pro uložení zkraťte popis na nejvýše 2 048 bajtů v UTF-8.</string>
   <string name="editor_note_refused">Tato změna by překročila limit 2 048 bajtů. Text se nezměnil.</string>
   <string name="editor_note_paste_refused">Text se nepodařilo vložit. Popis by přesáhl 2 048 bajtů. Text se nezměnil.</string>

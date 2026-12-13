@@ -262,24 +262,24 @@ public class BookmarkEditingActivityTest {
         assertNull(UrlRecordDao.findByUrl(exact + "x"));
     }
 
-    @Test public void inlineMetadataErrorsRetainDraftAndRevealOptionalFields() {
+    @Test public void inlineMetadataErrorsRejectWholeEditAndRetainDraft() {
         final String oversized = "é ".repeat(1366);
         try (final var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
             editor.onActivity(activity -> {
                 draft(activity, A);
                 set(activity, R.id.add_name, "   ");
                 set(activity, R.id.add_topic, oversized);
-                activity.findViewById(R.id.saved_details).performClick();
+                assertEquals("  topic draft  ", text(activity, R.id.add_topic));
                 activity.findViewById(R.id.add_save).performClick();
                 assertError(activity, R.id.add_name_error, R.string.error_add_empty_name);
-                assertTrue(activity.findViewById(R.id.saved_optional).isShown());
+                set(activity, R.id.add_topic, oversized);
                 set(activity, R.id.add_name, oversized);
                 assertError(activity, R.id.add_name_error, R.string.editor_name_limit);
             });
             editor.recreate();
             editor.onActivity(activity -> {
-                assertEquals(oversized, text(activity,R.id.add_topic));
-                assertEquals(oversized, text(activity,R.id.add_name));
+                assertEquals("  topic draft  ", text(activity,R.id.add_topic));
+                assertEquals("   ", text(activity,R.id.add_name));
                 final com.google.android.material.textfield.TextInputLayout topic = activity.findViewById(R.id.add_topic_layout);
                 assertEquals(activity.getString(R.string.editor_topic_limit),topic.getError().toString());
                 assertError(activity, R.id.add_name_error, R.string.editor_name_limit);
@@ -321,8 +321,7 @@ public class BookmarkEditingActivityTest {
         try (final var editor = edit(A)) {
             editor.recreate();
             editor.onActivity(activity -> {
-                assertEquals(old.name,text(activity,R.id.add_name));
-                assertEquals(old.topic,text(activity,R.id.add_topic));
+                assertLegacyPreview(activity, old.name, old.topic);
                 final String warning = activity.<TextView>findViewById(R.id.add_save_reason).getText().toString();
                 assertTrue(warning.contains(activity.getString(R.string.editor_name)));
                 assertTrue(warning.contains(activity.getString(R.string.editor_topic)));
@@ -383,6 +382,75 @@ public class BookmarkEditingActivityTest {
         }
     }
 
+    private static void assertLegacyPreview(AddressBookDetailActivity activity, String name, String topic) {
+        assertEquals(name.substring(0, 31) + "…", text(activity, R.id.add_name));
+        assertEquals(topic.substring(0, 31) + "…", text(activity, R.id.add_topic));
+        assertFalse(activity.findViewById(R.id.add_name).isEnabled());
+        assertFalse(activity.findViewById(R.id.add_topic).isEnabled());
+        assertTrue(activity.findViewById(R.id.add_replace_name).isShown());
+        assertTrue(activity.findViewById(R.id.add_replace_topic).isShown());
+        assertEquals(0, activity.<android.view.ViewGroup>findViewById(R.id.add_topic_suggestions).getChildCount());
+    }
+
+    @Test public void explicitNameReplacementKeepsLongButExportableTopic() {
+        var old = new UrlRecord();
+        old.url = A;
+        old.name = "n".repeat(201);
+        old.topic = "t".repeat(61);
+        UrlRecordDao.updateOrCreate(old);
+        try (var scenario = edit(A)) {
+            scenario.onActivity(activity -> {
+                assertLegacyPreview(activity, old.name, old.topic);
+                assertFalse(activity.findViewById(R.id.add_save_reason_row).isShown());
+                activity.findViewById(R.id.add_replace_name).performClick();
+                set(activity, R.id.add_name, "🌍".repeat(200));
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> activity.findViewById(R.id.add_save).performClick());
+        }
+        assertEquals("🌍".repeat(200), UrlRecordDao.findByUrl(A).name);
+        assertEquals(old.topic, UrlRecordDao.findByUrl(A).topic);
+    }
+
+    @Test public void metadataImeAndPasteRespectCompositionAndSupplementaryBoundaries() {
+        try (var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            editor.onActivity(activity -> {
+                for (int id : new int[]{R.id.add_name, R.id.add_topic}) {
+                    EditText field = activity.findViewById(id);
+                    field.requestFocus();
+                    String full = "🌍".repeat(id == R.id.add_name ? 200 : 60);
+                    field.setText(full);
+                    field.setSelection(0, 2);
+                    var clip = ClipData.newPlainText("fixture", "x");
+                    clip.addItem(new ClipData.Item("y"));
+                    androidx.core.view.ViewCompat.performReceiveContent(field,
+                            new androidx.core.view.ContentInfoCompat.Builder(clip,
+                                    androidx.core.view.ContentInfoCompat.SOURCE_CLIPBOARD).build());
+                    assertEquals(full, field.getText().toString());
+                    assertEquals(0, field.getSelectionStart());
+                    assertEquals(2, field.getSelectionEnd());
+                    var ime = field.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
+                    assertTrue(ime.setComposingRegion(0, 2));
+                    assertFalse(ime.setComposingText("xy", 1));
+                    assertFalse(ime.commitText("xy", 1));
+                    assertEquals(0, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(field.getText()));
+                    assertEquals(2, android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(field.getText()));
+                    assertTrue(ime.commitText("🙂", 1));
+                    assertEquals("🙂" + full.substring(2), field.getText().toString());
+                    field.getText().delete(0, 1);
+                    assertEquals("🙂" + full.substring(2), field.getText().toString());
+                    // Isolate this undo step from the IME's preceding composing transaction.
+                    field.setText("🙂" + full.substring(2));
+                    field.setSelection(2);
+                    field.getText().delete(0, 2);
+                    assertEquals(full.substring(2), field.getText().toString());
+                    assertTrue(field.onTextContextMenuItem(android.R.id.undo));
+                    assertEquals("🙂" + full.substring(2), field.getText().toString());
+                }
+            });
+        }
+    }
+
     @Test public void oversizedDraftAndLegacyIdentitySurviveStopAndRecreation() {
         var random = new java.util.Random(37);
         String name = random.ints(270000, 'a', 'z' + 1).collect(StringBuilder::new,
@@ -396,12 +464,19 @@ public class BookmarkEditingActivityTest {
         UrlRecordDao.updateOrCreate(legacy);
         try (var scenario = edit(A)) {
             scenario.onActivity(activity -> {
-                assertEquals(name, text(activity, R.id.add_name));
-                assertEquals(topic, text(activity, R.id.add_topic));
+                assertLegacyPreview(activity, name, topic);
+                activity.findViewById(R.id.add_replace_name).performClick();
+                activity.findViewById(R.id.add_replace_topic).performClick();
                 set(activity, R.id.add_name, topic);
                 set(activity, R.id.add_topic, name);
+                assertEquals("", text(activity, R.id.add_name));
+                assertEquals("", text(activity, R.id.add_topic));
                 activity.findViewById(R.id.add_save).performClick();
                 assertFalse(activity.isFinishing());
+                set(activity, R.id.add_name, topic.substring(0, 200));
+                set(activity, R.id.add_topic, name.substring(0, 60));
+                set(activity, R.id.add_name, topic);
+                set(activity, R.id.add_topic, name);
                 activity.<EditText>findViewById(R.id.add_name).setSelection(27, 38);
                 activity.<EditText>findViewById(R.id.add_topic).setSelection(33, 42);
                 var state = new android.os.Bundle();
@@ -418,14 +493,19 @@ public class BookmarkEditingActivityTest {
             scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
             scenario.recreate();
             scenario.onActivity(activity -> {
-                assertEquals(topic, text(activity, R.id.add_name));
-                assertEquals(name, text(activity, R.id.add_topic));
+                assertEquals(topic.substring(0, 200), text(activity, R.id.add_name));
+                assertEquals(name.substring(0, 60), text(activity, R.id.add_topic));
+                assertEquals(38, activity.<EditText>findViewById(R.id.add_name).getSelectionEnd());
+                assertEquals(33, activity.<EditText>findViewById(R.id.add_topic).getSelectionStart());
                 assertEquals(27, activity.<EditText>findViewById(R.id.add_name).getSelectionStart());
                 assertEquals(42, activity.<EditText>findViewById(R.id.add_topic).getSelectionEnd());
                 assertEquals(A, text(activity, R.id.add_url));
                 assertEquals(name, UrlRecordDao.findByUrl(A).name);
-                set(activity, R.id.add_name, name);
-                set(activity, R.id.add_topic, topic);
+                assertEquals(topic, UrlRecordDao.findByUrl(A).topic);
+                assertEquals(123, UrlRecordDao.findByUrl(A).timestamp);
+                activity.findViewById(R.id.add_replace_name).performClick();
+                activity.findViewById(R.id.add_replace_topic).performClick();
+                assertLegacyPreview(activity, name, topic);
                 set(activity, R.id.add_description, "updated");
                 activity.findViewById(R.id.add_save).performClick();
             });

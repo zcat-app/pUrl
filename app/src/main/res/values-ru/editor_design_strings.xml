@@ -27,8 +27,14 @@
   <string name="editor_url_limit">Ссылка слишком длинная для сохранения. Сократите её до 2 048 байт.</string>
   <string name="editor_url_unchanged">Ссылку можно оставить. Если измените её, уложитесь в 2 048 байт.</string>
   <string name="editor_url_backup">Ссылка длиннее 16 384 байт. Её можно пропустить при экспорте. Чтобы сохранить замену, сократите ссылку до 2 048 байт или меньше.</string>
-  <string name="editor_name_limit">Сократите название до 4 096 байт.</string>
-  <string name="editor_topic_limit">Сократите тему до 4 096 байт.</string>
+  <string name="editor_name_limit">В названии может быть до 200 символов.</string>
+  <string name="editor_topic_limit">В теме может быть до 60 символов.</string>
+  <string name="editor_name_preview">Предпросмотр. Полное название сохранится, если вы не замените его новым (до 200 символов).</string>
+  <string name="editor_topic_preview">Предпросмотр. Полная тема сохранится, если вы не замените её новой (до 60 символов).</string>
+  <string name="editor_replace_name">Заменить название</string>
+  <string name="editor_replace_topic">Заменить тему</string>
+  <string name="editor_keep_name">Оставить сохранённое название</string>
+  <string name="editor_keep_topic">Оставить сохранённую тему</string>
   <string name="editor_note_limit">Для сохранения сократите описание до 2 048 байт в UTF-8 или меньше.</string>
   <string name="editor_note_refused">После этого изменения будет превышен лимит в 2 048 байт. Текст остался прежним.</string>
   <string name="editor_note_paste_refused">Не удалось вставить текст. Описание превысило бы 2 048 байт. Текст остался прежним.</string>

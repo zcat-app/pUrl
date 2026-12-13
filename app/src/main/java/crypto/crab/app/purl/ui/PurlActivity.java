@@ -784,7 +784,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             if (action != null) action.setEnabled(!message);
         }
         feedback.setText(message ? R.string.clean_shared_hint
-                : CleaningInput.blank(state.output) ? R.string.feedback_output_empty
+                : state.output.isEmpty() ? R.string.feedback_output_empty
                 : !state.directOutput && !outputSupported ? cleaningFeedback(state.source)
                 : !outputSupported ? R.string.feedback_output_invalid : R.string.feedback_source_invalid);
         feedback.setVisibility(!entryMode && (!outputSupported || !sourceSupported) ? VISIBLE : GONE);
@@ -1035,7 +1035,12 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     private boolean hasOutputForAction() {
-        if (!CleaningInput.blank(resultUrl)) return true;
+        return hasOutputForAction(false);
+    }
+
+    /** Raw Copy and Share accept whitespace. URL actions still require nonblank input. */
+    private boolean hasOutputForAction(boolean raw) {
+        if (raw ? resultUrl != null && !resultUrl.isEmpty() : !CleaningInput.blank(resultUrl)) return true;
         if (entryMode) {
             showEntryError(R.string.design_entry_error_empty);
         } else {
@@ -1159,7 +1164,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         });
         bindCommand(R.id.action_copy, R.id.action_copy_round, view -> {
             session.closeField();
-            if (!hasOutputForAction()) return;
+            if (!hasOutputForAction(true)) return;
             final var manager = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             manager.setPrimaryClip(android.content.ClipData.newPlainText("text", resultUrl));
             Toast.makeText(this, R.string.url_copied_private, Toast.LENGTH_SHORT).show();
@@ -1183,7 +1188,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         });
         bindCommand(R.id.action_share, R.id.action_share_round, v->{
             session.closeField();
-            if (!hasOutputForAction()) return;
+            if (!hasOutputForAction(true)) return;
             share();
         });
         findViewById(R.id.action_info).setOnClickListener(v->{
@@ -1457,13 +1462,18 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var rule = crypto.crab.app.purl.enums.FastCleanEnum.forUrl(state.base);
         if (rule == null) return getString(R.string.design_explain_keeps_none, where);
         final var keys = new java.util.ArrayList<String>();
-        for (final var parameter : crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams(CleaningAddress.core(state.source)).parameters) {
-            if (state.legacyDefaults) {
-                if (rule.keptParameter.equals(parameter.key)) {
-                    keys.add(parameter.key);
+        if (state.legacyDefaults) {
+            for (final var row : state.occurrences) {
+                if (rule.keptParameter.equals(row.key)) {
+                    keys.add(row.key);
                     break;
                 }
-            } else if (parameter.shouldBeAdded) keys.add(parameter.key);
+            }
+        } else {
+            for (final var parameter : crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams(
+                    CleaningAddress.core(state.source)).parameters) {
+                if (parameter.shouldBeAdded) keys.add(parameter.key);
+            }
         }
         return keys.isEmpty() ? getString(R.string.clean_no_defaults, where)
                 : getString(R.string.design_explain_keeps_rule, where, getString(CleaningRuleNames.of(rule)),

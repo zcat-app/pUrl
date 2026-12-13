@@ -548,6 +548,180 @@ public class CleaningSharedDraftTest {
         }
     }
 
+    @Test public void legacyPaddingKeepsOpaqueFragmentAndDuplicateProvenanceUntilReset() {
+        final String article = " https://novinky.cz/p";
+        final String video = " https://youtube.com/watch";
+        final var story = restorePadded(article + "?a=1&b=2#x=3", article + "?a=1#x=3",
+                new boolean[]{true, false}, new boolean[]{true, false});
+        final var before = story.state();
+        assertEquals(article, before.base);
+        assertEquals("#x=3", before.fragment);
+        assertEquals(CleaningSession.Reason.MANUAL_KEEP, before.occurrences.get(0).reason);
+        assertEquals(CleaningSession.Reason.DEFAULT_DROP, before.occurrences.get(1).reason);
+        story.toggle(1);
+        assertEquals(article + "?a=1&b=2#x=3", story.state().output);
+        assertTrue(story.undo());
+        assertTrue(before.sameContent(story.state()));
+        story.reset();
+        assertFalse(story.state().legacyDefaults);
+        assertEquals(article, story.state().output);
+        assertEquals(3, story.state().occurrences.size());
+        assertTrue(story.state().occurrences.get(2).inFragment);
+        assertTrue(story.undo());
+        assertTrue(before.sameContent(story.state()));
+        final var noQuery = restorePadded(article + "#x=3", article + "#x=3", new boolean[0], new boolean[0]);
+        noQuery.reset();
+        assertEquals(article, noQuery.state().output);
+        assertTrue(noQuery.undo());
+        assertEquals(article + "#x=3", noQuery.state().output);
+
+        final var watch = restorePadded(video + "?v=id&v=second", video, new boolean[2], new boolean[2]);
+        final var dropped = watch.state();
+        for (final var row : dropped.occurrences) {
+            assertEquals(CleaningSession.Reason.DEFAULT_DROP, row.reason);
+            assertNull(row.rule);
+        }
+        watch.toggle(1);
+        assertEquals(video + "?v=second", watch.state().output);
+        assertTrue(watch.undo());
+        assertTrue(dropped.sameContent(watch.state()));
+        watch.reset();
+        assertEquals(video + "?v=id", watch.state().output);
+        assertEquals(CleaningSession.Reason.RULE_KEEP, watch.state().occurrences.get(0).reason);
+        assertEquals(CleaningSession.Reason.RULE_LATER, watch.state().occurrences.get(1).reason);
+        assertTrue(watch.undo());
+        assertTrue(dropped.sameContent(watch.state()));
+        watch.edit(CleaningSession.Field.SOURCE, video + "?v=new");
+        assertEquals(video + "?v=new", watch.state().output);
+        assertFalse(watch.state().legacyDefaults);
+        assertTrue(watch.undo());
+        assertTrue(dropped.sameContent(watch.state()));
+
+        final var tail = restorePadded(video + "?v=id&v=second\u00a0 ", video + "?v=second\u00a0 ",
+                new boolean[]{false, true}, new boolean[]{false, true});
+        assertEquals("second\u00a0 ", tail.state().occurrences.get(1).value);
+        tail.toggle(1);
+        assertEquals(video + "\u00a0 ", tail.state().output);
+        tail.toggle(1);
+        assertEquals(video + "?v=second\u00a0 ", tail.state().output);
+    }
+
+    private static CleaningSession restorePadded(String source, String output, boolean[] selected, boolean[] manual) {
+        final var old = new Bundle();
+        old.putString("cleaning.source", source);
+        old.putString("cleaning.output", output);
+        old.putBooleanArray("cleaning.selected", selected);
+        old.putBooleanArray("cleaning.manual", manual);
+        final var decoded = CleaningDraftState.read(old);
+        assertTrue(decoded.legacyDefaults);
+        assertEquals(source, decoded.source);
+        assertEquals(output, decoded.output);
+        assertEquals(selected.length, decoded.occurrences.size());
+        final var compact = new Bundle();
+        CleaningDraftState.write(compact, decoded, false);
+        final var restored = new CleaningSession(CleaningDraftState.read(compact));
+        assertTrue(restored.state().legacyDefaults);
+        assertTrue(decoded.sameContent(restored.state()));
+        assertFalse(restored.canUndo());
+        return restored;
+    }
+
+    @Test public void resultFieldsRejectWholeBlankPlatformPasteAndAcceptExactNonblankText() {
+        final var context = instrumentation.getTargetContext();
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)));
+                final var intent = new Intent(context, PurlActivity.class).putExtra(URL_TO_PROCESS, LINK);
+                try (ActivityScenario<PurlActivity> editor = ActivityScenario.launch(intent)) {
+                    awaitEditorFocus(editor);
+                    editor.onActivity(activity -> {
+                        assertEquals(skin, activity.presentation().skin());
+                        final var clipboard = activity.getSystemService(ClipboardManager.class);
+                        final var saved = clipboard.getPrimaryClip();
+                        try {
+                            for (int id : new int[]{R.id.base_url, R.id.original_url}) {
+                                if (id == R.id.original_url) {
+                                    if (!activity.findViewById(R.id.original_edit).isShown())
+                                        assertTrue(activity.findViewById(R.id.original_toggle).performClick());
+                                    assertTrue(activity.findViewById(R.id.original_edit).performClick());
+                                } else assertTrue(activity.findViewById(R.id.edit_result).performClick());
+                                final EditText field = activity.findViewById(id);
+                                assertTrue(field.isShown());
+                                final var text = field.getText().toString();
+                                field.selectAll();
+                                final var before = owner(activity).state();
+                                setClip(activity, BLANK);
+                                assertTrue(field.onTextContextMenuItem(android.R.id.paste));
+                                assertSelection(field, text, 0, text.length());
+                                assertTrue(before.sameContent(owner(activity).state()));
+                                setClip(activity, PADDED);
+                                assertTrue(field.onTextContextMenuItem(android.R.id.paste));
+                                assertEquals(PADDED, field.getText().toString());
+                            }
+                        } finally {
+                            if (saved == null) clipboard.clearPrimaryClip();
+                            else clipboard.setPrimaryClip(saved);
+                        }
+                    });
+                }
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> previous));
+        }
+    }
+
+    @Test public void rawCopyAndShareKeepNonemptyWhitespaceAndNeverSendEmptyOutput() {
+        final var sends = new ArrayList<String>();
+        final var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_CHOOSER.equals(intent.getAction())) return null;
+                final Intent payload = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                sends.add(payload.getStringExtra(Intent.EXTRA_TEXT));
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+        };
+        final var context = instrumentation.getTargetContext();
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        instrumentation.addMonitor(monitor);
+        try {
+            for (var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)));
+                final var intent = new Intent(context, PurlActivity.class).setAction(Intent.ACTION_SEND)
+                        .putExtra(URL_TO_PROCESS, THREE);
+                try (ActivityScenario<PurlActivity> editor = ActivityScenario.launch(intent)) {
+                    awaitEditorFocus(editor);
+                    editor.onActivity(activity -> {
+                        final var clipboard = activity.getSystemService(ClipboardManager.class);
+                        final var saved = clipboard.getPrimaryClip();
+                        try {
+                            final EditText result = activity.findViewById(R.id.base_url);
+                            for (String raw : new String[]{THREE, "ordinary text? keep this", BLANK, ""}) {
+                                if (!raw.equals(THREE)) result.setText(raw);
+                                assertEquals(raw, output(activity));
+                                setClip(activity, "sentinel");
+                                sends.clear();
+                                activity.findViewById(R.id.action_copy).performClick();
+                                assertEquals(raw.isEmpty() ? "sentinel" : raw,
+                                        clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                                activity.findViewById(R.id.action_share).performClick();
+                                assertEquals(raw.isEmpty() ? java.util.List.of() : java.util.List.of(raw), sends);
+                                assertEquals(raw, output(activity));
+                                assertFalse(activity.isFinishing());
+                            }
+                        } finally {
+                            if (saved == null) clipboard.clearPrimaryClip();
+                            else clipboard.setPrimaryClip(saved);
+                        }
+                    });
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor);
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> previous));
+        }
+    }
+
     @Test public void compactDraftRetainsManualFlagsExactOutputAndLiteralText() {
         final var session = new CleaningSession("https://example.org/?a&b&c&d&e&f&g&h&i");
         session.toggle(0);

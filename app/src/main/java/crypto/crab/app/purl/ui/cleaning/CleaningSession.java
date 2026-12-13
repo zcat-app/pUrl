@@ -165,13 +165,15 @@ public final class CleaningSession {
         final var parsed = new ArrayList<Parameter>();
         for (final var row : rows) parsed.add(row.parameter());
         final var result = ParseURLUtils.rebuildURL(new UrlWithParams(current.base, current.fragment, parsed));
-        change(current.with(CleaningAddress.padded(current.source, result),
+        change(current.with(rebuildPadding(current.source, result, current.legacyDefaults),
                 rows, false, false));
     }
     public void reset() {
         closeField();
-        change(fresh(current.source).selections(current.sourceStart, current.sourceEnd,
-                current.outputStart, current.outputEnd));
+        final var next = fresh(current.source).selections(current.sourceStart, current.sourceEnd,
+                current.outputStart, current.outputEnd);
+        if (current.legacyDefaults && current.sameContent(next)) current = next;
+        else change(next);
     }
     private void change(State next) {
         if (current.sameContent(next)) return;
@@ -209,10 +211,18 @@ public final class CleaningSession {
         return defaults(source, false);
     }
 
+    private static String rebuildPadding(String source, String result, boolean legacy) {
+        // Old rows already contain the outer padding. Preserve it exactly once even if
+        // the final parameter carrying trailing whitespace has just been dropped.
+        return CleaningAddress.padded(source, legacy ? CleaningAddress.core(result) : result);
+    }
+
     private static State defaults(String source, boolean legacy) {
         final var core = CleaningAddress.core(source);
-        if (!BookmarkUrlValidator.isValid(core)) return messageDraft(source, source, false, false);
-        final var parsed = ParseURLUtils.parseURLWithParams(core);
+        if (!legacy && !BookmarkUrlValidator.isValid(core)) return messageDraft(source, source, false, false);
+        // Pre-C9 arrays index the untrimmed parse. Leading whitespace can prevent both
+        // host matching and fragment recognition, changing the actual occurrence map.
+        final var parsed = ParseURLUtils.parseURLWithParams(legacy ? source : core);
         final var rule = FastCleanEnum.forUrl(parsed.baseUrl);
         final var rows = new ArrayList<Occurrence>();
         final var keptKeys = new HashSet<String>();
@@ -227,7 +237,7 @@ public final class CleaningSession {
             rows.add(new Occurrence(p.key, p.value, p.inFragment, p.shouldBeAdded,
                     reason, matching ? rule.name() : null));
         }
-        final var output = CleaningAddress.padded(source, ParseURLUtils.rebuildURL(parsed));
+        final var output = rebuildPadding(source, ParseURLUtils.rebuildURL(parsed), legacy);
         return new State(source, output, parsed.baseUrl, parsed.fragmentSuffix, rows, false, false,
                 source.length(), source.length(), output.length(), output.length(), legacy);
     }
@@ -239,7 +249,11 @@ public final class CleaningSession {
 
     public static State draft(String source, String output, boolean[] selected, boolean[] manual,
                               boolean direct, boolean dismissed, int ss, int se, int os, int oe, boolean legacy) {
-        final var initial = defaults(source == null ? "" : source, legacy);
+        final var initial = defaults(source == null ? "" : source, legacy && selected != null);
+        // An empty saved map can represent a literal draft. Never invent rows for it.
+        if (legacy && selected != null && selected.length == 0 && !initial.occurrences.isEmpty())
+            return messageDraft(initial.source, output == null ? initial.source : output, direct, dismissed)
+                    .selections(ss, se, os, oe);
         final var rows = new ArrayList<>(initial.occurrences);
         if (selected != null && manual != null && selected.length == rows.size() && manual.length == rows.size()) {
             for (int i = 0; i < rows.size(); i++) {

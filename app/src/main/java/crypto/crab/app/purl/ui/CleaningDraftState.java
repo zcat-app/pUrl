@@ -20,8 +20,9 @@ final class CleaningDraftState {
         state.putInt("cleaning.prefix", prefix);
         state.putInt("cleaning.suffix", suffix);
         state.putString("cleaning.middle", output.substring(prefix, output.length() - suffix));
-        state.putBoolean("cleaning.literal", literal);
+        state.putBoolean("cleaning.literal", literal && !draft.legacyDefaults);
         if (draft.legacyDefaults) state.putBoolean("cleaning.legacyDefaults", true);
+        else state.remove("cleaning.legacyDefaults");
         state.putBoolean("cleaning.direct", draft.directOutput);
         state.putBoolean("cleaning.outputWarningDismissed", draft.outputWarningDismissed);
         state.putIntArray("cleaning.carets", new int[]{draft.sourceStart, draft.sourceEnd,

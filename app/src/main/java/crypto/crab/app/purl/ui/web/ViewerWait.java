@@ -32,6 +32,7 @@ final class ViewerWait {
 
     static VisitProgressPanel.Stage stage(int step, boolean page) {
         if (page) return VisitProgressPanel.Stage.PAGE;
+        if (step == R.string.i2p_check_local) return VisitProgressPanel.Stage.LOCAL;
         if (step == R.string.wait_i2p_viewer || step == R.string.wait_tor_viewer || step == R.string.wait_nym_viewer)
             return VisitProgressPanel.Stage.VIEWER;
         if (step == R.string.wait_i2p_client) return VisitProgressPanel.Stage.CLIENT;
@@ -58,13 +59,13 @@ final class ViewerWait {
         steps.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
     }
 
-    static void show(View root, boolean page, long elapsedMs) {
+    static void show(View root, boolean page, long elapsedMs, boolean localCheck) {
         root.findViewById(R.id.activity_web_view_loading).setVisibility(View.VISIBLE);
         root.findViewById(R.id.viewer_slow_load).setVisibility(View.VISIBLE);
         root.findViewById(R.id.viewer_wait_line).setVisibility(View.VISIBLE);
         final TextView label = root.findViewById(R.id.viewer_wait_phase);
         final TextView elapsed = root.findViewById(R.id.viewer_wait_elapsed);
-        final int source = page ? R.array.viewer_wait_page : R.array.viewer_wait_route;
+        final int source = localCheck ? R.array.i2p_check_phases : page ? R.array.viewer_wait_page : R.array.viewer_wait_route;
         if (label.getTag(R.id.viewer_wait_phase) == null) {
             label.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
                 if (r - l != oldR - oldL) reserveLines(label);
@@ -75,7 +76,8 @@ final class ViewerWait {
             label.setTag(R.id.viewer_wait_line, root.getResources().getStringArray(source));
             reserveLines(label);
         }
-        final String message = ((String[]) label.getTag(R.id.viewer_wait_line))[phase(page, elapsedMs)];
+        final int index = localCheck ? elapsedMs < 60_000 ? 0 : 1 : phase(page, elapsedMs);
+        final String message = ((String[]) label.getTag(R.id.viewer_wait_line))[index];
         if (!message.contentEquals(label.getText())) label.setText(message);
         final String time = clock(elapsedMs);
         if (!time.contentEquals(elapsed.getText())) elapsed.setText(time);

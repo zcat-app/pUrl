@@ -357,7 +357,19 @@ establish DNS/Safe Browsing containment.
   confirmation. For a new generation `observeIdentity` checks local evidence
   before the dialog. `requirePublicEnrollment` checks the saved record and
   file shapes. Ambiguity blocks Start. First creation requires an unchecked
-  consent box and Start rechecks authority. `I2pStopDelivery` can retry a
+  consent box and Start rechecks authority. For either choice, PendingStart
+  captures elapsed realtime and the original parent network token and revocable
+  fence at confirmation. The local identity/address read shows elapsed time and
+  Cancel. Its 60/120-second notices and ten-minute limit use the same origin
+  as generation startup and the forty-minute ceiling. The thirty-minute session
+  still begins at first full readiness. Losing the interval permanently denies
+  handoff, even after restoration. Cancel, pause and timeout invalidate the
+  pending action without pretending the physical reader has closed.
+  After Stop, reconnect guidance separates Start from Load. A recreated viewer
+  with deferredNames can use one explicit RecoveryStart after verified retirement
+  to recheck the local list read-only and reach plain confirmation. Stale or busy
+  observations require Refresh. Admission failures surface their own reason
+  and require explicit retry. No callback joins another generation. `I2pStopDelivery` can retry a
   failed STOP transaction once against the same target. Successful delivery
   never establishes worker retirement or proxy clearing.
 - **Nym viewer (P-063).** An explicit Visit or viewer route choice opens

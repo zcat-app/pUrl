@@ -28,6 +28,7 @@ final class I2pVisitSheets {
 
     private final I2pVisitActivity host;
     private final boolean zorro;
+    private final I2pVisitPresentation.RouteColors lightStatus, darkStatus;
     private final TextView title, guide, checkStatus;
     private final LinearLayout intro;
     private BottomSheetDialog dialog;
@@ -52,6 +53,8 @@ final class I2pVisitSheets {
     I2pVisitSheets(I2pVisitActivity host) {
         this.host = host;
         zorro = AppearanceActivity.isZorro(host);
+        lightStatus = I2pVisitPresentation.RouteColors.resolve(host, zorro, false);
+        darkStatus = I2pVisitPresentation.RouteColors.resolve(host, zorro, true);
         final View start = host.findViewById(R.id.i2p_visit_start);
         final LinearLayout task = (LinearLayout) start.getParent();
         // The shared viewer URL and status strip already give the destination and route.
@@ -206,7 +209,8 @@ final class I2pVisitSheets {
     }
 
     private void updateTask(boolean specificReason) {
-        final int text = panel.retiring() ? R.string.i2p_connection_stopping_guide
+        final int text = host.checkingStartAuthority() ? R.string.i2p_check_before_network
+                : panel.retiring() ? R.string.i2p_connection_stopping_guide
                 : panel.progress() ? R.string.i2p_connection_connecting_guide : R.string.i2p_connection_start_guide;
         setText(title, host.getText(panel.loadEnabled() ? R.string.i2p_connection_page_waiting
                 : panel.retiring() ? R.string.i2p_connection_stopping : R.string.i2p_connection_title));
@@ -496,7 +500,7 @@ final class I2pVisitSheets {
         setText(view, state);
         if (view.getTag(R.id.i2p_connection_phase) == panel.tone()) return;
         view.setTag(R.id.i2p_connection_phase, panel.tone());
-        final int tint = host.getColor(toneColor(panel.tone(), zorro));
+        final int tint = statusColors(view).forTone(panel.tone());
         view.setTextColor(tint);
         final var icon = host.getDrawable(toneIcon(panel.tone(), zorro)).mutate();
         icon.setTint(tint);
@@ -697,13 +701,17 @@ final class I2pVisitSheets {
 
     private int dp(int size) { return Math.round(size * host.getResources().getDisplayMetrics().density); }
 
-    static int toneColor(I2pVisitPresentation.Tone tone, boolean zorro) {
-        return switch (tone) {
-            case NEUTRAL -> zorro ? R.color.e_ink_soft : R.color.b_on_surface_variant;
-            case PENDING -> zorro ? R.color.e_route_pending : R.color.i2p_visit_pending;
-            case READY -> R.color.i2p_visit_ready;
-            case OFF -> R.color.i2p_visit_off;
-        };
+    private I2pVisitPresentation.RouteColors statusColors(TextView caption) {
+        // The inline row and the later Checks and Facts sheets can be built on opposite
+        // sides of WebView startup. Match the actual solid fill already on this surface.
+        for (var parent = caption.getParent(); parent instanceof View view; parent = view.getParent()) {
+            if (view.getBackground() instanceof GradientDrawable shape && shape.getColor() != null) {
+                final int fill = shape.getColor().getDefaultColor();
+                if (Color.alpha(fill) == 255)
+                    return androidx.core.graphics.ColorUtils.calculateLuminance(fill) < .5 ? darkStatus : lightStatus;
+            }
+        }
+        return host.presentation().dark() ? darkStatus : lightStatus;
     }
 
     static int toneIcon(I2pVisitPresentation.Tone tone, boolean zorro) {

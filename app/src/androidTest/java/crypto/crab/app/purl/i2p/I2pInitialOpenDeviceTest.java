@@ -46,6 +46,49 @@ public final class I2pInitialOpenDeviceTest {
     @Test public void expiredConfirmationKeepsReadyRendererEmpty() throws Exception { exercise(Choice.EXPIRE); }
     @Test public void replacedRendererCannotInheritInitialVisit() throws Exception { exercise(Choice.REPLACE); }
 
+    private enum Interruption { BUSY, CANCEL, REPLACED_VISIT, RECOVERY_NETWORK }
+    private enum Held { UNCHANGED, REPLACE_NETWORK, LOSS_RESTORE, TIMEOUT, CANCEL }
+    private Held heldRead;
+    private long confirmedAt;
+
+    @Test public void heldReadKeepsOriginalNetworkAndClock() throws Exception {
+        heldRead = Held.UNCHANGED;
+        exercise(Choice.OPEN);
+    }
+    @Test public void heldReadRejectsReplacementBeforeExpiry() throws Exception {
+        heldRead = Held.REPLACE_NETWORK;
+        exercise(Choice.OPEN);
+    }
+    @Test public void heldReadRejectsLossAndRestorationBeforeExpiry() throws Exception {
+        heldRead = Held.LOSS_RESTORE;
+        exercise(Choice.OPEN);
+    }
+    @Test public void heldOpenUsesConfirmationBoundariesAndCannotStartLate() throws Exception {
+        heldRead = Held.TIMEOUT;
+        exercise(Choice.OPEN);
+    }
+    @Test public void heldPlainUsesConfirmationBoundariesAndCannotStartLate() throws Exception {
+        heldRead = Held.TIMEOUT;
+        exercise(Choice.PLAIN);
+    }
+    @Test public void heldReadCancelPreventsLateStart() throws Exception {
+        heldRead = Held.CANCEL;
+        exercise(Choice.OPEN);
+    }
+    @Test public void recreatedStartShowsNetworkRefusalsAndRequiresRetry() throws Exception {
+        exercise(Choice.REPLACE, Interruption.RECOVERY_NETWORK);
+    }
+    @Test public void busyRecoveryRequiresExplicitRefreshBeforeAnotherStart() throws Exception {
+        exercise(Choice.REPLACE, Interruption.BUSY);
+    }
+    @Test public void cancelledRecoveryReadCannotOpenALateDialog() throws Exception {
+        exercise(Choice.REPLACE, Interruption.CANCEL);
+    }
+
+    @Test public void replacementVisitCannotReceiveTheOriginalStartDecision() throws Exception {
+        exercise(Choice.REPLACE, Interruption.REPLACED_VISIT);
+    }
+
     private final AtomicInteger requests = new AtomicInteger();
     private WebView original;
     private I2pController.Preparation generation;
@@ -56,7 +99,9 @@ public final class I2pInitialOpenDeviceTest {
     private boolean flashed;
     private int observedFrames;
 
-    private void exercise(Choice choice) throws Exception {
+    private void exercise(Choice choice) throws Exception { exercise(choice, null); }
+
+    private void exercise(Choice choice, Interruption interruption) throws Exception {
         final var args = InstrumentationRegistry.getArguments();
         assertEquals("true", args.getString("purlI2pInitialOpen"));
         assertEquals("ranchu", Build.HARDWARE);
@@ -95,14 +140,32 @@ public final class I2pInitialOpenDeviceTest {
                 assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
             });
             awaitConfirmation(scenario);
-            try (final var delay = choice == Choice.EXPIRE ? new NamingDelay() : null) {
+            try (final var delay = choice == Choice.EXPIRE || heldRead != null ? new NamingDelay() : null) {
                 BoundedActivityAction.onActivity(scenario, a -> confirm(a, choice, create));
                 if (delay != null) {
+                    await(scenario, a -> field(I2pController.get(), "namingObservation") != null
+                            && field(a, "visitProgress") != null, 5000, "Held post-confirmation authority read");
+                    BoundedActivityAction.onActivity(scenario, a -> {
+                        final var panel = (View) field(a, "visitProgress");
+                        StartChoiceChecks.visibleCopy(panel, a.getString(R.string.i2p_check_local));
+                        assertTrue(StartChoiceChecks.visibleCopy(panel, a.getString(R.string.i2p_visit_cancel)).isEnabled());
+                        empty(a);
+                    });
+                }
+                if (heldRead != null && heldRead != Held.UNCHANGED) {
+                    refuseHeld(scenario, delay, choice);
+                    if (identity != null) assertArrayEquals(identity, I2pLifetimeDeviceTest.boundedIdentity(key));
+                    else assertTrue(Files.notExists(root));
+                    return;
+                }
+                if (choice == Choice.EXPIRE) {
                     SystemClock.sleep(Math.max(0L, acceptedAt + 120_000L - SystemClock.elapsedRealtime()));
                     BoundedActivityAction.onActivity(scenario, a -> {
                         assertTrue(SystemClock.elapsedRealtime() - acceptedAt >= 120_000);
                         assertNull(preparation(a));
-                        assertEquals(acceptedAt, field(a, "initialOpenAcceptedAt"));
+                        ((Runnable) field(a, "pendingStart")).run();
+                        assertEquals(-1L, field(a, "initialOpenAcceptedAt"));
+                        assertEquals(acceptedAt, field(field(a, "pendingStart"), "acceptedAt"));
                         empty(a);
                     });
                 }
@@ -110,6 +173,7 @@ public final class I2pInitialOpenDeviceTest {
             await(scenario, a -> {
                 generation = preparation(a);
                 if (generation == null) return false;
+                assertEquals(confirmedAt, generation.confirmedStart);
                 assertNull(generation.owner.snapshot().cause);
                 empty(a);
                 final var panel = (View) field(a, "visitProgress");
@@ -202,9 +266,27 @@ public final class I2pInitialOpenDeviceTest {
             assertTrue(I2pProcessIdentity.retired(generation.workerIdentity));
             if (identity != null) assertArrayEquals(identity, I2pLifetimeDeviceTest.boundedIdentity(key));
             awaitStartControl(scenario);
+            if (choice == Choice.REPLACE) {
+                await(scenario, a -> a.hasWindowFocus() && canStart(a), 5000, "Focused post-retirement Start");
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertEquals(-1L, field(a, "checkedRevision"));
+                    assertSame(generation, field(a, "deferredNames"));
+                    noRestart(a);
+                });
+                if (interruption == Interruption.RECOVERY_NETWORK) {
+                    recoveryNetwork(scenario);
+                    if (identity != null) assertArrayEquals(identity, I2pLifetimeDeviceTest.boundedIdentity(key));
+                } else if (interruption != null) interruptedReadRequiresRefresh(scenario, interruption);
+            }
+            // One fresh tap must reach plain confirmation even when recreation skipped the local read.
             BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(R.id.i2p_visit_start).performClick()));
             awaitConfirmation(scenario);
             BoundedActivityAction.onActivity(scenario, a -> {
+                if (choice == Choice.REPLACE) {
+                    noRestart(a);
+                    assertNull(field(a, "namingCheck"));
+                    assertTrue(AndroidI2pNamingSession.get(a).stillObserved((long) field(a, "checkedRevision")));
+                }
                 final var dialog = (AlertDialog) field(a, "confirmation");
                 StartChoiceChecks.plain(dialog, R.string.i2p_visit_start_confirm);
                 consent(dialog, false);
@@ -216,6 +298,204 @@ public final class I2pInitialOpenDeviceTest {
             finally { SharedPreferencesUtils.setAppUseJavascript(context, scripts); }
         }
         assertEquals(choice == Choice.OPEN ? 1 : 0, requests.get());
+    }
+
+    // Synthetic callbacks only on a disposable guest. Restore the real default
+    // after the physical read has drained, with no new Start or lifecycle change.
+    private static final class ParentInterval implements AutoCloseable {
+        final AndroidI2pParentAdmission parent = (AndroidI2pParentAdmission) field(I2pController.get(), "parentFacts");
+        final I2pParentAdmissionFacts facts = (I2pParentAdmissionFacts) field(parent, "facts");
+        final I2pParentAdmissionFacts.Snapshot before = parent.snapshot();
+        final android.net.Network original = parent.networkFor(before);
+        final android.net.ConnectivityManager.NetworkCallback callback =
+                (android.net.ConnectivityManager.NetworkCallback) field(parent, "network");
+
+        void publish(android.net.Network network, boolean metered) {
+            callback.onAvailable(network);
+            final var yes = I2pParentAdmissionFacts.Signal.YES;
+            facts.capabilities((I2pParentAdmissionFacts.Registration) before.registration, network,
+                    yes, yes, metered ? I2pParentAdmissionFacts.Signal.NO : yes, yes);
+            callback.onBlockedStatusChanged(network, false);
+        }
+
+        void replace(boolean restore) {
+            assertNotNull(original);
+            if (restore) {
+                callback.onLost(original);
+                publish(original, false);
+            } else {
+                final var parcel = android.os.Parcel.obtain();
+                try {
+                    parcel.writeInt(Integer.MAX_VALUE);
+                    parcel.setDataPosition(0);
+                    publish(android.net.Network.CREATOR.createFromParcel(parcel), false);
+                } finally { parcel.recycle(); }
+            }
+            assertFalse(before.fence.isCurrent());
+            assertNotSame(before.network.token, parent.snapshot().network.token);
+            assertNotNull(parent.networkFor(parent.snapshot()));
+        }
+
+        @Override public void close() {
+            publish(original, false);
+            assertEquals(original, parent.networkFor(parent.snapshot()));
+        }
+    }
+
+    private void refuseHeld(ActivityScenario<I2pVisitActivity> scenario, NamingDelay delay, Choice choice) throws Exception {
+        final var interval = I2pLifetimeDeviceTest.main(ParentInterval::new);
+        try {
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final var attempt = (Runnable) field(a, "pendingStart");
+                assertTrue(SystemClock.elapsedRealtime() - confirmedAt < 120_000);
+                if (heldRead == Held.TIMEOUT) {
+                    // Advance only this pending deadline policy. Never alter a worker or dispatch clock.
+                    final var now = new java.util.concurrent.atomic.AtomicLong(confirmedAt);
+                    set(attempt, "deadlines", new I2pGenerationDeadlines(confirmedAt, now::get));
+                    for (long ms : new long[]{59_000, 59_999, 60_000, 119_000, 119_999, 120_000, 599_999, 600_000}) {
+                        now.set(confirmedAt + ms);
+                        attempt.run();
+                        assertNull(preparation(a));
+                        empty(a);
+                        if (ms == 600_000) break;
+                        assertSame(attempt, field(a, "pendingStart"));
+                        assertEquals(choice == Choice.OPEN && ms < 120_000 ? confirmedAt : -1L,
+                                field(a, "initialOpenAcceptedAt"));
+                        final var panel = (View) field(a, "visitProgress");
+                        StartChoiceChecks.visibleCopy(panel, a.getString(R.string.i2p_check_local));
+                        assertEquals(a.getString(R.string.i2p_visit_elapsed, ms / 1000, (600_000 - ms) / 1000),
+                                ((TextView) field(panel, "details")).getText().toString());
+                        final var explanation = (TextView) field(panel, "explanation");
+                        assertTrue(explanation.isShown());
+                        final String title = a.getString(ms < 60_000 ? R.string.i2p_check_preparing : R.string.i2p_check_still);
+                        assertEquals(title, a.<TextView>findViewById(R.id.viewer_route_summary).getText().toString());
+                        assertEquals(title, a.<TextView>findViewById(R.id.i2p_visit_stage).getText().toString());
+                        final String copy = a.getString(ms < 60_000 ? R.string.i2p_check_before_network
+                                : ms < 120_000 ? R.string.i2p_check_running
+                                : choice == Choice.OPEN ? R.string.i2p_check_expired : R.string.i2p_check_long);
+                        // Uptime can advance between the policy snapshot and the live panel tick.
+                        // Test display copy with margin while keeping exact snapshot assertions.
+                        if (ms != 59_999 && ms != 119_999) {
+                            assertEquals(title, ((TextView) field(panel, "title")).getText().toString());
+                            assertEquals(title, a.<TextView>findViewById(R.id.viewer_wait_phase).getText().toString());
+                            assertEquals(copy, explanation.getText().toString());
+                        }
+                        final var manual = a.getString(R.string.vp_manual, a.getString(R.string.load_page));
+                        StartChoiceChecks.visibleCopy(panel, choice == Choice.OPEN && ms < 120_000
+                                ? a.getString(R.string.vp_auto) : manual);
+                        final String expected = ms < 60_000 ? "" : ms < 120_000 ? copy : copy + " " + manual;
+                        assertEquals(expected, a.<TextView>findViewById(R.id.i2p_visit_notice).getText().toString());
+                    }
+                    assertEquals(R.string.i2p_check_timeout, field(a, "localRefusal"));
+                } else if (heldRead == Held.CANCEL) {
+                    final var panel = (View) field(a, "visitProgress");
+                    assertTrue(StartChoiceChecks.visibleCopy(panel, a.getString(R.string.i2p_visit_cancel)).performClick());
+                    assertEquals(R.string.i2p_not_connected, field(a, "localRefusal"));
+                } else interval.replace(heldRead == Held.LOSS_RESTORE);
+            });
+            delay.release.countDown();
+            await(scenario, a -> {
+                assertNull(preparation(a));
+                assertFalse(I2pController.get().hasActivePreparation());
+                empty(a);
+                if ((boolean) field(a, "readingNaming")) return false;
+                assertNull(field(a, "pendingStart"));
+                assertNull(field(a, "initialOpen"));
+                assertEquals(-1L, field(a, "initialOpenAcceptedAt"));
+                if (heldRead == Held.REPLACE_NETWORK || heldRead == Held.LOSS_RESTORE)
+                    assertEquals(R.string.i2p_check_network_changed, field(a, "localRefusal"));
+                return true;
+            }, 5000, "No generation after a late authority result");
+        } finally {
+            I2pLifetimeDeviceTest.main(() -> { interval.close(); return null; });
+        }
+        BoundedActivityAction.onActivity(scenario, a -> {
+            assertFalse(I2pController.get().hasActivePreparation());
+            assertNull(field(a, "confirmation"));
+            empty(a);
+        });
+    }
+
+    private void recoveryNetwork(ActivityScenario<I2pVisitActivity> scenario) throws Exception {
+        for (boolean dialog : new boolean[]{false, true}) {
+            for (boolean metered : new boolean[]{false, true}) {
+                if (dialog) {
+                    BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(R.id.i2p_visit_start).performClick()));
+                    awaitConfirmation(scenario);
+                }
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    try (final var interval = new ParentInterval()) {
+                        if (metered) interval.publish(interval.original, true);
+                        else interval.callback.onLost(interval.original);
+                        if (dialog) {
+                            final var current = (AlertDialog) field(a, "confirmation");
+                            StartChoiceChecks.plain(current, R.string.i2p_visit_start_confirm);
+                            assertTrue(current.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+                        } else assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+                        final int expected = metered ? R.string.i2p_visit_unmetered_required : R.string.i2p_visit_network_required;
+                        assertEquals(expected, field(a, "localRefusal"));
+                        assertEquals(a.getString(expected), a.<TextView>findViewById(R.id.i2p_visit_load_reason).getText().toString());
+                        noRestart(a);
+                    }
+                });
+                await(scenario, a -> {
+                    noRestart(a);
+                    return field(a, "confirmation") == null && a.hasWindowFocus() && offers(a, R.string.i2p_visit_start);
+                }, 5000, "Only explicit retry after network recovery");
+            }
+        }
+    }
+
+    private void noRestart(I2pVisitActivity a) {
+        assertSame(generation, preparation(a));
+        assertEquals(I2pGenerationOwner.Retirement.COMPLETE, generation.owner.snapshot().retirement);
+        assertFalse(I2pController.get().hasActivePreparation());
+        assertNull(field(a, "initialOpen"));
+        assertEquals(-1L, field(a, "initialOpenAcceptedAt"));
+        assertFalse(a.findViewById(R.id.i2p_visit_load).isEnabled());
+        empty(a);
+    }
+
+    private void interruptedReadRequiresRefresh(ActivityScenario<I2pVisitActivity> scenario,
+                                               Interruption interruption) throws Exception {
+        final var session = AndroidI2pNamingSession.get(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        try (var hold = new NamingDelay()) {
+            final var other = interruption == Interruption.BUSY ? session.tryOpen() : null;
+            try {
+                if (interruption == Interruption.BUSY) assertNotNull(other);
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+                    if (interruption == Interruption.REPLACED_VISIT) {
+                        // Same address, distinct visit. A URL comparison alone cannot reject this callback.
+                        assertNotNull(field(a, "namingCheck"));
+                        a.setIntent(new Intent(a.getIntent()));
+                        noRestart(a);
+                        return;
+                    }
+                    if (interruption == Interruption.CANCEL) {
+                        assertNotNull(field(a, "namingCheck"));
+                        final View cancel = a.findViewById(R.id.i2p_visit_cancel);
+                        assertTrue(cancel.isShown() && cancel.isEnabled() && cancel.performClick());
+                    }
+                    assertNull(field(a, "namingCheck"));
+                    assertNull(field(a, "confirmation"));
+                    assertTrue(offers(a, R.string.i2p_names_refresh));
+                    noRestart(a);
+                });
+            } finally { if (other != null) other.close(); }
+        }
+        await(scenario, a -> {
+            noRestart(a);
+            assertNull(field(a, "confirmation"));
+            return session.isUnused() && offers(a, R.string.i2p_names_refresh);
+        }, 5000, "Original reader released without delayed confirmation");
+        BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(R.id.i2p_visit_start).performClick()));
+        awaitStartControl(scenario);
+        BoundedActivityAction.onActivity(scenario, a -> {
+            noRestart(a);
+            assertNull(field(a, "confirmation"));
+            assertTrue(session.stillObserved((long) field(a, "checkedRevision")));
+        });
     }
 
     private void confirm(I2pVisitActivity a, Choice choice, boolean create) {
@@ -234,6 +514,7 @@ public final class I2pInitialOpenDeviceTest {
         original = a.findViewById(R.id.activity_web_view);
         assertNotNull(original);
         assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+        confirmedAt = (Long) field(field(a, "pendingStart"), "acceptedAt");
         acceptedAt = (Long) field(a, "initialOpenAcceptedAt");
         if (choice == Choice.PLAIN) assertEquals(-1L, acceptedAt);
         else assertTrue(acceptedAt >= 0);

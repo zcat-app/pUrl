@@ -184,6 +184,75 @@ public final class P069VisitDeviceTest {
         }
     }
 
+    @Test public void i2pRouteCaptionsKeepContrastAfterViewerStartup() {
+        final boolean scripts = SharedPreferencesUtils.isAppUseJavascript(app);
+        SharedPreferencesUtils.setAppUseJavascript(app, false);
+        try {
+            for (var skin : Appearance.Skin.values()) for (var mode : new Appearance.Mode[]{
+                    Appearance.Mode.LIGHT, Appearance.Mode.DARK}) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(app, old -> old.select(skin).mode(mode)));
+                try (var viewer = ActivityScenario.<I2pVisitActivity>launch(new Intent(app, I2pVisitActivity.class)
+                        .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, "http://local-check.i2p/exact"));
+                     var cleanup = BoundedActivityAction.finishBeforeClose(viewer)) {
+                    awaitUnstartedPreparation(viewer);
+                    BoundedActivityAction.onActivity(viewer, a -> {
+                        assertEquals(skin, a.presentation().skin());
+                        assertEquals(mode == Appearance.Mode.DARK, a.presentation().dark());
+                        final var presenter = (I2pVisitSheets) I2pBrowsingDeviceTest.field(a, "sheets");
+                        final var inline = (TextView) I2pBrowsingDeviceTest.field(presenter, "checkStatus");
+                        assertTrue(a.findViewById(R.id.i2p_connection_options).performClick());
+                        assertTrue(sheet(a).findViewById(R.id.i2p_connection_facts).performClick());
+                        assertRouteCaptions(a, presenter, inline);
+                        assertTrue(sheet(a).findViewById(R.id.i2p_connection_checks).performClick());
+                        assertRouteCaptions(a, presenter, inline);
+                        sheet(a).dismiss();
+                        assertNull(I2pBrowsingDeviceTest.preparation(a));
+                        assertEquals("0", a.<TextView>findViewById(R.id.request_counter_value).getText().toString());
+                    });
+                }
+            }
+        } finally { SharedPreferencesUtils.setAppUseJavascript(app, scripts); }
+    }
+
+    private static void assertRouteCaptions(I2pVisitActivity a, I2pVisitSheets presenter, TextView inline) {
+        final TextView phase = sheet(a).findViewById(R.id.i2p_connection_phase);
+        for (var tone : I2pVisitPresentation.Tone.values()) {
+            final var panel = new I2pVisitPresentation.Panel(tone.name(), "", "", "",
+                    true, false, false, false, false, false, false, "", "", false, false, tone);
+            presenter.update(panel, ViewerChecklist.i2p(3), false);
+            for (var caption : new TextView[]{inline, phase}) {
+                assertEquals(tone.name(), caption.getText().toString());
+                assertNotNull(caption.getCompoundDrawablesRelative()[0]);
+                final int fill = captionFill(caption);
+                final double ratio = androidx.core.graphics.ColorUtils.calculateContrast(caption.getCurrentTextColor(), fill);
+                assertTrue(a.presentation() + " " + tone + " contrast " + ratio, ratio >= 7);
+            }
+        }
+    }
+
+    private static int captionFill(View caption) {
+        for (var parent = caption.getParent(); parent instanceof View view; parent = view.getParent()) {
+            if (view.getBackground() instanceof android.graphics.drawable.GradientDrawable shape
+                    && shape.getColor() != null && android.graphics.Color.alpha(shape.getColor().getDefaultColor()) == 255)
+                return shape.getColor().getDefaultColor();
+        }
+        throw new AssertionError("Missing I2P caption surface");
+    }
+
+    @Test public void stoppedI2pVisitNamesBothActionsInOrder() {
+        for (String tag : new String[]{"en", "cs", "es", "ru"}) {
+            final var config = new android.content.res.Configuration();
+            config.setLocale(java.util.Locale.forLanguageTag(tag));
+            final var local = app.createConfigurationContext(config);
+            final String message = local.getString(R.string.i2p_visit_stopped);
+            final int start = message.indexOf(local.getString(R.string.i2p_visit_start));
+            assertTrue(tag, start >= 0);
+            assertTrue(tag, message.indexOf(local.getString(R.string.i2p_connection_load)) > start);
+            if ("en".equals(tag)) assertEquals("The visit ended. When Start is available, tap it to reconnect. "
+                    + "Then tap Load to open the site.", message);
+        }
+    }
+
     @Test public void i2pOptionsChecksAndStopUseReachableLocalSheets() {
         for (final var skin : Appearance.Skin.values()) {
             choose(skin);

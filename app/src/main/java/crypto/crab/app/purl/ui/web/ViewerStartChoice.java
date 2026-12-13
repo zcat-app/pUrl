@@ -223,7 +223,10 @@ public final class ViewerStartChoice {
         box.setPaddingRelative(d(8), 0, d(12), 0);
         box.setLineSpacing(0, 1.12f);
         box.setText(title);
-        box.setTextColor(accent);
+        final boolean dark = (palette.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        box.setTextColor(!zorro && id == R.id.i2p_first_identity_consent
+                ? palette.getColor(dark ? R.color.b_on_bg : R.color.b_on_surface_variant) : accent);
         box.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, 750, false));
         box.setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
         box.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_FULL);
@@ -289,7 +292,7 @@ public final class ViewerStartChoice {
     }
 
     public void nymDetails(boolean offer) {
-        final var panel = details(offer, R.string.nym_load);
+        final var panel = details(offer, R.string.nym_viewer_load);
         group(panel, R.string.nym_start_connection, R.string.nym_start_technical, R.string.nym_start_exit);
     }
 

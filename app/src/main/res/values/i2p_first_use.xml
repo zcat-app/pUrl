@@ -3,6 +3,20 @@
     <string name="i2p_address_add">Add this address</string>
     <string name="i2p_address_missing">This name has no trusted address. Enter the full address from a source you trust and check it before accepting.</string>
     <string name="i2p_addresses_busy">The local address list is busy. Finish any edits, then refresh.</string>
-    <string name="i2p_addresses_refresh">Refresh the local address list to check whether setup finished.</string>
+    <string name="i2p_addresses_refresh">Refresh the local address list before trying again.</string>
+    <string name="i2p_check_local">Checking saved identity and addresses</string>
+    <string name="i2p_check_before_network">No network connection has started yet.</string>
+    <string name="i2p_not_connected">I2P hasn’t started. Use the “Start” button to connect.</string>
     <string name="i2p_first_use_blocked">The I2P address list is missing. Router data may still exist, so pURL cannot create a new list.</string>
+    <string name="i2p_check_network_changed">The network changed or became unavailable. I2P didn’t start. Try again on an unmetered network.</string>
+    <string name="i2p_check_timeout">The local check reached the ten-minute limit. I2P didn’t start.</string>
+    <string name="i2p_check_preparing">Preparing I2P</string>
+    <string name="i2p_check_still">Still preparing I2P</string>
+    <string name="i2p_check_running">The local check is still running. You can cancel at any time.</string>
+    <string name="i2p_check_expired">Automatic opening has expired. The check continues unless you cancel.</string>
+    <string name="i2p_check_long">The check is taking longer. You can still cancel.</string>
+    <string-array name="i2p_check_phases" translatable="false">
+        <item>@string/i2p_check_preparing</item>
+        <item>@string/i2p_check_still</item>
+    </string-array>
 </resources>

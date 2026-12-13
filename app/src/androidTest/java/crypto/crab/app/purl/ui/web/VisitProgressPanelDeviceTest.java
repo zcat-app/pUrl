@@ -1,6 +1,9 @@
 package crypto.crab.app.purl.ui.web;
 
 import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -16,6 +19,83 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public final class VisitProgressPanelDeviceTest {
+    private static void visibleCount(View panel, String text, int expected) {
+        final var matches = new java.util.ArrayList<View>();
+        panel.findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT);
+        int count = 0;
+        for (var match : matches) {
+            if (match instanceof TextView label && label.isShown()
+                    && label.getText().toString().contains(text)) count++;
+        }
+        assertEquals(text, expected, count);
+    }
+
+    @Test public void toolsNeedNoDisclosureAndDetailsContainOnlyAdditionalFacts() {
+        try (var scenario = ActivityScenario.launch(VisitActivity.class)) {
+            scenario.onActivity(host -> {
+                final var page = VisitProgressPanel.Stage.PAGE;
+                final var more = host.getString(R.string.vp_details);
+                for (String route : new String[]{"Tor", "I2P", "Nym"}) {
+                    final var calls = new java.util.concurrent.atomic.AtomicInteger();
+                    final var panel = new VisitProgressPanel(host, route, "https://example.invalid/",
+                            () -> fail("Tools or details cancelled page work"));
+                    host.addContentView(panel, new ViewGroup.LayoutParams(-1, -1));
+                    panel.setTools(calls::incrementAndGet);
+                    if (route.equals("Nym")) {
+                        panel.render(VisitProgressPanel.Stage.STARTING, 1000, false, false, "");
+                        visibleCopy(panel, host.getString(R.string.vp_manual, host.getString(R.string.nym_viewer_load)));
+                    }
+                    panel.render(page, 32_000, false, false, "");
+                    final var ready = host.getString(switch (route) {
+                        case "Tor" -> R.string.wait_tor_page;
+                        case "I2P" -> R.string.wait_i2p_page;
+                        default -> R.string.wait_nym_page;
+                    });
+                    visibleCount(panel, ready, 1);
+                    visibleCount(panel, more, 0);
+                    final var tools = visibleCopy(panel, host.getString(R.string.visit_more));
+                    assertTrue(tools.isEnabled() && tools.isClickable());
+                    assertTrue(tools.performClick());
+                    assertEquals(1, calls.get());
+                    if (route.equals("Nym")) {
+                        panel.setNymWarning("resolver.invalid");
+                        final var lookup = host.getString(R.string.nym_start_managed_lookup, "resolver.invalid")
+                                + " " + host.getString(R.string.nym_start_resolver_visibility);
+                        visibleCopy(panel, host.getString(R.string.vp_resolver, "resolver.invalid"));
+                        visibleCount(panel, lookup, 0);
+                        final var toggle = visibleCopy(panel, more);
+                        assertTrue(tools.isShown());
+                        assertTrue(toggle.performClick());
+                        visibleCopy(panel, lookup);
+                        visibleCount(panel, ready, 1);
+                        panel.setNymWarning("");
+                        visibleCopy(panel, host.getString(R.string.nym_start_requester_resolves));
+                        visibleCount(panel, lookup, 0);
+                        panel.setNymWarning(null);
+                        visibleCopy(panel, host.getString(R.string.vp_nym_dns));
+                        visibleCount(panel, more, 0);
+                        visibleCount(panel, host.getString(R.string.nym_start_requester_resolves), 0);
+                    } else if (route.equals("I2P")) {
+                        final var time = host.getString(R.string.i2p_visit_elapsed, 42, 558);
+                        final var traffic = host.getString(R.string.i2p_visit_traffic_inline, "123", "45", 2, 8);
+                        panel.render(page, 32_000, false, false, time + "\n" + traffic);
+                        visibleCount(panel, time, 0);
+                        assertTrue(tools.isShown());
+                        assertTrue(visibleCopy(panel, more).performClick());
+                        visibleCopy(panel, time + "\n" + traffic);
+                        visibleCount(panel, ready, 1);
+                        panel.render(page, 33_000, false, false, "");
+                        visibleCount(panel, more, 0);
+                        visibleCount(panel, traffic, 0);
+                    }
+                    assertSame(tools, visibleCopy(panel, host.getString(R.string.visit_more)));
+                    assertEquals(1, calls.get());
+                    ((ViewGroup) panel.getParent()).removeView(panel);
+                }
+            });
+        }
+    }
+
     /** Count visible polite text updates, not installed screen-reader speech. */
     @Test public void stableTunnelsAnnounceOnlyTheLossOfAnActiveAutomaticOpen() {
         try (var scenario = ActivityScenario.launch(VisitActivity.class)) {
@@ -42,7 +122,9 @@ public final class VisitProgressPanelDeviceTest {
                     if (mode.equals("cancelled")) panel.render(stage, 119_999, false, false, "I2P");
                     final var parent = (android.view.ViewGroup) panel.getParent();
                     if (mode.equals("retired")) parent.removeView(panel);
-                    panel.render(stage, 120_000, false, true, "I2P");
+                    final boolean expired = mode.equals("automatic") || mode.equals("retired");
+                    panel.render(stage, 120_000, false, expired, "");
+                    if (!expired) visibleCopy(panel, host.getString(R.string.vp_long_manual));
                     if (mode.equals("automatic")) {
                         assertSame(footer, visibleCopy(panel, manual));
                         assertEquals(java.util.List.of(manual), changes);
@@ -50,10 +132,39 @@ public final class VisitProgressPanelDeviceTest {
                                 footer.createAccessibilityNodeInfo().getLiveRegion());
                     }
                     panel.setElapsed(121_000);
-                    panel.render(stage, 122_000, false, true, "Updated details");
-                    panel.render(VisitProgressPanel.Stage.VIEWER, 123_000, false, true, "I2P");
+                    panel.render(stage, 122_000, false, expired, "Updated details");
+                    panel.render(VisitProgressPanel.Stage.VIEWER, 123_000, false, expired, "");
                     assertEquals(mode, mode.equals("automatic") ? java.util.List.of(manual) : java.util.List.of(), changes);
                     if (panel.getParent() != null) parent.removeView(panel);
+                }
+            });
+        }
+    }
+
+    @Test public void localChecksShowPreparationUntilNetworkStartupForBothChoices() {
+        try (var scenario = ActivityScenario.launch(VisitActivity.class)) {
+            scenario.onActivity(host -> {
+                for (boolean open : new boolean[]{true, false}) {
+                    final var panel = new VisitProgressPanel(host, "I2P", "https://example.invalid/", () -> fail("Cancelled"));
+                    host.addContentView(panel, new ViewGroup.LayoutParams(-1, -1));
+                    for (int ms : new int[]{0, 59_999, 60_000, 119_999, 120_000}) {
+                        final boolean expired = open && ms >= 120_000;
+                        panel.render(VisitProgressPanel.Stage.LOCAL, ms, open && !expired, expired, "");
+                        visibleCopy(panel, host.getString(ms < 60_000 ? R.string.i2p_check_preparing : R.string.i2p_check_still));
+                        visibleCopy(panel, host.getString(ms < 60_000 ? R.string.i2p_check_before_network
+                                : ms < 120_000 ? R.string.i2p_check_running
+                                : expired ? R.string.i2p_check_expired : R.string.i2p_check_long));
+                        visibleCopy(panel, host.getString(R.string.i2p_check_local));
+                        visibleCopy(panel, open && !expired ? host.getString(R.string.vp_auto)
+                                : host.getString(R.string.vp_manual, host.getString(R.string.load_page)));
+                        assertTrue(visibleCopy(panel, host.getString(R.string.i2p_visit_cancel)).isEnabled());
+                        visibleCount(panel, host.getString(R.string.vp_still), 0);
+                        visibleCount(panel, host.getString(R.string.vp_router), 0);
+                    }
+                    panel.render(VisitProgressPanel.Stage.STARTING, 120_001, false, open, "");
+                    visibleCopy(panel, host.getString(R.string.vp_still));
+                    visibleCount(panel, host.getString(R.string.i2p_check_local), 0);
+                    ((ViewGroup) panel.getParent()).removeView(panel);
                 }
             });
         }

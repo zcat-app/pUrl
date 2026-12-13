@@ -108,11 +108,15 @@ public final class NymBrowsingDeviceTest {
             BoundedActivityAction.onActivity(scenario, a -> {
                 final var dialog = confirmation(a);
                 StartChoiceChecks.eligible(dialog);
-                StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.start_auto_open));
+                StartChoiceChecks.centeredHint(dialog, a.getString(R.string.start_auto_open));
                 assertTrue(text(dialog.findViewById(R.id.nym_start_destination)).contains(URL));
                 if (attempt == Attempt.PLAIN) {
                     StartChoiceChecks.selectPlain(dialog, R.string.nym_start);
-                    StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.start_open_later));
+                    StartChoiceChecks.visibleCopy(dialog, a.getString(R.string.viewer_connect_only_benefit,
+                            a.getString(R.string.nym_viewer_load)));
+                    StartChoiceChecks.centeredHint(dialog, a.getString(R.string.start_open_later));
+                    StartChoiceChecks.informationGroup(dialog, R.string.nym_start_connection,
+                            R.string.nym_start_technical, R.string.nym_start_exit);
                 }
                 assertNull(controller(a));
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());

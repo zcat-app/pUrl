@@ -193,7 +193,7 @@ public final class I2pFirstUseDeviceTest {
                 StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
             });
-            refused(scenario, R.string.i2p_visit_start_refused, (I2pController.Preparation) previous);
+            refused(scenario, R.string.i2p_check_network_changed, (I2pController.Preparation) previous);
             I2pLifetimeDeviceTest.main(() -> {
                 assertTrue("Actual insertion boundary reached", injectedRoutes.injected);
                 assertTrue("Construction failure released the acquired use", injectedRoutes.isEmpty());

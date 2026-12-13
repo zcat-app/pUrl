@@ -178,7 +178,7 @@ public final class I2pVisitActivityTest {
         final boolean locked = dialog.findViewById(R.id.i2p_first_identity_consent) != null;
         final var check = context.getString(R.string.start_check_identity, context.getString(R.string.i2p_confirm_identity_label));
         final var open = context.getString(R.string.start_auto_open);
-        StartChoiceChecks.visibleCopy(dialog, locked ? check : open);
+        StartChoiceChecks.centeredHint(dialog, locked ? check : open);
         final var matches = new java.util.ArrayList<View>();
         dialog.getWindow().getDecorView().findViewsWithText(matches, locked ? open : check, View.FIND_VIEWS_WITH_TEXT);
         for (final var match : matches) assertFalse("Only the current instruction is visible", match.isShown());
@@ -303,17 +303,28 @@ public final class I2pVisitActivityTest {
                     assertSame(before.get(), active());
                 }
                 I2pBrowsingDeviceTest.consent(dialog, identity != null);
-                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
+                StartChoiceChecks.centeredHint(dialog, activity.getString(R.string.start_auto_open));
                 if (identity != null) {
                     assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
                     identity.setChecked(false);
                     assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
                     initialHint(dialog);
                     identity.setChecked(true);
-                    StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
+                    StartChoiceChecks.centeredHint(dialog, activity.getString(R.string.start_auto_open));
                 }
                 assertTrue(dialog.findViewById(R.id.viewer_start_details).performClick());
                 StartChoiceChecks.advanced(dialog, true);
+                StartChoiceChecks.informationGroup(dialog, R.string.i2p_start_limits,
+                        R.string.i2p_start_technical, R.string.i2p_start_session);
+                if (identity != null) {
+                    StartChoiceChecks.informationGroup(dialog, R.string.i2p_start_identity,
+                            R.string.i2p_confirm_identity_limits);
+                } else {
+                    final var matches = new java.util.ArrayList<View>();
+                    dialog.getWindow().getDecorView().findViewsWithText(matches,
+                            activity.getString(R.string.i2p_start_identity), View.FIND_VIEWS_WITH_TEXT);
+                    for (var match : matches) assertFalse(match.isShown());
+                }
             });
             I2pBrowsingDeviceTest.await(scenario, a -> {
                 final View choice = canceled.get().findViewById(R.id.viewer_connect_only);
@@ -375,7 +386,7 @@ public final class I2pVisitActivityTest {
                 assertTrue(dialog.findViewById(R.id.viewer_start_details).performClick());
                 StartChoiceChecks.advanced(dialog, false);
                 assertFalse(choice.isShown());
-                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_open_later));
+                StartChoiceChecks.centeredHint(dialog, activity.getString(R.string.start_open_later));
                 StartChoiceChecks.primary(dialog, R.string.viewer_connect_only);
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });
@@ -510,7 +521,7 @@ public final class I2pVisitActivityTest {
                     StartChoiceChecks.eligible(dialog);
                     initialHint(dialog);
                     I2pBrowsingDeviceTest.consent(dialog, dialog.findViewById(R.id.i2p_first_identity_consent) != null);
-                    StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_auto_open));
+                    StartChoiceChecks.centeredHint(dialog, activity.getString(R.string.start_auto_open));
                     StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
                     assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
                 });

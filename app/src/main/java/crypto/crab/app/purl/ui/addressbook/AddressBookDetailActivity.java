@@ -79,9 +79,14 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     private String conflictUrl;
     private boolean storageAvailable = true;
     private int storageError;
+    private boolean staleOmission;
+    private Bundle restoredDraft;
+    private boolean editable() { return storageAvailable && !staleOmission; }
+
     // Retain a detached comparison source across rotation without putting another long note in Binder.
     public static final class EditorSource extends androidx.lifecycle.ViewModel {
         private UrlRecord record;
+        private final EditorDraft draft = new EditorDraft();
         private boolean nameBlocks, topicBlocks, noteBlocks;
 
         private void set(UrlRecord value) {
@@ -119,12 +124,19 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         commonLayout();
 
         if (savedInstanceState != null && savedInstanceState.containsKey("bookmark.edit")) {
+            restoredDraft = source.draft.restore(savedInstanceState);
+            if (restoredDraft == null) {
+                finish();
+                return;
+            }
+            savedInstanceState = restoredDraft;
+            staleOmission = savedInstanceState.getBoolean("bookmark.stale");
             editMode = savedInstanceState.getBoolean("bookmark.edit");
             originalUrl = savedInstanceState.getString("bookmark.originalUrl");
             originalName = savedInstanceState.getString("bookmark.originalName");
             storageAvailable = savedInstanceState.getBoolean("bookmark.available");
             savedTimestamp = savedInstanceState.getLong("bookmark.timestamp");
-            if (editMode && storageAvailable && source.record == null) {
+            if (editMode && editable() && source.record == null) {
                 try {
                     source.set(readRecord(originalUrl));
                 } catch (AddressBookException failure) {
@@ -150,7 +162,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             final var record = fingerprint == null ? readRecord(intentUrl)
                     : UrlRecordDao.resolveOmission(getIntent().getIntExtra(EXPORT_INDEX, -1), fingerprint);
             if (record == null && fingerprint != null) {
-                storageAvailable = false;
+                staleOmission = true;
                 configureMode();
                 showStorageFailure(R.string.editor_changed_source);
                 return;
@@ -325,6 +337,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             field.setMaxLines(field.getId()==R.id.add_url?4:2);
         }
         for (final EditText field : new EditText[]{addressName, addressTopic, addressUrl, addressDescription}) {
+            field.setSaveEnabled(false); // The editor owns text and selection exactly once.
             enableEditableViewportScrolling(field);
         }
         if (!zorro) for (final int id : new int[]{R.id.add_name_layout, R.id.add_url_layout}) {
@@ -381,7 +394,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
 
         saveButton.setOnClickListener(v->{
             //validation
-            if (storageAvailable && validate()) {
+            if (editable() && validate()) {
                 var newRecordUrl = new UrlRecord();
                 newRecordUrl.name = nameValue();
                 final String topic = topicValue();
@@ -420,16 +433,17 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     private void configureMode() {
         setTitle(editMode ? R.string.editor_title_edit : R.string.editor_title_add); // the window's accessible name
         saveButton.setText(R.string.saved_ui_save);
-        removeButton.setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
-        findViewById(R.id.add_visit).setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
-        findViewById(R.id.add_clipboard).setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
-        findViewById(R.id.add_actions).setVisibility(editMode && storageAvailable ? View.VISIBLE : View.GONE);
-        if (storageAvailable) loadTopicSuggestions();
+        removeButton.setVisibility(editMode && editable() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.add_visit).setVisibility(editMode && editable() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.add_clipboard).setVisibility(editMode && editable() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.add_actions).setVisibility(editMode && editable() ? View.VISIBLE : View.GONE);
+        if (editable()) loadTopicSuggestions();
         else setTopicChoicesAvailable(false);
         renderDestination();
         updateCommands();
         if (!editMode) return;
         ((TextView) findViewById(R.id.label)).setText(R.string.editor_title_edit);
+        if (!editable()) return;
         removeButton.setOnClickListener(v -> showDeleteDialog());
         findViewById(R.id.add_visit).setOnClickListener(v -> {
             if (isSafeContext(context) && validateUrl()) {
@@ -451,8 +465,14 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     }
 
     @Override
-    protected void onSaveInstanceState(final Bundle state) {
-        super.onSaveInstanceState(state);
+    protected void onSaveInstanceState(final Bundle out) {
+        super.onSaveInstanceState(out);
+        final var state = new Bundle();
+        state.putBoolean("bookmark.stale", staleOmission);
+        state.putInt("bookmark.nameStart", addressName.getSelectionStart());
+        state.putInt("bookmark.nameEnd", addressName.getSelectionEnd());
+        state.putInt("bookmark.topicStart", addressTopic.getSelectionStart());
+        state.putInt("bookmark.topicEnd", addressTopic.getSelectionEnd());
         state.putBoolean("bookmark.edit", editMode);
         state.putString("bookmark.originalUrl", originalUrl);
         state.putString("bookmark.originalName", originalName);
@@ -471,19 +491,29 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         state.putInt("bookmark.noteStart", addressDescription.getSelectionStart());
         state.putInt("bookmark.noteEnd", addressDescription.getSelectionEnd());
         state.putInt("bookmark.urlError", urlError);
+        source.draft.save(out, state);
     }
 
     @Override
     protected void onRestoreInstanceState(final Bundle state) {
         super.onRestoreInstanceState(state);
         // Explicit draft state wins over the framework's widget restoration ordering.
-        restoreDraft(state);
+        if (restoredDraft != null) restoreDraft(restoredDraft);
+        restoredDraft = null;
+    }
+
+    private static void restoreSelection(Bundle state, String key, EditText field) {
+        int start = state.getInt(key + "Start", -1), end = state.getInt(key + "End", -1);
+        if (Math.min(start, end) >= 0 && Math.max(start, end) <= field.length())
+            field.setSelection(start, end);
     }
 
     private void restoreDraft(final Bundle state) {
         detailsExpanded=state.getBoolean("bookmark.detailsExpanded",true);renderDetails();
         addressName.setText(state.getString("bookmark.name", ""));
         addressTopic.setText(state.getString("bookmark.topic", ""));
+        restoreSelection(state, "bookmark.name", addressName);
+        restoreSelection(state, "bookmark.topic", addressTopic);
         addressUrl.restoreDraft(state, "bookmark.url");
         addressDescription.loadNote(state.getString("bookmark.description", ""));
         final int start = state.getInt("bookmark.noteStart", -1);
@@ -796,7 +826,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         if (saveButton == null) return;
         final var url = addressUrl.getText().toString();
         final boolean linkBlocked = !url.isEmpty() && !BookmarkUrlValidator.isValid(url);
-        saveLook.apply(storageAvailable && !linkBlocked && (url.isEmpty()
+        saveLook.apply(editable() && !linkBlocked && (url.isEmpty()
                 || !BookmarkSavePolicy.url(url, originalUrl).refused()));
         if (!zorro) {
             visitLook.apply(!linkBlocked);
@@ -809,7 +839,8 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         if (saveButton == null) return;
         final String url = addressUrl.getText().toString();
         final int reason;
-        if (!storageAvailable) reason = R.string.editor_save_unavailable;
+        if (staleOmission) reason = 0; // The specific banner already explains why.
+        else if (!storageAvailable) reason = R.string.editor_save_unavailable;
         else if (!url.isEmpty() && urlError != 0) reason = zorro ? R.string.editor_save_reason_zorro
                 : editMode ? R.string.editor_save_reason_clear : R.string.editor_save_reason_add_clear;
         else reason = switch (BookmarkSavePolicy.url(url, originalUrl)) {

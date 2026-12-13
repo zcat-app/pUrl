@@ -29,3 +29,35 @@ After preview approval, exercise exact/multibyte boundaries, malformed text,
 selected paste and composing replacement refusal, legacy shortening, recreation,
 unchanged metadata saves and D-3 round trips. Capture both themes at normal
 and enlarged scale first.
+
+## First review corrections
+
+Android's spelling popup restores spans and cursor using the requested size even
+when Editable refuses a replacement. Preserve native fitting suggestions and
+guard the rejected callback, including changes to selection. Disabling spelling
+or accepting then reverting would change behavior and risk losing draft text.
+Android 36 TextView.setEditableFactory already calls setText(mText). Verify the
+initial Add buffer directly before any explicit setText.
+
+Field hierarchy state duplicates unbounded editor values in the Binder parcel.
+Remove duplicate state first, preserve ordinary saved state, then keep oversized
+drafts and their edit identity with the retained editor. Never trim input, write
+unsaved text to disk or treat missing state as a new save. Keep an unresolved
+export edit distinct from an unavailable database. Recheck that neither state
+can save, delete, visit or open an unrelated record after rotation.
+
+After native approval, exercise the actual popup, large refused and legacy
+drafts through stop and recreation with parcel measurements, mixed export
+consent and cancellation through the Activity and provider, and stale Edit
+after mutation. Update long URL cases to separate editing from Save. Isolate
+optional profiling from the ordinary suite and run focused checks on both APIs.
+
+The ordinary runner excludes both synthetic profiling classes. Select an exact
+class on a disposable emulator after the local runner preflight. The runner
+supplies only its matching opt-in argument. The note profile loads an existing
+long draft through the legacy load path. It does not measure a rejected paste.
+
+```bash
+PURL_TEST_CLASS=crypto.crab.app.purl.ui.addressbook.SavedMeasurementTest scripts/test-local.sh --release
+PURL_TEST_CLASS=crypto.crab.app.purl.ui.addressbook.SavedNoteProfileTest scripts/test-local.sh --release
+```

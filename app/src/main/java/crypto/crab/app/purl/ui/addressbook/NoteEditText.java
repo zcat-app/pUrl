@@ -5,6 +5,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
+import android.text.Selection;
+import android.text.style.SuggestionSpan;
 import android.util.AttributeSet;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
@@ -60,8 +62,49 @@ public final class NoteEditText extends TextInputEditText {
         NoteBuffer(CharSequence source) { super(source); }
         @Override public SpannableStringBuilder replace(int first, int last, CharSequence source,
                                                        int start, int end) {
-            if (!admit(first, last, source, start, end)) return this;
-            return super.replace(first, last, source, start, end);
+            refused = null;
+            restoring = false;
+            if (admit(first, last, source, start, end))
+                return super.replace(first, last, source, start, end);
+
+            // Editor.replaceWithSuggestion assumes replace succeeded. It immediately
+            // reinstalls the enclosing spans with the proposed delta, then moves
+            // both selection markers. Neither range belongs to the unchanged text.
+            for (var span : getSpans(first, last, SuggestionSpan.class)) {
+                if (getSpanStart(span) == first && getSpanEnd(span) == last) {
+                    var rejected = new Rejected(first, last, first + end - start);
+                    refused = rejected;
+                    NoteEditText.this.post(() -> {
+                        if (refused == rejected) refused = null;
+                    });
+                    break;
+                }
+            }
+            return this;
+        }
+
+        private record Rejected(int first, int last, int cursor) {}
+        private Rejected refused;
+        private boolean restoring;
+
+        @Override public void setSpan(Object span, int start, int end, int flags) {
+            var rejected = refused;
+            if (rejected != null) {
+                if (span instanceof SuggestionSpan && start <= rejected.first()
+                        && getSpanStart(span) == start && getSpanEnd(span) >= rejected.last()
+                        && end == getSpanEnd(span) + rejected.cursor() - rejected.last()) {
+                    restoring = true;
+                    return;
+                }
+                if (restoring && start == rejected.cursor() && end == start) {
+                    if (span == Selection.SELECTION_START) return;
+                    if (span == Selection.SELECTION_END) {
+                        refused = null;
+                        return;
+                    }
+                }
+            }
+            super.setSpan(span, start, end, flags);
         }
     }
 

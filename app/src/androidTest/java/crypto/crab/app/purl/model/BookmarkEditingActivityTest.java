@@ -336,6 +336,106 @@ public class BookmarkEditingActivityTest {
         assertEquals("new",saved.description);
     }
 
+    @Test public void freshAddAndNativeSuggestionPopupRespectNoteBoundary() {
+        for (boolean fits : new boolean[]{true, false}) {
+            String prefix = "x".repeat(fits ? 2043 : 2044) + " ";
+            String original = prefix + "wrd";
+            try (var scenario = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+                scenario.onActivity(activity -> {
+                    if (!activity.findViewById(R.id.saved_optional).isShown())
+                        activity.findViewById(R.id.saved_details).performClick();
+                    EditText note = activity.findViewById(R.id.add_description);
+                    note.setShowSoftInputOnFocus(false);
+                    assertTrue(note.requestFocus());
+                    // No setText first. Exercise the initially inflated Editable.
+                    note.getText().append("x".repeat(2049));
+                    assertEquals(0, note.length());
+                    note.getText().append(original);
+                    note.setSelection(original.length() - 1);
+                    activity.<android.widget.ScrollView>findViewById(R.id.editor_scroll).scrollTo(0, Integer.MAX_VALUE);
+                });
+                scenario.onActivity(activity -> {
+                    EditText note = activity.findViewById(R.id.add_description);
+                    note.requestFocus();
+                    note.setSelection(original.length() - 1);
+                    var span = new android.text.style.SuggestionSpan(activity, new String[]{"word"},
+                            android.text.style.SuggestionSpan.FLAG_EASY_CORRECT);
+                    note.getText().setSpan(span, prefix.length(), original.length(),
+                            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    assertTrue(note.onTextContextMenuItem(android.R.id.replaceText));
+                });
+                onView(androidx.test.espresso.matcher.ViewMatchers.withText("word"))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isPlatformPopup())
+                        .perform(androidx.test.espresso.action.ViewActions.click());
+                scenario.onActivity(activity -> {
+                    EditText note = activity.findViewById(R.id.add_description);
+                    assertEquals(fits ? prefix + "word" : original, note.getText().toString());
+                    int cursor = fits ? prefix.length() + 4 : original.length() - 1;
+                    assertEquals(cursor, note.getSelectionStart());
+                    assertEquals(cursor, note.getSelectionEnd());
+                    if (!fits) {
+                        com.google.android.material.textfield.TextInputLayout field =
+                                activity.findViewById(R.id.add_description_layout);
+                        assertEquals(activity.getString(R.string.editor_note_refused), field.getError().toString());
+                    }
+                });
+            }
+        }
+    }
+
+    @Test public void oversizedDraftAndLegacyIdentitySurviveStopAndRecreation() {
+        var random = new java.util.Random(37);
+        String name = random.ints(270000, 'a', 'z' + 1).collect(StringBuilder::new,
+                StringBuilder::appendCodePoint, StringBuilder::append).toString();
+        String topic = new StringBuilder(name).reverse().toString();
+        var legacy = new UrlRecord();
+        legacy.url = A;
+        legacy.name = name;
+        legacy.topic = topic;
+        legacy.timestamp = 123;
+        UrlRecordDao.updateOrCreate(legacy);
+        try (var scenario = edit(A)) {
+            scenario.onActivity(activity -> {
+                assertEquals(name, text(activity, R.id.add_name));
+                assertEquals(topic, text(activity, R.id.add_topic));
+                set(activity, R.id.add_name, topic);
+                set(activity, R.id.add_topic, name);
+                activity.findViewById(R.id.add_save).performClick();
+                assertFalse(activity.isFinishing());
+                activity.<EditText>findViewById(R.id.add_name).setSelection(27, 38);
+                activity.<EditText>findViewById(R.id.add_topic).setSelection(33, 42);
+                var state = new android.os.Bundle();
+                InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(activity, state);
+                var parcel = android.os.Parcel.obtain();
+                try {
+                    parcel.writeBundle(state);
+                    android.util.Log.i("SavedDraft", "activityStateBytes=" + parcel.dataSize());
+                    assertTrue(parcel.dataSize() < 512 * 1024);
+                    assertTrue(state.containsKey("bookmark.owner"));
+                } finally { parcel.recycle(); }
+            });
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertEquals(topic, text(activity, R.id.add_name));
+                assertEquals(name, text(activity, R.id.add_topic));
+                assertEquals(27, activity.<EditText>findViewById(R.id.add_name).getSelectionStart());
+                assertEquals(42, activity.<EditText>findViewById(R.id.add_topic).getSelectionEnd());
+                assertEquals(A, text(activity, R.id.add_url));
+                assertEquals(name, UrlRecordDao.findByUrl(A).name);
+                set(activity, R.id.add_name, name);
+                set(activity, R.id.add_topic, topic);
+                set(activity, R.id.add_description, "updated");
+                activity.findViewById(R.id.add_save).performClick();
+            });
+        }
+        var result = UrlRecordDao.findByUrl(A);
+        assertEquals(name, result.name);
+        assertEquals(topic, result.topic);
+        assertEquals("updated", result.description);
+    }
+
     @Test public void noteRejectsPasteAndImeBeforeLosingSelectionOrComposition() {
         try (final var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
             editor.onActivity(activity -> {

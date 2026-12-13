@@ -22,7 +22,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
 
-/** Opt-in synthetic draft profiling. No Save, focus request, or layout overrides. */
+/** Opt-in synthetic legacy-note profiling. No Save, focus request, or layout overrides. */
+@crypto.crab.app.purl.tor.IsolatedTorProbe
 @RunWith(AndroidJUnit4.class)
 public class SavedNoteProfileTest {
     private static final String TAG = "SavedNoteProfile";
@@ -59,7 +60,7 @@ public class SavedNoteProfileTest {
                         + " widthPx=" + editor.getWidth() + " focused=" + editor.hasFocus());
                 phase.set("setText");
                 final long start = System.nanoTime();
-                editor.setText(note);
+                ((NoteEditText) editor).loadNote(note);
                 final long returned = System.nanoTime();
                 phase.set("layout");
                 Log.i(TAG, kind + " synchronousUs=" + (returned - start) / 1000);

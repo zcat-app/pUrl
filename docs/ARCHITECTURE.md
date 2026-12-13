@@ -1037,7 +1037,12 @@ production Start/Visit and earlier intermittent data stress failures remain open
   Longer stored notes can remain unchanged or shrink over successive draft edits.
   A changed note must fit before Save. Transfer retains the 65,536-byte limit.
   Detail retains its original identity/mode, all draft fields and localized feedback
-  across Activity recreation. List launches mark existing edits explicitly; viewer
+  across Activity recreation. The editor saves each field once, with selection,
+  and packs larger snapshots losslessly within a bounded Binder budget. Values
+  too large to transfer remain with the in-memory editor owner across rotation.
+  No unsaved draft file is written. A stale export fingerprint keeps the editor
+  locked with its changed-link explanation, independently of storage availability.
+  List launches mark existing edits explicitly; viewer
   bookmark launches can intentionally prefill an add draft when the URL is absent.
   Copy/Visit remain edit-only and validate the visible URL without saving; Delete
   targets the original identity. `BookmarkUrlValidator` checks HTTP(S), host syntax

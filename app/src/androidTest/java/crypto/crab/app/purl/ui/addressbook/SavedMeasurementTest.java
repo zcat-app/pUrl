@@ -43,6 +43,7 @@ import io.realm.Realm;
 import io.realm.RealmConfiguration;
 
 /** Opt-in measurements on a disposable book. No product timing threshold is assumed. */
+@crypto.crab.app.purl.tor.IsolatedTorProbe
 @RunWith(AndroidJUnit4.class)
 public class SavedMeasurementTest {
     private static final String TAG = "SavedMeasure";

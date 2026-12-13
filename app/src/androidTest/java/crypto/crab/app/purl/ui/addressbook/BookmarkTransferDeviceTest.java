@@ -950,6 +950,179 @@ public class BookmarkTransferDeviceTest {
         } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
     }
 
+    @Test public void packedDraftRestoresExactCodeUnitsWithoutAnEditorOwner() {
+        var strings = new Bundle();
+        String name = "Garden ".repeat(38000) + "\ud800";
+        String topic = "🌍".repeat(90000);
+        strings.putString("bookmark.name", name);
+        strings.putString("bookmark.topic", topic);
+        strings.putString("bookmark.originalUrl", "https://example.invalid/original");
+        strings.putInt("bookmark.nameEnd", 237);
+        var state = new Bundle();
+        new EditorDraft().save(state, strings);
+        assertTrue(state.containsKey("bookmark.packed"));
+        assertFalse(state.containsKey("bookmark.name"));
+        var parcel = android.os.Parcel.obtain();
+        try {
+            parcel.writeBundle(state);
+            assertTrue(parcel.dataSize() < 256 * 1024);
+            parcel.setDataPosition(0);
+            Bundle restored = new EditorDraft().restore(parcel.readBundle(getClass().getClassLoader()));
+            assertNotNull(restored);
+            assertEquals(name, restored.getString("bookmark.name"));
+            assertEquals(topic, restored.getString("bookmark.topic"));
+            assertEquals("https://example.invalid/original", restored.getString("bookmark.originalUrl"));
+            assertEquals(237, restored.getInt("bookmark.nameEnd"));
+        } finally { parcel.recycle(); }
+    }
+
+    private static crypto.crab.app.purl.model.UrlRecord oversizedLink() {
+        var record = new crypto.crab.app.purl.model.UrlRecord();
+        record.url = "https://example.invalid/" + "x".repeat(16385);
+        record.name = "Garden";
+        record.timestamp = 123;
+        UrlRecordDao.updateOrCreate(record);
+        return record;
+    }
+
+    private void awaitControl(ActivityScenario<BookmarkTransferActivity> scenario, int id) throws Exception {
+        await(() -> {
+            var ready = new java.util.concurrent.atomic.AtomicBoolean();
+            scenario.onActivity(activity -> {
+                android.view.View item = activity.findViewById(id);
+                ready.set(item != null && item.isShown() && item.isEnabled());
+            });
+            return ready.get();
+        }, "Visible transfer control " + id);
+    }
+
+    private void startMixedExport(ActivityScenario<BookmarkTransferActivity> scenario) throws Exception {
+        scenario.onActivity(activity -> {
+            retainActivityToken(activity);
+            activity.findViewById(R.id.transfer_export).performClick();
+        });
+        awaitState(BookmarkTransferCoordinator.State.REVIEW_EXPORT);
+        awaitControl(scenario, R.id.saved_export_without);
+        assertEquals(0, call("status", null).getInt("opened"));
+    }
+
+    @Test public void mixedExportRetainsSnapshotAndOneConsentThroughRotation() throws Exception {
+        var original = row("one", "Original", 1);
+        UrlRecordDao.importNew(Collections.singletonList(original));
+        var omitted = oversizedLink();
+        var expected = new ByteArrayOutputStream();
+        try (var writer = BookmarkTransferCodec.writer(expected)) {
+            BookmarkTransferCodec.start(writer);
+            BookmarkTransferCodec.writeRecord(writer, original, false);
+            BookmarkTransferCodec.finish(writer);
+        }
+        var launches = new java.util.concurrent.atomic.AtomicInteger();
+        var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
+                launches.incrementAndGet();
+                assertEquals("application/json", intent.getType());
+                assertTrue(intent.getBooleanExtra(Intent.EXTRA_LOCAL_ONLY, false));
+                return new Instrumentation.ActivityResult(Activity.RESULT_OK,
+                        new Intent().setData(BookmarkTransferProvider.uri("destination")));
+            }
+        };
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.addMonitor(monitor);
+        try (var scenario = ActivityScenario.launch(BookmarkTransferActivity.class)) {
+            startMixedExport(scenario);
+            var cancelled = owner.snapshot(token).candidate;
+            scenario.onActivity(activity -> activity.findViewById(R.id.transfer_cancel).performClick());
+            awaitState(BookmarkTransferCoordinator.State.CANCELLED);
+            assertFalse(owner.consent(token, cancelled));
+            assertEquals(0, launches.get());
+            assertEquals(0, ownedStages());
+            startMixedExport(scenario);
+            var reviewed = owner.snapshot(token).candidate;
+            assertFalse(owner.consent(token, cancelled));
+            scenario.recreate();
+            awaitControl(scenario, R.id.saved_export_without);
+            assertSame(reviewed, owner.snapshot(token).candidate);
+            // Change the book after staging. Output must match the reviewed bytes.
+            UrlRecordDao.importNew(Collections.singletonList(row("later", "Later", 2)));
+            scenario.onActivity(activity -> {
+                var consent = activity.findViewById(R.id.saved_export_without);
+                consent.performClick();
+                consent.performClick();
+                assertEquals(activity.getString(R.string.saved_export_counts, 1, 1),
+                        activity.<TextView>findViewById(R.id.saved_export_scope).getText().toString());
+            });
+            awaitState(BookmarkTransferCoordinator.State.PICK_EXPORT);
+            assertFalse(owner.consent(token, reviewed));
+            assertEquals(0, launches.get());
+            scenario.onActivity(activity -> activity.findViewById(R.id.transfer_destination).performClick());
+            awaitState(BookmarkTransferCoordinator.State.COMPLETE);
+            await(() -> call("status", null).getInt("closed") == 1, "Destination closed once");
+            awaitControl(scenario, R.id.transfer_done);
+            scenario.onActivity(activity -> assertTrue(activity.<TextView>findViewById(R.id.transfer_info)
+                    .getText().toString().contains(activity.getString(R.string.saved_export_counts, 1, 1))));
+            assertEquals(1, launches.get());
+            assertEquals(1, call("status", null).getInt("opened"));
+            assertArrayEquals(expected.toByteArray(), call("output", null).getByteArray("bytes"));
+            assertEquals("Garden", UrlRecordDao.findByUrl(omitted.url).name);
+            assertEquals(0, ownedStages());
+        } finally { instrumentation.removeMonitor(monitor); }
+    }
+
+    @Test public void changedOmittedLinkRemainsLockedAfterEditorRotation() throws Exception {
+        UrlRecordDao.importNew(Collections.singletonList(row("one", "Original", 1)));
+        var omitted = oversizedLink();
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        var picker = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_CREATE_DOCUMENT.equals(intent.getAction())) return null;
+                throw new AssertionError("Edit must never launch a destination");
+            }
+        };
+        instrumentation.addMonitor(picker);
+        try (var scenario = ActivityScenario.launch(BookmarkTransferActivity.class)) {
+            startMixedExport(scenario);
+            var reviewed = owner.snapshot(token).candidate;
+            omitted.name = "Changed";
+            UrlRecordDao.updateOrCreate(omitted);
+            scenario.onActivity(activity -> activity.<androidx.recyclerview.widget.RecyclerView>
+                    findViewById(R.id.transfer_rows).scrollToPosition(1));
+            awaitControl(scenario, R.id.saved_export_edit);
+            var launch = instrumentation.addMonitor(AddressBookDetailActivity.class.getName(), null, false);
+            scenario.onActivity(activity -> activity.findViewById(R.id.saved_export_edit).performClick());
+            var editor = (AddressBookDetailActivity) instrumentation.waitForMonitorWithTimeout(launch, 10000);
+            assertNotNull(editor);
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> assertStaleEditor(editor));
+            var rotation = instrumentation.addMonitor(AddressBookDetailActivity.class.getName(), null, false);
+            instrumentation.runOnMainSync(editor::recreate);
+            var restored = (AddressBookDetailActivity) instrumentation.waitForMonitorWithTimeout(rotation, 10000);
+            assertNotNull(restored);
+            instrumentation.waitForIdleSync();
+            try { instrumentation.runOnMainSync(() -> assertStaleEditor(restored)); }
+            finally { instrumentation.runOnMainSync(restored::finish); }
+            awaitState(BookmarkTransferCoordinator.State.CANCELLED);
+            assertFalse(owner.consent(token, reviewed));
+            assertEquals(0, call("status", null).getInt("opened"));
+            assertEquals(0, ownedStages());
+            assertEquals("Changed", UrlRecordDao.findByUrl(omitted.url).name);
+            assertEquals("Original", UrlRecordDao.findByUrl("https://example.invalid/one").name);
+        } finally { instrumentation.removeMonitor(picker); }
+    }
+
+    private static void assertStaleEditor(AddressBookDetailActivity activity) {
+        assertEquals(activity.getString(R.string.editor_title_edit),
+                activity.<TextView>findViewById(R.id.label).getText().toString());
+        assertEquals(activity.getString(R.string.editor_changed_source),
+                activity.<TextView>findViewById(R.id.address_storage_error).getText().toString());
+        assertFalse(activity.findViewById(R.id.add_save_reason_row).isShown());
+        assertFalse(activity.findViewById(R.id.add_actions).isShown());
+        assertEquals("", activity.<TextView>findViewById(R.id.add_url).getText().toString());
+        assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+        activity.findViewById(R.id.add_save).performClick();
+        assertFalse(activity.isFinishing());
+    }
+
     @Test public void onlyBlockingExportFailuresHaveAnErrorHeading() throws Exception {
         try (var scenario = ActivityScenario.launch(BookmarkTransferActivity.class);
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {

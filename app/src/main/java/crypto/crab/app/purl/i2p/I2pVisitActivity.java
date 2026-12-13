@@ -1076,13 +1076,13 @@ public final class I2pVisitActivity extends WebActivity {
         return switch (refusal) {
             case UNSUPPORTED_PORT -> R.string.i2p_visit_destination_refused;
             case FOREGROUND -> R.string.i2p_visit_foreground_required;
-            case DEVICE_LOCKED -> R.string.i2p_visit_locked;
+            case DEVICE_LOCKED -> R.string.i2p_visit_start_locked;
             case DEVICE_INACTIVE -> R.string.i2p_visit_inactive;
             case METERED -> R.string.i2p_visit_unmetered_required;
             case NETWORK -> R.string.i2p_visit_network_required;
             case NATIVE_CONFLICT, OTHER_OWNER -> R.string.i2p_visit_conflict;
-            case NATIVE_UNSUPPORTED -> R.string.native_forms_unsupported;
-            case NATIVE_CONFIGURATION -> R.string.viewer_route_configuration_failed;
+            case NATIVE_UNSUPPORTED -> R.string.i2p_visit_webview_unsupported;
+            case NATIVE_CONFIGURATION -> R.string.i2p_visit_webview_unavailable;
             default -> R.string.i2p_visit_observation_unavailable;
         };
     }

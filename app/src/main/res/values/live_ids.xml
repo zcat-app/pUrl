@@ -1,6 +1,7 @@
 <resources>
     <item name="live_send" type="id"/>
     <item name="live_receive" type="id"/>
+    <item name="live_receive_guide" type="id"/>
     <item name="live_code" type="id"/>
     <item name="live_copy_code" type="id"/>
     <item name="live_copy_code_status" type="id"/>

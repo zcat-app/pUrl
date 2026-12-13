@@ -58,4 +58,6 @@
     <string name="live_setup_lost">Tor ya no está listo. Espera a que se vuelva a conectar y revisa la transferencia de nuevo.</string>
     <string name="live_setup_servers_changed">Los servidores guardados han cambiado. Este borrador sigue usando los originales. Para usar los nuevos, pulsa el botón «%1$s» y luego el botón «%2$s».</string>
     <string name="live_setup_servers_back">Este borrador sigue usando las direcciones anteriores. Para usar los nuevos servidores guardados, pulsa el botón «%1$s», cierra la configuración de la transferencia y vuelve a abrirla.</string>
+    <string name="live_receive_check_guide">Comprueba cómo recibirás el archivo y quién te envió el código.</string>
+    <string name="live_receive_review_guide">Revisa la conexión.</string>
 </resources>

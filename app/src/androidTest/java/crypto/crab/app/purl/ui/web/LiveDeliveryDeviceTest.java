@@ -443,6 +443,59 @@ public final class LiveDeliveryDeviceTest {
         } catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
     }
 
+    @Test public void receiveGuideFollowsCodeAndConsentWithoutActingForTheUser()throws Exception {
+        final String words="-adroitness-aardvark-adviser-absurd-aftermath-accrue";
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            tap(screen,R.id.live_receive);
+            route(screen,false);
+            BoundedActivityAction.onActivity(screen,a->{
+                final var owner=session(a);
+                final long generation=owner.actionGeneration();
+                final TextView guide=a.findViewById(R.id.live_receive_guide);
+                final EditText code=a.findViewById(R.id.live_code);
+                final android.widget.CheckBox consent=a.findViewById(R.id.live_consent);
+                final android.widget.RadioButton file=a.findViewById(R.id.live_file_only);
+                final View review=a.findViewById(R.id.live_start);
+                final boolean exploring=a.getSystemService(android.view.accessibility.AccessibilityManager.class)
+                        .isTouchExplorationEnabled();
+                final String enter=a.getString(R.string.live_receive_enter_code);
+                final String check=a.getString(R.string.live_receive_check_guide);
+                final String ready=a.getString(R.string.live_receive_review_guide);
+                assertTrue(guide.getText().toString().endsWith(enter));
+                guide.performClick();
+                assertTrue((exploring?code.isAccessibilityFocused():code.hasFocus()));
+                code.setText("27-adroitness-aardvark");
+                assertTrue(guide.getText().toString().endsWith(enter));
+                code.setText("27"+words);
+                assertTrue((exploring?code.isAccessibilityFocused():code.hasFocus()));
+                assertTrue(guide.getText().toString().endsWith(check));
+                file.performClick();
+                guide.performClick();
+                assertTrue((exploring?file.isAccessibilityFocused():file.hasFocus()) && file.isChecked() && owner.liveFileOnly);
+                assertFalse(consent.isChecked() || review.isEnabled());
+                consent.performClick();
+                assertTrue(guide.getText().toString().endsWith(ready));
+                assertTrue(review.isEnabled());
+                guide.performClick();
+                assertTrue((exploring?review.isAccessibilityFocused():review.hasFocus()) && consent.isChecked());
+                assertNull(confirmation(a));
+                consent.performClick();
+                assertTrue(guide.getText().toString().endsWith(check));
+                assertFalse(review.isEnabled());
+                consent.performClick();
+                code.setText("28"+words);
+                assertTrue(guide.getText().toString().endsWith(check));
+                assertFalse(consent.isChecked() || review.isEnabled());
+                code.setText("28");
+                assertTrue(guide.getText().toString().endsWith(enter));
+                assertTrue(file.isChecked() && owner.liveFileOnly);
+                assertEquals(generation,owner.actionGeneration());
+                assertFalse(owner.liveRunning || owner.busy || owner.liveConsent);
+                assertNull(confirmation(a));
+            });
+        }
+    }
+
     @Test public void receiveCodeRefusalAndReplacementInvalidateReviewBeforeAdmission()throws Exception {
         final String words="-adroitness-aardvark-adviser-absurd-aftermath-accrue";
         final String first="7"+words,second="8"+words;

@@ -58,4 +58,6 @@
     <string name="live_setup_lost">Tor už není připravený. Počkejte na nové připojení a přenos znovu zkontrolujte.</string>
     <string name="live_setup_servers_changed">Uložené servery se změnily. Tento koncept dál používá původní servery. Pro použití nových stiskněte tlačítko „%1$s“ a potom tlačítko „%2$s“.</string>
     <string name="live_setup_servers_back">Pro tento koncept dál platí adresy uvedené výše. Pokud chcete použít nově uložené servery, stiskněte tlačítko „%1$s“ a poté zavřete a znovu otevřete přípravu přenosu.</string>
+    <string name="live_receive_check_guide">Zkontrolujte, jak soubor přijmete a kdo vám poslal kód.</string>
+    <string name="live_receive_review_guide">Zkontrolujte připojení.</string>
 </resources>

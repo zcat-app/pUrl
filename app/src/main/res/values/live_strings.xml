@@ -59,4 +59,6 @@
     <string name="live_setup_lost">Tor is no longer ready. Wait for a new connection, then review again.</string>
     <string name="live_setup_servers_changed">The saved servers changed. This draft still uses the original servers. To use the new ones, press the “%1$s” button, then the “%2$s” button.</string>
     <string name="live_setup_servers_back">The addresses above still apply to this draft. To use the newly saved servers, press the “%1$s” button, then close and reopen transfer setup.</string>
+    <string name="live_receive_check_guide">Check how you’ll receive the file and who sent the code.</string>
+    <string name="live_receive_review_guide">Review the connection.</string>
 </resources>

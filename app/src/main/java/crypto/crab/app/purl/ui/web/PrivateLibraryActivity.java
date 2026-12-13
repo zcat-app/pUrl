@@ -1833,6 +1833,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final var helper=proseLine("",14,false);
         helper.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         final var normal=helper.getTextColors();
+        final var direction=offerLine("",14,true,false,4);
+        direction.setId(R.id.live_receive_guide);
+        direction.setFocusable(true);
         final class CodeFeedback {
             String countMessage(){
                 final int missing=ReceiveCode.wordsMissing(session.liveCode);
@@ -1857,6 +1860,11 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 if(!message.contentEquals(helper.getText()))helper.setText(message);
                 consent.setEnabled(status==ReceiveCode.Status.VALID);
                 consent.setChecked(session.liveConsent);
+                // Only the inline helper announces edits. The cue never moves focus on its own.
+                final String step=getString(status!=ReceiveCode.Status.VALID?R.string.live_receive_enter_code:
+                        session.liveConsent?R.string.live_receive_review_guide:R.string.live_receive_check_guide);
+                final String cue=zorro?step:getString(R.string.live_receive_next_label)+" · "+step;
+                if(!cue.contentEquals(direction.getText()))direction.setText(cue);
                 refreshSetup.run();
             }
             void changed(String value){
@@ -1885,14 +1893,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                     .hideSoftInputFromWindow(view.getWindowToken(),0);
             return true;
         });
-        final var direction=offerLine(getText(R.string.live_receive_enter_code),14,true,false,4);
-        if(zorro)h.add(neutralSpeech(direction,true));
-        else{
-            direction.setText(getString(R.string.live_receive_next_label)+" · "+getString(R.string.live_receive_enter_code));
-            h.add(clearReviewCue(direction));
-        }
-        direction.setOnClickListener(v->code.requestFocus());
-        direction.setFocusable(true);
+        h.add(zorro?neutralSpeech(direction,true):clearReviewCue(direction));
         codePanel.addView(label(getString(R.string.live_receive_sender_code)));
         codePanel.addView(fieldRoot(code));
         codePanel.addView(helper);
@@ -1919,6 +1920,31 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         consentPanel.addView(offerLine(getText(R.string.library_warning_code_access),14,false,false,0));
         consentPanel.addView(consent);
         h.add(consentPanel);
+        direction.setOnClickListener(v->{
+            if(!v.isAttachedToWindow() || !owner.current() || session.busy || session.liveRunning ||
+                    session.liveDone || !session.liveReceive)return;
+            final View target=session.receiveCodeStatus()!=ReceiveCode.Status.VALID?code:
+                    session.liveConsent?review:options.findViewById(options.getCheckedRadioButtonId());
+            if(target==null || !target.isAttachedToWindow())return;
+            // A blocked Review remains disabled. Reveal it alongside the route explanation.
+            target.requestRectangleOnScreen(new android.graphics.Rect(0,0,target.getWidth(),target.getHeight()),true);
+            final var accessibility=getSystemService(android.view.accessibility.AccessibilityManager.class);
+            if(accessibility.isTouchExplorationEnabled()){
+                target.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS,null);
+            }else if(target.isEnabled()){
+                // Keep later direct taps single-tap after leaving the guided control.
+                if(target.isInTouchMode() && !target.isFocusableInTouchMode()){
+                    target.setFocusableInTouchMode(true);
+                    target.setOnFocusChangeListener((control,focused)->{
+                        if(!focused){
+                            control.setOnFocusChangeListener(null);
+                            control.setFocusableInTouchMode(false);
+                        }
+                    });
+                }
+                target.requestFocus();
+            }
+        });
         setupFeedback(h,review,session::canReviewReceive);
         feedback.sync();
         consent.setOnCheckedChangeListener((control,value)->{

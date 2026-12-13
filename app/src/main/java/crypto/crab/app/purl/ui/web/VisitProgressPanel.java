@@ -176,7 +176,7 @@ final class VisitProgressPanel extends LinearLayout {
         footer.setPadding(dp(18), 0, dp(18), dp(9));
         rule(this, edge, 0);
         next = text(15, accent, true);
-        next.setGravity(large ? Gravity.START : Gravity.CENTER);
+        next.setGravity(Gravity.CENTER);
         footer.addView(next, match(12));
         stop = button();
         stop.setOnClickListener(v -> cancel.run());

@@ -1397,12 +1397,35 @@ public class ViewerNetworkDisplayDeviceTest {
             assertEquals(0, requests.get());
         }
         onMain(backend::release); awaitIdle();
-        try (final var scenario = ActivityScenario.launch(WebActivity.class); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            BoundedActivityAction.onActivity(scenario, a -> {
-                assertEquals(View.GONE, a.findViewById(R.id.viewer_network_panel).getVisibility());
-                assertNull(observerCallback(a));
-            });
-            assertEquals(0, requests.get());
+        final Appearance original = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (final var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)));
+                try (final var scenario = ActivityScenario.launch(WebActivity.class);
+                     final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                    BoundedActivityAction.onActivity(scenario, a -> {
+                        assertEquals(skin, a.presentation().skin());
+                        final View panel = a.findViewById(R.id.viewer_network_panel);
+                        if (skin == Appearance.Skin.CLEAR) {
+                            assertEquals(View.GONE, panel.getVisibility());
+                        } else {
+                            assertEquals(View.VISIBLE, panel.getVisibility());
+                            final TextView route = a.findViewById(R.id.viewer_route_summary);
+                            assertEquals(View.VISIBLE, route.getVisibility());
+                            assertEquals(a.getString(R.string.archive_import_status), route.getText().toString());
+                            assertFalse(route.isClickable());
+                        }
+                        for (int id : new int[]{R.id.viewer_direct_checks, R.id.viewer_online_actions,
+                                R.id.viewer_network_details_toggle, R.id.advanced}) {
+                            assertEquals(View.GONE, a.findViewById(id).getVisibility());
+                        }
+                        assertNull(observerCallback(a));
+                    });
+                    assertEquals(0, requests.get());
+                }
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> original));
         }
     }
 

@@ -31,6 +31,15 @@ import static org.junit.Assert.assertTrue;
 /** Exercise the viewport boundary on the actual Android View implementation, without network access. */
 @RunWith(AndroidJUnit4.class)
 public final class ShareScrollViewDeviceTest {
+    private static void attachViewer(VisitActivity activity, View root) {
+        // Visit must retain its own controls for resume. Keep the fixture attached for isShown()
+        // and give its unused Zorro back button a distinct ID from the live Visit button.
+        View back = root.findViewById(R.id.back_arrow);
+        if (back != null && activity.findViewById(R.id.back_arrow) != null) back.setId(View.generateViewId());
+        activity.addContentView(root, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
     @Test public void productionFormsAndI2pPresentersKeepTargetsAndTimeWarning() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         Appearance previous = SharedPreferencesUtils.getAppearance(context);
@@ -51,7 +60,7 @@ public final class ShareScrollViewDeviceTest {
                             LayoutInflater inflater = activity.getLayoutInflater().cloneInContext(scaled);
                             View root = inflater.inflate(AppearanceActivity.skinLayout(activity, R.layout.webview_activity), null, false);
                             assertEquals(2f, root.getResources().getConfiguration().fontScale, 0f);
-                            activity.setContentView(root);
+                            attachViewer(activity, root);
                             root.findViewById(R.id.native_forms_notice).setVisibility(View.VISIBLE);
                             ViewerPresentation.arrangeFormsNotice(root);
                             float density = activity.getResources().getDisplayMetrics().density;
@@ -169,7 +178,7 @@ public final class ShareScrollViewDeviceTest {
             scenario.onActivity(activity -> {
                 final var inflater = activity.getLayoutInflater();
                 final View root = inflater.inflate(AppearanceActivity.skinLayout(activity, R.layout.webview_activity), null);
-                activity.setContentView(root);
+                attachViewer(activity, root);
                 final var loaded = new LoadedViewerNotices(root, WebActivity.ViewerRoute.I2P, view -> {});
                 final ViewGroup controls = root.findViewById(R.id.i2p_controls_container);
                 inflater.inflate(AppearanceActivity.skinLayout(activity, R.layout.i2p_visit_activity), controls, true);
@@ -249,7 +258,7 @@ public final class ShareScrollViewDeviceTest {
             scenario.onActivity(activity -> {
                 View root = activity.getLayoutInflater().inflate(
                         AppearanceActivity.skinLayout(activity, R.layout.webview_activity), null);
-                activity.setContentView(root);
+                attachViewer(activity, root);
                 var notices = new LoadedViewerNotices(root, WebActivity.ViewerRoute.DIRECT, view -> {});
                 var actions = new java.util.concurrent.atomic.AtomicInteger();
                 var action = new TextView(activity);

@@ -240,7 +240,9 @@ public final class I2pPageWaitDeviceTest {
         assertTrue(value, value.matches("[0-9]{2}:[0-5][0-9]"));
         final int seconds = Integer.parseInt(value.substring(0, 2)) * 60 + Integer.parseInt(value.substring(3));
         final int phase = seconds < 5 ? 0 : seconds < 15 ? 1 : seconds < 30 ? 2 : seconds < 60 ? 3 : 4;
-        assertEquals(a.getResources().getStringArray(R.array.viewer_wait_route)[phase], text(a, R.id.viewer_wait_phase));
+        final boolean local = I2pBrowsingDeviceTest.field(a, "pendingStart") != null;
+        assertEquals(local ? a.getString(seconds < 60 ? R.string.i2p_check_preparing : R.string.i2p_check_still)
+                : a.getResources().getStringArray(R.array.viewer_wait_route)[phase], text(a, R.id.viewer_wait_phase));
         return seconds;
     }
 

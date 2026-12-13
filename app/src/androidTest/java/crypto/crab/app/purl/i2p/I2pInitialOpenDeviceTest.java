@@ -352,7 +352,7 @@ public final class I2pInitialOpenDeviceTest {
                     // Advance only this pending deadline policy. Never alter a worker or dispatch clock.
                     final var now = new java.util.concurrent.atomic.AtomicLong(confirmedAt);
                     set(attempt, "deadlines", new I2pGenerationDeadlines(confirmedAt, now::get));
-                    for (long ms : new long[]{59_000, 59_999, 60_000, 119_999, 120_000, 599_999, 600_000}) {
+                    for (long ms : new long[]{59_000, 59_999, 60_000, 119_000, 119_999, 120_000, 599_999, 600_000}) {
                         now.set(confirmedAt + ms);
                         attempt.run();
                         assertNull(preparation(a));
@@ -367,17 +367,23 @@ public final class I2pInitialOpenDeviceTest {
                                 ((TextView) field(panel, "details")).getText().toString());
                         final var explanation = (TextView) field(panel, "explanation");
                         assertTrue(explanation.isShown());
-                        final var local = a.getString(R.string.i2p_check_before_network);
-                        final var message = explanation.getText().toString();
-                        // The live display samples uptime again after the policy snapshot.
-                        // At 59,999 ms its explanation can already include the slow notice.
-                        assertTrue(message.startsWith(local));
-                        if (ms == 59_000) assertEquals(local, message);
-                        if (ms >= 60_000) assertTrue(message.startsWith(local + " ") && message.length() > local.length() + 1);
-                        StartChoiceChecks.visibleCopy(panel, a.getString(choice == Choice.OPEN && ms < 120_000
-                                ? R.string.vp_auto : R.string.vp_manual, a.getString(R.string.load_page)));
-                        final String expected = ms < 60_000 ? "" : a.getString(ms < 120_000
-                                ? R.string.i2p_visit_still_connecting : R.string.i2p_visit_load_required);
+                        final String title = a.getString(ms < 60_000 ? R.string.i2p_check_preparing : R.string.i2p_check_still);
+                        assertEquals(title, a.<TextView>findViewById(R.id.viewer_route_summary).getText().toString());
+                        assertEquals(title, a.<TextView>findViewById(R.id.i2p_visit_stage).getText().toString());
+                        final String copy = a.getString(ms < 60_000 ? R.string.i2p_check_before_network
+                                : ms < 120_000 ? R.string.i2p_check_running
+                                : choice == Choice.OPEN ? R.string.i2p_check_expired : R.string.i2p_check_long);
+                        // Uptime can advance between the policy snapshot and the live panel tick.
+                        // Test display copy with margin while keeping exact snapshot assertions.
+                        if (ms != 59_999 && ms != 119_999) {
+                            assertEquals(title, ((TextView) field(panel, "title")).getText().toString());
+                            assertEquals(title, a.<TextView>findViewById(R.id.viewer_wait_phase).getText().toString());
+                            assertEquals(copy, explanation.getText().toString());
+                        }
+                        final var manual = a.getString(R.string.vp_manual, a.getString(R.string.load_page));
+                        StartChoiceChecks.visibleCopy(panel, choice == Choice.OPEN && ms < 120_000
+                                ? a.getString(R.string.vp_auto) : manual);
+                        final String expected = ms < 60_000 ? "" : ms < 120_000 ? copy : copy + " " + manual;
                         assertEquals(expected, a.<TextView>findViewById(R.id.i2p_visit_notice).getText().toString());
                     }
                     assertEquals(R.string.i2p_check_timeout, field(a, "localRefusal"));

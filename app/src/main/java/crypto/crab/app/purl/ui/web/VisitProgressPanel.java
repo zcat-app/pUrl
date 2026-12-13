@@ -265,25 +265,26 @@ final class VisitProgressPanel extends LinearLayout {
         timer.setText(String.format(Locale.ROOT, "%02d:%02d", value / 60, value % 60));
         if (!milestone) return;
         final boolean page = stage == Stage.PAGE;
-        final boolean starting = stage == Stage.LOCAL || stage == Stage.STARTING;
+        final boolean local = stage == Stage.LOCAL;
+        final boolean starting = stage == Stage.STARTING;
         final boolean prolonged = page ? value >= threshold : i2p && (expired || value >= threshold);
-        update(title, format(page ? prolonged ? zorro ? R.string.vp_z_slow : R.string.vp_slow : R.string.vp_page
+        update(title, format(local ? prolonged ? R.string.i2p_check_still : R.string.i2p_check_preparing
+                : page ? prolonged ? zorro ? R.string.vp_z_slow : R.string.vp_slow : R.string.vp_page
                 : prolonged ? R.string.vp_still : starting ? R.string.vp_start : R.string.vp_connect));
         final int copy;
-        if (page) copy = !zorro ? R.string.vp_respond : prolonged ? R.string.vp_z_respond : R.string.vp_z_page;
+        if (local) copy = expired ? R.string.i2p_check_expired
+                : !automatic && value >= 120 ? R.string.i2p_check_long
+                : prolonged ? R.string.i2p_check_running : R.string.i2p_check_before_network;
+        else if (page) copy = !zorro ? R.string.vp_respond : prolonged ? R.string.vp_z_respond : R.string.vp_z_page;
         else if (expired) copy = zorro ? R.string.vp_z_expired : R.string.vp_expired;
         else if (i2p && !automatic && value >= 120) copy = R.string.vp_long_manual;
         else if (prolonged) copy = zorro ? R.string.vp_z_long : R.string.i2p_visit_still_connecting;
-        else if (stage == Stage.LOCAL) copy = R.string.i2p_check_before_network;
         else if (starting) copy = zorro ? R.string.vp_z_start : R.string.vp_getting_ready;
         else if (zorro && !automatic && (i2p || nym)) copy = R.string.vp_z_empty;
         else if (i2p) copy = zorro ? R.string.vp_z_i2p : R.string.vp_i2p;
         else if (nym) copy = zorro ? R.string.vp_z_nym : R.string.vp_nym;
         else copy = zorro ? R.string.vp_z_tor : R.string.vp_tor;
-        // The confirmation clock runs before router startup. Keep that distinction
-        // visible even when the ordinary slow-start notice replaces the initial copy.
-        update(explanation, stage == Stage.LOCAL && prolonged
-                ? format(R.string.i2p_check_before_network) + " " + format(copy) : format(copy));
+        update(explanation, format(copy));
         if (zorro) portrait.setImageResource(prolonged && !page
                 ? R.drawable.e_i2p_portrait_warning : R.drawable.e_i2p_portrait_info);
     }

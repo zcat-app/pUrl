@@ -218,6 +218,7 @@ public final class I2pVisitActivity extends WebActivity {
     // No router or lease exists during this read. Keep its confirmation separate
     // from the physical reader, which must still close normally after revocation.
     private PendingStart pendingStart;
+    boolean checkingStartAuthority() { return pendingStart != null; }
     private final class PendingStart implements Runnable {
         final Intent visit = getIntent();
         final long acceptedAt;
@@ -756,7 +757,7 @@ public final class I2pVisitActivity extends WebActivity {
         final TextView page = findViewById(R.id.viewer_page_summary);
         final CharSequence inspection = viewerInspectionNotice();
         final var snapshot = controller == null ? null : controller.preparationSnapshot(preparation);
-        final var counters = snapshot == null ? null : snapshot.wire;
+        final var counters = pendingStart != null || snapshot == null ? null : snapshot.wire;
         final boolean zorro = crypto.crab.app.purl.ui.AppearanceActivity.isZorro(this);
         final int headingColor = getColor(zorro ? R.color.e_primary : R.color.b_primary);
         final var out = new android.text.SpannableStringBuilder();
@@ -855,7 +856,7 @@ public final class I2pVisitActivity extends WebActivity {
         final boolean withdrawn = displayOnly || (controller != null && controller.ownerWithdrawn(preparation, ownership, this));
         final boolean fullReady = !withdrawn && i2pRenderer != null && i2pRenderer.isCurrent();
         final var local = pendingStart == null ? null : pendingStart.deadlines.observe();
-        final var networkStage = local != null ? ViewerNetworkDisplay.Stage.CONNECTING : ViewerNetworkDisplay.i2pStage(stage, fullReady,
+        final var networkStage = local != null ? ViewerNetworkDisplay.Stage.PREPARING : ViewerNetworkDisplay.i2pStage(stage, fullReady,
                 withdrawn || localRefusal != 0 && localRefusal != R.string.i2p_address_missing);
         final String stageText = statusText(snapshot, networkStage);
         final boolean active = snapshot != null && snapshot.retirement == I2pGenerationOwner.Retirement.ACTIVE
@@ -886,13 +887,16 @@ public final class I2pVisitActivity extends WebActivity {
             elapsedText = getString(R.string.i2p_visit_elapsed, timing.elapsedSinceStartMs / 1000,
                     Math.max(0, timing.remainingMs / 1000));
             final int warning = switch (timing.notice) {
-                case STILL_CONNECTING -> R.string.i2p_visit_still_connecting;
-                case LOAD_REQUIRED -> R.string.i2p_visit_load_required;
+                case STILL_CONNECTING -> local == null ? R.string.i2p_visit_still_connecting : R.string.i2p_check_running;
+                case LOAD_REQUIRED -> local == null ? R.string.i2p_visit_load_required
+                        : displayOpenUntil >= 0 ? R.string.i2p_check_expired : R.string.i2p_check_long;
                 case FIVE_MINUTES -> R.string.i2p_visit_five_minutes;
                 case ONE_MINUTE -> R.string.i2p_visit_one_minute;
                 default -> 0;
             };
             limitText = warning == 0 ? "" : getString(warning);
+            if (local != null && timing.notice == I2pGenerationDeadlines.Notice.LOAD_REQUIRED)
+                limitText += " " + getString(R.string.vp_manual, getString(R.string.i2p_connection_load));
         }
         // Read-only restatement of the observed engine step.
         final var checks = snapshot != null && snapshot.cause == null
@@ -1016,7 +1020,7 @@ public final class I2pVisitActivity extends WebActivity {
             throw new IOException("I2P Load unavailable");
     }
     @Override protected ViewerNetworkDisplay.Stage i2pNetworkStage() {
-        if (pendingStart != null) return ViewerNetworkDisplay.Stage.CONNECTING;
+        if (pendingStart != null) return ViewerNetworkDisplay.Stage.PREPARING;
         final var snapshot = controller == null ? null : controller.preparationSnapshot(preparation);
         final var observed = I2pVisitDisplay.state(snapshot, preparation == null ? null : preparation.observedStage);
         final boolean withdrawn = displayOnly || (controller != null && controller.ownerWithdrawn(preparation, ownership, this));
@@ -1026,7 +1030,7 @@ public final class I2pVisitActivity extends WebActivity {
     }
     @Override protected String i2pDetailsText() {
         final var snapshot = controller == null ? null : controller.preparationSnapshot(preparation);
-        final var counters = snapshot == null ? null : snapshot.wire;
+        final var counters = pendingStart != null || snapshot == null ? null : snapshot.wire;
         return super.i2pDetailsText() + "\n\n" + getString(R.string.i2p_visit_observed_phase, phaseText(snapshot))
                 + "\n\n" + (counters == null
                 ? getString(R.string.i2p_wire_unknown)
@@ -1040,11 +1044,13 @@ public final class I2pVisitActivity extends WebActivity {
         return statusText(snapshot, i2pNetworkStage());
     }
     private String statusText(I2pGenerationOwner.Snapshot snapshot, ViewerNetworkDisplay.Stage stage) {
-        if (pendingStart != null) return getString(R.string.i2p_check_local);
+        if (pendingStart != null) return getString(pendingStart.deadlines.observe().elapsedSinceStartMs < 60_000
+                ? R.string.i2p_check_preparing : R.string.i2p_check_still);
         return stage == ViewerNetworkDisplay.Stage.CONNECTING
                 ? getString(R.string.i2p_visit_connecting_phase, phaseText(snapshot)) : getString(statusResource(stage));
     }
     private String phaseText(I2pGenerationOwner.Snapshot snapshot) {
+        if (pendingStart != null) return getString(R.string.i2p_check_local);
         return getString(switch (I2pVisitDisplay.phase(snapshot, preparation == null ? null : preparation.observedStage)) {
             case NONE -> R.string.i2p_phase_none;
             case UNKNOWN -> R.string.i2p_phase_unknown;

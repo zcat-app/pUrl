@@ -141,6 +141,35 @@ public final class VisitProgressPanelDeviceTest {
         }
     }
 
+    @Test public void localChecksShowPreparationUntilNetworkStartupForBothChoices() {
+        try (var scenario = ActivityScenario.launch(VisitActivity.class)) {
+            scenario.onActivity(host -> {
+                for (boolean open : new boolean[]{true, false}) {
+                    final var panel = new VisitProgressPanel(host, "I2P", "https://example.invalid/", () -> fail("Cancelled"));
+                    host.addContentView(panel, new ViewGroup.LayoutParams(-1, -1));
+                    for (int ms : new int[]{0, 59_999, 60_000, 119_999, 120_000}) {
+                        final boolean expired = open && ms >= 120_000;
+                        panel.render(VisitProgressPanel.Stage.LOCAL, ms, open && !expired, expired, "");
+                        visibleCopy(panel, host.getString(ms < 60_000 ? R.string.i2p_check_preparing : R.string.i2p_check_still));
+                        visibleCopy(panel, host.getString(ms < 60_000 ? R.string.i2p_check_before_network
+                                : ms < 120_000 ? R.string.i2p_check_running
+                                : expired ? R.string.i2p_check_expired : R.string.i2p_check_long));
+                        visibleCopy(panel, host.getString(R.string.i2p_check_local));
+                        visibleCopy(panel, open && !expired ? host.getString(R.string.vp_auto)
+                                : host.getString(R.string.vp_manual, host.getString(R.string.load_page)));
+                        assertTrue(visibleCopy(panel, host.getString(R.string.i2p_visit_cancel)).isEnabled());
+                        visibleCount(panel, host.getString(R.string.vp_still), 0);
+                        visibleCount(panel, host.getString(R.string.vp_router), 0);
+                    }
+                    panel.render(VisitProgressPanel.Stage.STARTING, 120_001, false, open, "");
+                    visibleCopy(panel, host.getString(R.string.vp_still));
+                    visibleCount(panel, host.getString(R.string.i2p_check_local), 0);
+                    ((ViewGroup) panel.getParent()).removeView(panel);
+                }
+            });
+        }
+    }
+
     @Test public void elapsedTimeChangesCopyWithoutStartingOrCancellingAVisit() {
         final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         try (ActivityScenario<VisitActivity> scenario = ActivityScenario.launch(new Intent(context, VisitActivity.class))) {

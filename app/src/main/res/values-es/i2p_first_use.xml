@@ -10,4 +10,9 @@
     <string name="i2p_first_use_blocked">Falta la lista de direcciones I2P. Es posible que aún haya datos del rúter, por lo que pURL no puede crear una lista nueva.</string>
     <string name="i2p_check_network_changed">La red ha cambiado o no está disponible. I2P no se ha iniciado. Vuelve a intentarlo en una red no medida.</string>
     <string name="i2p_check_timeout">La comprobación local ha alcanzado el límite de diez minutos. I2P no se ha iniciado.</string>
+    <string name="i2p_check_preparing">Preparando I2P</string>
+    <string name="i2p_check_still">Seguimos preparando I2P</string>
+    <string name="i2p_check_running">La comprobación local sigue en curso. Puedes cancelarla en cualquier momento.</string>
+    <string name="i2p_check_expired">El plazo para abrir la página automáticamente ha vencido. La comprobación continúa si no la cancelas.</string>
+    <string name="i2p_check_long">La comprobación está tardando más. Aún puedes cancelarla.</string>
 </resources>

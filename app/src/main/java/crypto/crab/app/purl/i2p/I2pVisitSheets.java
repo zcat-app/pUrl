@@ -209,7 +209,8 @@ final class I2pVisitSheets {
     }
 
     private void updateTask(boolean specificReason) {
-        final int text = panel.retiring() ? R.string.i2p_connection_stopping_guide
+        final int text = host.checkingStartAuthority() ? R.string.i2p_check_before_network
+                : panel.retiring() ? R.string.i2p_connection_stopping_guide
                 : panel.progress() ? R.string.i2p_connection_connecting_guide : R.string.i2p_connection_start_guide;
         setText(title, host.getText(panel.loadEnabled() ? R.string.i2p_connection_page_waiting
                 : panel.retiring() ? R.string.i2p_connection_stopping : R.string.i2p_connection_title));

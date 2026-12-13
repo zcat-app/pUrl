@@ -1934,7 +1934,8 @@ public class WebActivity extends WebViewExportActivity {
             showVisitProgress(ViewerWait.stage(step, waiting), elapsed, automatic, expired, details);
         } else hideVisitProgress();
         if (elapsed >= 0) {
-            ViewerWait.show(findViewById(R.id.main), waiting, elapsed);
+            ViewerWait.show(findViewById(R.id.main), waiting, elapsed,
+                    connecting && isI2pViewer() && i2pWaitStep == R.string.i2p_check_local);
             final long nextSecond = 1000 - elapsed % 1000;
             loadingView.postDelayed(refreshPageWait, remaining > 0 ? Math.min(nextSecond, remaining) : nextSecond);
         } else {

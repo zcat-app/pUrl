@@ -10,4 +10,9 @@
     <string name="i2p_first_use_blocked">Seznam I2P adres chybí. Data směrovače mohou stále existovat, proto pURL nemůže vytvořit nový seznam.</string>
     <string name="i2p_check_network_changed">Síť se změnila nebo není dostupná. I2P se nespustilo. Zkuste to znovu v neměřené síti.</string>
     <string name="i2p_check_timeout">Místní kontrola dosáhla limitu deseti minut. I2P se nespustilo.</string>
+    <string name="i2p_check_preparing">Příprava I2P</string>
+    <string name="i2p_check_still">Příprava I2P pokračuje</string>
+    <string name="i2p_check_running">Místní kontrola stále probíhá. Můžete ji kdykoli zrušit.</string>
+    <string name="i2p_check_expired">Čas pro automatické otevření vypršel. Kontrola pokračuje, dokud ji nezrušíte nebo neskončí.</string>
+    <string name="i2p_check_long">Kontrola trvá déle. Stále ji můžete zrušit.</string>
 </resources>

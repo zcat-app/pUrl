@@ -323,7 +323,7 @@ public class BookmarkEditingActivityTest {
             editor.onActivity(activity -> {
                 assertEquals(old.name,text(activity,R.id.add_name));
                 assertEquals(old.topic,text(activity,R.id.add_topic));
-                final String warning = text(activity,R.id.add_save_reason);
+                final String warning = activity.<TextView>findViewById(R.id.add_save_reason).getText().toString();
                 assertTrue(warning.contains(activity.getString(R.string.editor_name)));
                 assertTrue(warning.contains(activity.getString(R.string.editor_topic)));
                 set(activity,R.id.add_description,"new");

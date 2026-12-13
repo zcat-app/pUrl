@@ -1,4 +1,6 @@
 <resources>
+    <item type="id" name="web_dns_address_error" />
+    <item type="id" name="web_dns_ip_error" />
     <item type="id" name="web_dns_failure_message" />
     <item type="id" name="web_dns_failure_action" />
     <item type="id" name="web_dns_open" />
@@ -49,4 +51,14 @@
     <string name="web_dns_collapsed">Collapsed</string>
     <string name="web_dns_ordinary">Web DNS for Direct and Nym</string>
     <string name="web_dns_lookup_failed">A name lookup failed during this visit. Edit custom DNS or choose a preset for a new visit. The request won’t be repeated automatically.</string>
+    <string name="web_dns_https_error">Start the address with https:// and enter the provider’s public hostname.</string>
+    <string name="web_dns_host_error">Enter the provider’s public hostname, without a final dot. Put the IP address in the next field.</string>
+    <string name="web_dns_port_error">Use port 443 or leave the port out.</string>
+    <string name="web_dns_credentials_error">Remove the sign-in details and the @ before the hostname.</string>
+    <string name="web_dns_query_error">Remove the ? and everything after it.</string>
+    <string name="web_dns_fragment_error">Remove the # and everything after it.</string>
+    <string name="web_dns_path_error">Check the provider’s address. Remove spaces and any /./ or /../ path segments.</string>
+    <string name="web_dns_preset_error">Choose this provider from the list above or enter a different hostname.</string>
+    <string name="web_dns_length_error">Use a shorter address of at most 2,048 characters after encoding.</string>
+    <string name="web_dns_ip_remedy">Enter the provider’s public IPv4 or IPv6 address without brackets or a port.</string>
 </resources>

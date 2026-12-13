@@ -36,4 +36,14 @@
     <string name="web_dns_collapsed">Свёрнуто</string>
     <string name="web_dns_ordinary">DNS для прямого подключения и Nym</string>
     <string name="web_dns_lookup_failed">При этом посещении не удалось определить адрес по имени. Измените свой DNS или выберите готовый вариант для нового посещения. Запрос не повторится автоматически.</string>
+    <string name="web_dns_https_error">Начните адрес с https:// и укажите публичное имя узла провайдера.</string>
+    <string name="web_dns_host_error">Введите публичное имя узла провайдера без точки в конце. IP-адрес укажите в следующем поле.</string>
+    <string name="web_dns_port_error">Укажите порт 443 или уберите номер порта.</string>
+    <string name="web_dns_credentials_error">Удалите данные для входа и знак @ перед именем узла.</string>
+    <string name="web_dns_query_error">Удалите знак ? и всё после него.</string>
+    <string name="web_dns_fragment_error">Удалите знак # и всё после него.</string>
+    <string name="web_dns_path_error">Проверьте адрес провайдера. Уберите пробелы и участки пути /./ или /../.</string>
+    <string name="web_dns_preset_error">Выберите этого провайдера в списке выше или введите другое имя узла.</string>
+    <string name="web_dns_length_error">Укажите более короткий адрес, до 2048 символов после кодирования.</string>
+    <string name="web_dns_ip_remedy">Введите публичный IPv4- или IPv6-адрес провайдера без скобок и порта.</string>
 </resources>

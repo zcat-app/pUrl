@@ -25,8 +25,13 @@ final class NymCustomDns {
     }
 
     static NymCustomDns parse(String url, String numeric) {
-        if (url == null || url.length() > 2048 || numeric == null || numeric.length() > 45
-                || !numeric.matches("[0-9a-fA-F:.]+")) return null;
+        var endpoint = checkedEndpoint(url);
+        var bytes = checkedAddress(numeric);
+        return endpoint == null || bytes == null ? null : new NymCustomDns(endpoint, numeric, bytes);
+    }
+
+    static HttpUrl checkedEndpoint(String url) {
+        if (url == null || url.length() > 2048) return null;
         try {
             var uri = new URI(url);
             if (!NymDestinationPolicy.permitsUrl(url) || uri.getRawQuery() != null
@@ -36,21 +41,33 @@ final class NymCustomDns {
                     || !NymDestinationPolicy.permitsHost(endpoint.host(), 443)) return null;
             var host = endpoint.host();
             if (!host.equals(ViewerDestination.classifyUrl(url).host())
-                    || host.endsWith(".") || !WebDnsNames.permits(host)
-                    || PRESET_ALIASES.contains(host)) return null;
-            for (var preset : NymRequesterPolicy.Provider.values()) {
-                if (host.equals(preset.endpoint.host())) return null;
-            }
+                    || host.endsWith(".") || !WebDnsNames.permits(host) || presetHost(host)) return null;
             // Reject URL normalizations that could change the selected endpoint.
             var path = uri.getRawPath();
             if (!path.isEmpty() && !endpoint.encodedPath().equals(path)) return null;
-            if (ViewerDestination.classifyHost(numeric).kind() != ViewerDestination.Kind.ORDINARY) return null;
-            var bytes = Address.toByteArray(numeric, numeric.contains(":") ? Address.IPv6 : Address.IPv4);
-            if (!NymDestinationPolicy.permitsPublicAddress(bytes)) return null;
-            return new NymCustomDns(endpoint, numeric, bytes);
+            return endpoint;
         } catch (URISyntaxException | IllegalArgumentException invalid) {
             return null;
         }
+    }
+
+    static byte[] checkedAddress(String numeric) {
+        if (numeric == null || numeric.length() > 45 || !numeric.matches("[0-9a-fA-F:.]+")) return null;
+        try {
+            if (ViewerDestination.classifyHost(numeric).kind() != ViewerDestination.Kind.ORDINARY) return null;
+            var bytes = Address.toByteArray(numeric, numeric.contains(":") ? Address.IPv6 : Address.IPv4);
+            return NymDestinationPolicy.permitsPublicAddress(bytes) ? bytes : null;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    static boolean presetHost(String host) {
+        if (PRESET_ALIASES.contains(host)) return true;
+        for (var preset : NymRequesterPolicy.Provider.values()) {
+            if (host.equals(preset.endpoint.host())) return true;
+        }
+        return false;
     }
 
     HttpUrl endpoint() { return endpoint; }

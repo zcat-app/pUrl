@@ -10,6 +10,43 @@ public final class WebDnsEditor {
     public enum Item { DEFAULTS, QUAD9, CLOUDFLARE, GOOGLE, CUSTOM, INVALID }
     public enum Scope { SETTINGS, DIRECT, NYM }
     public enum Status { READY, DIRECT_ONLY, NYM_ONLY, UNAVAILABLE, EXIT, INVALID, FAILED, CHANGED }
+    public enum AddressIssue { NONE, HTTPS, HOST, PORT, CREDENTIALS, QUERY, FRAGMENT, PATH, PRESET, LENGTH }
+    public record Problems(AddressIssue address, boolean invalidIp) { }
+
+    /** Diagnose rejected input only. These labels carry no user text and confer no admission. */
+    public static Problems problems(String url, String numeric) {
+        return new Problems(addressIssue(url), NymCustomDns.checkedAddress(numeric) == null);
+    }
+
+    private static AddressIssue addressIssue(String url) {
+        if (NymCustomDns.checkedEndpoint(url) != null) return AddressIssue.NONE;
+        if (url == null || !url.regionMatches(true, 0, "https://", 0, 8)) return AddressIssue.HTTPS;
+        if (url.length() > 2048) return AddressIssue.LENGTH;
+        try {
+            var uri = new java.net.URI(url);
+            var authority = uri.getRawAuthority();
+            if (authority == null) return AddressIssue.HOST;
+            if (authority.contains("@")) return AddressIssue.CREDENTIALS;
+            if (uri.getRawQuery() != null) return AddressIssue.QUERY;
+            if (uri.getRawFragment() != null) return AddressIssue.FRAGMENT;
+            if (authority.startsWith("[")) return AddressIssue.HOST;
+            if (authority.contains(":") && uri.getPort() != 443 && !authority.endsWith(":443"))
+                return AddressIssue.PORT;
+            var endpoint = okhttp3.HttpUrl.parse(url);
+            if (endpoint != null) {
+                if (NymCustomDns.presetHost(endpoint.host())) return AddressIssue.PRESET;
+                if (endpoint.toString().length() > 2048) return AddressIssue.LENGTH;
+                if (!uri.getRawPath().isEmpty() && !endpoint.encodedPath().equals(uri.getRawPath()))
+                    return AddressIssue.PATH;
+            }
+        } catch (java.net.URISyntaxException | IllegalArgumentException malformed) {
+            if (url.contains("?")) return AddressIssue.QUERY;
+            if (url.contains("#")) return AddressIssue.FRAGMENT;
+            if (url.indexOf('/', 8) >= 0) return AddressIssue.PATH;
+        }
+        return AddressIssue.HOST;
+    }
+
     private final WebDnsPreferences store;
     private final Choice initial;
     private final Scope scope;

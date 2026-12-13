@@ -36,4 +36,14 @@
     <string name="web_dns_collapsed">Sbaleno</string>
     <string name="web_dns_ordinary">Webové DNS pro přímé připojení a Nym</string>
     <string name="web_dns_lookup_failed">Během návštěvy se nepodařilo přeložit název. Upravte vlastní DNS nebo zvolte předvolbu pro novou návštěvu. Požadavek se automaticky nezopakuje.</string>
+    <string name="web_dns_https_error">Začněte adresu řetězcem https:// a zadejte veřejný název hostitele poskytovatele.</string>
+    <string name="web_dns_host_error">Zadejte veřejný název hostitele poskytovatele bez tečky na konci. IP adresu vyplňte v dalším poli.</string>
+    <string name="web_dns_port_error">Použijte port 443 nebo port vynechte.</string>
+    <string name="web_dns_credentials_error">Odstraňte přihlašovací údaje a znak @ před názvem hostitele.</string>
+    <string name="web_dns_query_error">Odstraňte znak ? a vše za ním.</string>
+    <string name="web_dns_fragment_error">Odstraňte znak # a vše za ním.</string>
+    <string name="web_dns_path_error">Zkontrolujte adresu poskytovatele. Odstraňte mezery a úseky cesty /./ nebo /../.</string>
+    <string name="web_dns_preset_error">Vyberte tohoto poskytovatele ze seznamu výše nebo zadejte jiný název hostitele.</string>
+    <string name="web_dns_length_error">Použijte kratší adresu s nejvýše 2 048 znaky po zakódování.</string>
+    <string name="web_dns_ip_remedy">Zadejte veřejnou adresu IPv4 nebo IPv6 poskytovatele bez závorek a portu.</string>
 </resources>

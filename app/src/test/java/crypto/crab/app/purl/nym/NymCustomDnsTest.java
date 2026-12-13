@@ -8,6 +8,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import crypto.crab.app.purl.nym.WebDnsEditor.AddressIssue;
 import crypto.crab.app.purl.nym.WebDnsPreferences.Choice;
 import crypto.crab.app.purl.nym.WebDnsPreferences.Result;
 import crypto.crab.app.purl.nym.NymRequesterPolicy.Confirmation;
@@ -165,5 +166,31 @@ public class NymCustomDnsTest {
         assertEquals(CUSTOM, store.read().confirm(POLICY).custom());
         assertEquals(URL, active.confirmation().endpoint().toString());
         assertArrayEquals(CUSTOM.bootstrap(), active.confirmation().bootstrap());
+    }
+
+    @Test public void diagnosticsAreIndependentOfTheOtherDraftAndDoNotEchoSecrets() {
+        var both = WebDnsEditor.problems(URL + "?token=private", "127.0.0.1");
+        assertEquals(AddressIssue.QUERY, both.address());
+        assertTrue(both.invalidIp());
+        assertFalse(both.toString().contains("private"));
+        assertFalse(both.toString().contains("127.0.0.1"));
+        assertEquals(AddressIssue.NONE, WebDnsEditor.problems(URL, "127.0.0.1").address());
+        assertFalse(WebDnsEditor.problems(URL + "?token=private", IP6).invalidIp());
+        assertEquals(AddressIssue.NONE, WebDnsEditor.problems(URL + "/%3F", IP).address());
+        for (var item : java.util.Map.of(
+                "http://resolver.org/", AddressIssue.HTTPS,
+                "https://127.0.0.1/", AddressIssue.HOST,
+                "https://resolver.org:8443/", AddressIssue.PORT,
+                "https://name:secret@resolver.org/", AddressIssue.CREDENTIALS,
+                URL + "#section", AddressIssue.FRAGMENT,
+                URL + "/../private", AddressIssue.PATH,
+                "https://dns.quad9.net/dns-query", AddressIssue.PRESET,
+                URL + "x".repeat(2048), AddressIssue.LENGTH).entrySet()) {
+            assertNull(NymCustomDns.parse(item.getKey(), IP));
+            var issue = WebDnsEditor.problems(item.getKey(), IP);
+            assertEquals(item.getValue(), issue.address());
+            assertFalse(issue.invalidIp());
+            assertFalse(issue.toString().contains("secret"));
+        }
     }
 }

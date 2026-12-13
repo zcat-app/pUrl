@@ -33,7 +33,8 @@ public final class WebDnsPicker {
     private final EnumMap<Item,RadioButton> options = new EnumMap<>(Item.class);
     private final Dialog dialog;
     private final ScrollView scroll;
-    private final EditText url, ip;
+    private final Input url, ip;
+    private final int errorInk;
     private final TextView error, save, cancel;
     private Item selected;
 
@@ -83,6 +84,7 @@ public final class WebDnsPicker {
         this.host = host;
         this.saved = saved;
         ui = new SettingsSurfaces(host);
+        errorInk = ui.dark ? android.graphics.Color.rgb(255, 171, 171) : android.graphics.Color.rgb(143, 12, 24);
         editor = new WebDnsEditor(host, scope);
         selected = editor.selected();
         dialog = new Dialog(host);
@@ -252,7 +254,9 @@ public final class WebDnsPicker {
         ui.add(panel, row);
     }
 
-    private EditText field(LinearLayout panel, int label, int id, String value) {
+    private record Input(TextView caption, EditText field, TextView remedy) {}
+
+    private Input field(LinearLayout panel, int label, int id, String value) {
         var caption = ui.text(ui.str(label), 16, true, ui.ink);
         caption.setLabelFor(id);
         ui.add(panel, caption);
@@ -272,29 +276,101 @@ public final class WebDnsPicker {
         field.setMinimumHeight(ui.dp(48));
         field.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         field.setBackground(ui.shape(ui.background, ui.outline, ui.zorro ? 5 : 12));
+        var remedy = ui.text("", 15, true, errorInk);
+        remedy.setId(id == R.id.web_dns_address ? R.id.web_dns_address_error : R.id.web_dns_ip_error);
+        remedy.setPadding(0, ui.dp(6), 0, 0);
+        remedy.setVisibility(View.GONE);
+        var input = new Input(caption, field, remedy);
+        field.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View view,
+                    android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(view, info);
+                if (remedy.getVisibility() == View.VISIBLE) {
+                    info.setContentInvalid(true);
+                    info.setError(remedy.getText());
+                }
+            }
+        });
         field.setOnClickListener(v -> select(Item.CUSTOM));
         field.addTextChangedListener(new android.text.TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            public void onTextChanged(CharSequence s, int start, int before, int count) { select(Item.CUSTOM); }
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                mark(input, 0, false);
+                select(Item.CUSTOM);
+            }
             public void afterTextChanged(android.text.Editable s) {}
         });
         ui.add(panel, field);
+        ui.add(panel, remedy);
         ui.gap(panel, 12);
-        return field;
+        return input;
+    }
+
+    private void mark(Input input, int message, boolean announce) {
+        var remedy = input.remedy();
+        boolean invalid = message != 0;
+        if (!invalid && remedy.getVisibility() != View.VISIBLE) return;
+        input.caption().setTextColor(invalid ? errorInk : ui.ink);
+        var border = ui.shape(ui.background, ui.outline, ui.zorro ? 5 : 12);
+        if (invalid) border.setStroke(ui.dp(2), errorInk);
+        input.field().setBackground(border);
+        remedy.setAccessibilityLiveRegion(announce ? View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+                : View.ACCESSIBILITY_LIVE_REGION_NONE);
+        remedy.setVisibility(invalid ? View.VISIBLE : View.GONE);
+        remedy.setText(invalid ? ui.str(message) : "");
+        remedy.setContentDescription(invalid ? input.caption().getText() + ". " + remedy.getText() : null);
+    }
+
+    private void explainCustom(String address, String numeric) {
+        var problems = WebDnsEditor.problems(address, numeric);
+        int message = switch (problems.address()) {
+            case NONE -> 0;
+            case HTTPS -> R.string.web_dns_https_error;
+            case HOST -> R.string.web_dns_host_error;
+            case PORT -> R.string.web_dns_port_error;
+            case CREDENTIALS -> R.string.web_dns_credentials_error;
+            case QUERY -> R.string.web_dns_query_error;
+            case FRAGMENT -> R.string.web_dns_fragment_error;
+            case PATH -> R.string.web_dns_path_error;
+            case PRESET -> R.string.web_dns_preset_error;
+            case LENGTH -> R.string.web_dns_length_error;
+        };
+        error.setVisibility(View.GONE);
+        var panel = (View) url.field().getParent();
+        if (panel.getVisibility() != View.VISIBLE) dialog.findViewById(R.id.web_dns_advanced).performClick();
+        mark(url, message, message != 0);
+        mark(ip, problems.invalidIp() ? R.string.web_dns_ip_remedy : 0, message == 0);
+        var first = message != 0 ? url : ip;
+        // Scroll the label, original draft and remedy together. Never substitute or repeat input in an error.
+        androidx.core.view.OneShotPreDrawListener.add(scroll, () -> {
+            var bounds = new android.graphics.Rect();
+            first.caption().getDrawingRect(bounds);
+            scroll.offsetDescendantRectToMyCoords(first.caption(), bounds);
+            scroll.smoothScrollTo(0, Math.max(0, bounds.top - ui.dp(8)));
+        });
+        scroll.postInvalidateOnAnimation();
     }
 
     private void select(Item item) {
         selected = item;
+        if (item != Item.CUSTOM) {
+            mark(url, 0, false);
+            mark(ip, 0, false);
+        }
         options.forEach((key, radio) -> radio.setChecked(key == item));
         error.setVisibility(View.GONE);
     }
 
     private void commit() {
         Item item = selected;
-        String address = url.getText().toString();
-        String numeric = ip.getText().toString();
+        String address = url.field().getText().toString();
+        String numeric = ip.field().getText().toString();
         if (item == Item.INVALID) { refuse(R.string.web_dns_broken); return; }
         Status status = editor.status(item, address, numeric);
+        if (item == Item.CUSTOM && status == Status.INVALID) {
+            explainCustom(address, numeric);
+            return;
+        }
         if (!editor.allowed(status)) { refuse(reason(status)); return; }
         dialog.setCancelable(false);
         scroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);

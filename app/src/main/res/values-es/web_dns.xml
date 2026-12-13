@@ -36,4 +36,14 @@
     <string name="web_dns_collapsed">Contraído</string>
     <string name="web_dns_ordinary">DNS web para conexión directa y Nym</string>
     <string name="web_dns_lookup_failed">Falló una consulta DNS durante esta visita. Edita el DNS personalizado o elige una opción predefinida para otra visita. La solicitud no se repetirá automáticamente.</string>
+    <string name="web_dns_https_error">Empieza la dirección con https:// e introduce el nombre de host público del proveedor.</string>
+    <string name="web_dns_host_error">Introduce el nombre de host público del proveedor sin punto final. Pon la IP en el campo siguiente.</string>
+    <string name="web_dns_port_error">Usa el puerto 443 u omite el puerto.</string>
+    <string name="web_dns_credentials_error">Quita los datos de acceso y la @ antes del nombre de host.</string>
+    <string name="web_dns_query_error">Quita el signo ? y todo lo que le sigue.</string>
+    <string name="web_dns_fragment_error">Quita el signo # y todo lo que le sigue.</string>
+    <string name="web_dns_path_error">Revisa la dirección del proveedor. Quita los espacios y los segmentos /./ o /../ de la ruta.</string>
+    <string name="web_dns_preset_error">Elige este proveedor en la lista de arriba o introduce otro nombre de host.</string>
+    <string name="web_dns_length_error">Usa una dirección más corta, de hasta 2048 caracteres una vez codificada.</string>
+    <string name="web_dns_ip_remedy">Introduce la dirección IPv4 o IPv6 pública del proveedor sin corchetes ni puerto.</string>
 </resources>

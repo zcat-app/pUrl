@@ -736,7 +736,7 @@ public class BookmarkTransferDeviceTest {
         throw new AssertionError("Preview never settled for row "+index+": "+initial+" -> "+latest.get());
     }
 
-    /** Call Espresso's single-tap sender directly, without GeneralClickAction's retry loop. */
+    /** One touchscreen sequence, without a main-loop wait between DOWN and UP or a tap retry. */
     private static androidx.test.espresso.ViewAction onePreviewTap() {
         return new androidx.test.espresso.ViewAction() {
             @Override public org.hamcrest.Matcher<android.view.View> getConstraints() {
@@ -747,9 +747,24 @@ public class BookmarkTransferDeviceTest {
                 assertWholeTarget(view);
                 final float[] point=androidx.test.espresso.action.GeneralLocation.CENTER.calculateCoordinates(view);
                 final float[] precision=androidx.test.espresso.action.Press.FINGER.describePrecision();
-                assertEquals(androidx.test.espresso.action.Tapper.Status.SUCCESS,
-                        androidx.test.espresso.action.Tap.SINGLE.sendTap(controller,point,precision,
-                                android.view.InputDevice.SOURCE_TOUCHSCREEN,0));
+                // Espresso 3.7 Tap.SINGLE can oversleep after injecting DOWN and issue a long press.
+                // Schedule both events together on Espresso's injector, using its usual tap duration.
+                final long start = SystemClock.uptimeMillis();
+                final long end = start + android.view.ViewConfiguration.getTapTimeout() / 2;
+                final var down = android.view.MotionEvent.obtain(start, start, android.view.MotionEvent.ACTION_DOWN,
+                        point[0], point[1], 1f, 1f, 0, precision[0], precision[1], 0, 0);
+                final var up = android.view.MotionEvent.obtain(start, end, android.view.MotionEvent.ACTION_UP,
+                        point[0], point[1], 0f, 1f, 0, precision[0], precision[1], 0, 0);
+                try {
+                    down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                    assertTrue("Both tap events injected", controller.injectMotionEventSequence(Arrays.asList(down, up)));
+                } catch (androidx.test.espresso.InjectEventSecurityException failure) {
+                    throw new AssertionError(failure);
+                } finally {
+                    up.recycle();
+                    down.recycle();
+                }
             }
         };
     }
@@ -820,6 +835,7 @@ public class BookmarkTransferDeviceTest {
         final var observed = new AtomicReference<android.widget.CheckBox>();
         final var events = new StringBuffer();
         final var actions = new java.util.ArrayList<Integer>();
+        final var deliveredAt = new java.util.ArrayList<Long>();
         final var parent = new AtomicReference<androidx.recyclerview.widget.RecyclerView>();
         final var spy = new androidx.recyclerview.widget.RecyclerView.SimpleOnItemTouchListener() {
             @Override public boolean onInterceptTouchEvent(androidx.recyclerview.widget.RecyclerView list,
@@ -842,7 +858,10 @@ public class BookmarkTransferDeviceTest {
             list.addOnItemTouchListener(spy);
             events.append("beforeScroll=").append(list.getScrollState());
             view.setOnTouchListener((target,event)->{
-                if(event.getActionMasked()!=android.view.MotionEvent.ACTION_MOVE)actions.add(event.getActionMasked());
+                if (event.getActionMasked() != android.view.MotionEvent.ACTION_MOVE) {
+                    actions.add(event.getActionMasked());
+                    deliveredAt.add(SystemClock.uptimeMillis());
+                }
                 events.append(" ").append(android.view.MotionEvent.actionToString(event.getActionMasked()))
                         .append("@").append(target.getTag()).append(" scroll=").append(list.getScrollState());
                 return false;
@@ -859,6 +878,8 @@ public class BookmarkTransferDeviceTest {
                 android.util.Log.i("SavedTap","index="+index+" "+events);
                 assertEquals("One delivered tap",Arrays.asList(android.view.MotionEvent.ACTION_DOWN,
                         android.view.MotionEvent.ACTION_UP),actions);
+                final long held = deliveredAt.get(1) - deliveredAt.get(0);
+                assertTrue("Delivered tap lasted " + held + " ms", held < android.view.ViewConfiguration.getLongPressTimeout());
                 assertFalse("Selection retained after one tap",bit);
             }).check(matches(not(androidx.test.espresso.matcher.ViewMatchers.isChecked())));
         } catch (RuntimeException|AssertionError failure) {
@@ -919,10 +940,21 @@ public class BookmarkTransferDeviceTest {
                     +" attachedRows="+((android.view.ViewGroup)scroll).getChildCount()+" focus="+(focus==null?"none":focus.getClass().getSimpleName()+"#"+focus.getId()));
         });
     }
+    // Launch replaces the fixture session. Teardown must cancel and await the real Activity owner.
+    private void retainActivityToken(BookmarkTransferActivity activity) {
+        try {
+            final var field = BookmarkTransferActivity.class.getDeclaredField("token");
+            field.setAccessible(true);
+            token = (String) field.get(activity);
+            assertNotNull(owner.snapshot(token));
+        } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
+    }
+
     @Test public void onlyBlockingExportFailuresHaveAnErrorHeading() throws Exception {
         try (var scenario = ActivityScenario.launch(BookmarkTransferActivity.class);
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {
+                retainActivityToken(activity);
                 final var scene = new SavedTransferScene(activity);
                 final var session = new BookmarkTransferCoordinator.Session();
                 final var host = activity.findViewById(R.id.saved_transfer_message);
@@ -953,6 +985,7 @@ public class BookmarkTransferDeviceTest {
         try (var scenario = ActivityScenario.launch(BookmarkTransferActivity.class);
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             BoundedActivityAction.onActivity(scenario, activity -> {
+                retainActivityToken(activity);
                 for (int included : new int[]{0, 1}) {
                     try {
                         show.invoke(activity, new UrlRecordDao.Candidate(included, java.util.List.of(row), false));

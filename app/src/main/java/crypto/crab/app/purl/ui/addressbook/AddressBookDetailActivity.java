@@ -53,6 +53,7 @@ import crypto.crab.app.purl.model.UrlRecord;
 import crypto.crab.app.purl.model.UrlRecordDao;
 import crypto.crab.app.purl.model.AddressBookException;
 import crypto.crab.app.purl.ui.AppearanceActivity;
+import crypto.crab.app.purl.ui.DisabledActionStyle;
 import crypto.crab.app.purl.ui.UrlDraftEditText;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.BookmarkUrlValidator;
@@ -881,7 +882,9 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         ButtonLook(final MaterialButton button) {
             this.button = button;
             icon = button.getIcon();
-            background = button.getBackgroundTintList();
+            // Restore the enabled fill after a long or invalid link becomes valid.
+            final var tint = button.getBackgroundTintList();
+            background = !zorro && button == saveButton ? DisabledActionStyle.enabledFill(tint) : tint;
             stroke = button.getStrokeColor();
             text = button.getTextColors();
             iconTint = button.getIconTint();

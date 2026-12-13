@@ -12,7 +12,7 @@
     <string name="i2p_connection_load">Load</string>
     <string name="i2p_connection_page_waiting">Page waiting to load</string>
     <string name="i2p_connection_stopping">Stopping I2P</string>
-    <string name="i2p_connection_connecting_guide">Load becomes available when the route is ready.</string>
+    <string name="i2p_connection_connecting_guide">Connecting to I2P. You can load the page once the route is ready.</string>
     <string name="i2p_connection_stopping_guide">Waiting for the route to stop.</string>
     <string name="i2p_connection_dns_lead">Page DNS hints can use Android’s resolver outside I2P even with JavaScript off.</string>
     <string name="i2p_connection_stop_label">Stop I2P</string>

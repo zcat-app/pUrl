@@ -39,10 +39,16 @@ final class I2pWriterOwnership {
             final var data = new File(context.getApplicationInfo().dataDir).getCanonicalFile().toPath();
             directory(data);
             final var parent = data.resolve("no_backup");
-            if (presentDirectory(parent) && presentDirectory(parent.resolve(ROOT)))
+            final var root = parent.resolve(ROOT);
+            if (presentDirectory(parent) && presentDirectory(root)) {
+                final byte[] writer = read(root);
+                requireRoot(root, I2pWriterRecord.decode(writer));
+                I2pRouterState.requirePublicEnrollment(root);
+                if (!Arrays.equals(writer, read(root))) return IdentityAdmission.UNAVAILABLE;
                 return IdentityAdmission.ADMITTED;
+            }
             return explicitFirstIdentity ? IdentityAdmission.ADMITTED : IdentityAdmission.CONSENT_REQUIRED;
-        } catch (IOException | RuntimeException unavailable) { return IdentityAdmission.UNAVAILABLE; }
+        } catch (IOException | RuntimeException | LinkageError unavailable) { return IdentityAdmission.UNAVAILABLE; }
     }
 
     private static boolean presentDirectory(Path path) throws IOException {

@@ -53,6 +53,19 @@ public class ViewerNetworkDisplayTest {
         assertEquals(ViewerNetworkDisplay.Stage.BLOCKED, i2p(crypto.crab.app.purl.i2p.I2pVisitDisplay.State.UNSTARTED, false, true));
     }
 
+    @Test public void followingALinkKeepsAnAlreadyCollapsedViewerFoldedOnlyOnAnAvailableRoute() {
+        for (final var stage : ViewerNetworkDisplay.Stage.values()) {
+            final boolean available = stage == ViewerNetworkDisplay.Stage.READY || stage == ViewerNetworkDisplay.Stage.DIRECT;
+            assertEquals(available, LoadedViewerNotices.staysCollapsedWhileNavigating(
+                    true, true, ViewerPageState.Outcome.LOADING, stage));
+            // A first Load (not yet collapsed), a hidden page, a failure or a finished/unloaded page never use this path.
+            assertFalse(LoadedViewerNotices.staysCollapsedWhileNavigating(false, true, ViewerPageState.Outcome.LOADING, stage));
+            assertFalse(LoadedViewerNotices.staysCollapsedWhileNavigating(true, false, ViewerPageState.Outcome.LOADING, stage));
+            assertFalse(LoadedViewerNotices.staysCollapsedWhileNavigating(true, true, ViewerPageState.Outcome.FAILED, stage));
+            assertFalse(LoadedViewerNotices.staysCollapsedWhileNavigating(true, true, ViewerPageState.Outcome.NOT_LOADED, stage));
+        }
+    }
+
     @Test public void diagnosticsYieldSpaceOnlyToAVisibleLoadedPageOnAnAvailableRoute() {
         for (final var stage : ViewerNetworkDisplay.Stage.values()) {
             final boolean available = stage == ViewerNetworkDisplay.Stage.READY || stage == ViewerNetworkDisplay.Stage.DIRECT;

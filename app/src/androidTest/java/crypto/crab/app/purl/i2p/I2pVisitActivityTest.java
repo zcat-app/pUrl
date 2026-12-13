@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.os.SystemClock;
 import android.os.Looper;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.KeyEvent;
 import android.widget.TextView;
 import android.widget.CheckBox;
 import androidx.appcompat.app.AlertDialog;
@@ -21,6 +23,7 @@ import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicReference;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.utils.RequestUtils;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
@@ -50,19 +53,22 @@ public final class I2pVisitActivityTest {
                 assertArrayEquals(I2pNamingCodec.encode(before.snapshot), I2pNamingCodec.encode(after.snapshot));
         }
     }
-    @Test public void supportedHttpsEntryStillRequiresExplicitStartAndLoad() {
+    @Test public void supportedHttpsEntryStillRequiresExplicitStartAndLoad() throws Exception {
+        I2pBrowsingDeviceTest.requireUnmapped("https-unmapped.i2p");
         final var before = new AtomicReference<Object>();
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> before.set(active()));
-        for (final var url : new String[]{"https://" + "a".repeat(52) + ".b32.i2p/", "https://accepted.i2p/"}) {
+        for (final var url : new String[]{"https://" + "a".repeat(52) + ".b32.i2p/", "https://https-unmapped.i2p/"}) {
             try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
                     .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
                  final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-                I2pBrowsingDeviceTest.awaitStart(scenario);
+                final boolean readable = I2pVisitDestination.parse(url).kind == I2pVisitDestination.Kind.READABLE;
+                I2pBrowsingDeviceTest.awaitAction(scenario, readable ? R.string.i2p_address_add : R.string.i2p_visit_start);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     assertEquals(url, ((TextView) activity.findViewById(R.id.i2p_visit_destination)).getText().toString());
                     assertTrue(I2pBrowsingCapabilities.supportsPort(443));
                     assertEquals(443, I2pVisitDestination.parse(url).port);
-                    assertTrue(activity.findViewById(R.id.i2p_visit_start).isEnabled());
+                    if (readable) assertMissingName(activity);
+                    else assertTrue(I2pBrowsingDeviceTest.canStart(activity));
                     assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                     assertNull(field(activity, "preparation"));
                     assertSame(before.get(), active());
@@ -167,6 +173,17 @@ public final class I2pVisitActivityTest {
         assertEquals(URL, RequestUtils.viewerIntent(context(), URL).getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
         assertEquals(tor, SharedPreferencesUtils.isAppUseTor(context()));
     }
+    private static void initialHint(AlertDialog dialog) {
+        final var context = dialog.getContext();
+        final boolean locked = dialog.findViewById(R.id.i2p_first_identity_consent) != null;
+        final var check = context.getString(R.string.start_check_identity, context.getString(R.string.i2p_confirm_identity_label));
+        final var open = context.getString(R.string.start_auto_open);
+        StartChoiceChecks.centeredHint(dialog, locked ? check : open);
+        final var matches = new java.util.ArrayList<View>();
+        dialog.getWindow().getDecorView().findViewsWithText(matches, locked ? open : check, View.FIND_VIEWS_WITH_TEXT);
+        for (final var match : matches) assertFalse("Only the current instruction is visible", match.isShown());
+    }
+
     @Test public void onlyFreshI2pViewerOffersConnectAndOpenAndDismissingStartsNothing() {
         final var baseline = new AtomicReference<Object>();
         try (final var scenario = launch(); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
@@ -174,10 +191,13 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 baseline.set(active());
                 assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(dialog);
-                assertEquals(activity.getText(R.string.viewer_connect_and_open),
-                        ((TextView) dialog.findViewById(R.id.viewer_connect_and_open)).getText());
+                StartChoiceChecks.eligible(dialog);
+                initialHint(dialog);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isShown());
                 dialog.dismiss();
@@ -187,9 +207,12 @@ public final class I2pVisitActivityTest {
             I2pBrowsingDeviceTest.awaitStart(scenario);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(dialog);
-                assertNull(dialog.findViewById(R.id.viewer_connect_and_open));
+                StartChoiceChecks.plain(dialog, R.string.i2p_visit_start_confirm);
                 assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isShown());
                 assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                 assertSame(baseline.get(), active());
@@ -249,22 +272,122 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active());
                 activity.findViewById(R.id.i2p_visit_start).performClick();
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
                 canceled.set(dialog);
                 final TextView destination = dialog.findViewById(R.id.i2p_visit_dialog_destination);
                 final TextView notice = dialog.findViewById(R.id.i2p_visit_dialog_notice);
-                final View combined = dialog.findViewById(R.id.viewer_connect_and_open);
+                StartChoiceChecks.eligible(dialog);
+                initialHint(dialog);
                 assertNotNull(destination); assertNotNull(notice);
                 assertEquals(URL, destination.getText().toString());
-                assertEquals(activity.getText(combined == null ? R.string.i2p_visit_resource_notice
-                        : R.string.i2p_confirm_resources), notice.getText());
+                assertEquals(activity.getText(R.string.start_data), notice.getText());
+                assertTrue(notice.isShown());
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_i2p_dns));
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_i2p_lifetime,
+                        activity.getString(R.string.load_page)));
                 assertEquals("No second, hidden copy of the disclosure", View.GONE,
                         dialog.findViewById(android.R.id.message) == null ? View.GONE
                                 : dialog.findViewById(android.R.id.message).getVisibility());
                 final CheckBox identity = dialog.findViewById(R.id.i2p_first_identity_consent);
-                assertNotNull(identity); assertFalse(identity.isChecked());
-                if (combined != null) assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
-                identity.setChecked(true);
+                StartChoiceChecks.visibleCopy(dialog, activity.getString(identity == null
+                        ? R.string.start_saved_identity : R.string.start_store_identity));
+                if (identity != null) {
+                    assertFalse(identity.isSaveEnabled());
+                    StartChoiceChecks.visibleCopy(dialog, activity.getString(R.string.start_check_identity,
+                            activity.getString(R.string.i2p_confirm_identity_label)));
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                    assertTrue(dialog.isShowing());
+                    assertSame(before.get(), active());
+                }
+                I2pBrowsingDeviceTest.consent(dialog, identity != null);
+                StartChoiceChecks.centeredHint(dialog, activity.getString(R.string.start_auto_open));
+                if (identity != null) {
+                    assertEquals(activity.getText(R.string.i2p_confirm_identity_label), identity.getText());
+                    identity.setChecked(false);
+                    assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+                    initialHint(dialog);
+                    identity.setChecked(true);
+                    StartChoiceChecks.centeredHint(dialog, activity.getString(R.string.start_auto_open));
+                }
+                assertTrue(dialog.findViewById(R.id.viewer_start_details).performClick());
+                StartChoiceChecks.advanced(dialog, true);
+                StartChoiceChecks.informationGroup(dialog, R.string.i2p_start_limits,
+                        R.string.i2p_start_technical, R.string.i2p_start_session);
+                if (identity != null) {
+                    StartChoiceChecks.informationGroup(dialog, R.string.i2p_start_identity,
+                            R.string.i2p_confirm_identity_limits);
+                } else {
+                    final var matches = new java.util.ArrayList<View>();
+                    dialog.getWindow().getDecorView().findViewsWithText(matches,
+                            activity.getString(R.string.i2p_start_identity), View.FIND_VIEWS_WITH_TEXT);
+                    for (var match : matches) assertFalse(match.isShown());
+                }
+            });
+            I2pBrowsingDeviceTest.await(scenario, a -> {
+                final View choice = canceled.get().findViewById(R.id.viewer_connect_only);
+                return choice.isLaidOut() && !choice.isLayoutRequested();
+            }, 5000, "Expanded option laid out");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var dialog = canceled.get();
+                final CheckBox choice = dialog.findViewById(R.id.viewer_connect_only);
+                final View details = dialog.findViewById(R.id.viewer_start_details);
+                final int target = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+                for (View control : new View[]{details, choice, dialog.getButton(AlertDialog.BUTTON_POSITIVE),
+                        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)}) {
+                    assertTrue(control.isShown() && control.isFocusable() && control.isClickable());
+                    assertTrue(control.getWidth() >= target && control.getHeight() >= target);
+                }
+                final var node = choice.createAccessibilityNodeInfo();
+                assertTrue(node.isCheckable() && !node.isChecked() && node.isClickable());
+                assertEquals(activity.getString(R.string.viewer_connect_without_opening), node.getText().toString());
+                assertTrue(choice.requestFocusFromTouch());
+                assertTrue(choice.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)));
+                assertFalse("Key down alone must not select Connect only", choice.isChecked());
+                // CompoundButton toggles before returning its OnClickListener result. This checkbox
+                // uses OnCheckedChangeListener, so an effective key up can return false.
+                choice.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER));
+                assertTrue("Key up selects Connect only", choice.isChecked());
+                StartChoiceChecks.primary(dialog, R.string.viewer_connect_only);
+            });
+            I2pBrowsingDeviceTest.await(scenario, a -> canceled.get().<CheckBox>findViewById(
+                    R.id.viewer_connect_only).isChecked(), 5000, "Keyboard selects connect only");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var dialog = canceled.get();
+                final CheckBox choice = dialog.findViewById(R.id.viewer_connect_only);
+                assertTrue(choice.createAccessibilityNodeInfo().isChecked());
+                StartChoiceChecks.primary(dialog, R.string.viewer_connect_only);
+                choice.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null);
+                assertFalse(choice.isChecked());
+                StartChoiceChecks.primary(dialog, R.string.viewer_connect_and_open);
+                final var visible = new android.graphics.Rect();
+                assertTrue(choice.getLocalVisibleRect(visible));
+                final int[] location = new int[2];
+                choice.getLocationInWindow(location);
+                final long down = SystemClock.uptimeMillis();
+                for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                    final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                            location[0] + visible.centerX(), location[1] + visible.centerY(), 0);
+                    event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                    try {
+                        assertTrue(dialog.dispatchTouchEvent(event));
+                    } finally {
+                        event.recycle();
+                    }
+                }
+            });
+            I2pBrowsingDeviceTest.await(scenario, a -> canceled.get().<CheckBox>findViewById(
+                    R.id.viewer_connect_only).isChecked(), 5000, "Dialog touch selects connect only");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final var dialog = canceled.get();
+                final CheckBox choice = dialog.findViewById(R.id.viewer_connect_only);
+                assertTrue(dialog.findViewById(R.id.viewer_start_details).performClick());
+                StartChoiceChecks.advanced(dialog, false);
+                assertFalse(choice.isShown());
+                StartChoiceChecks.centeredHint(dialog, activity.getString(R.string.start_open_later));
+                StartChoiceChecks.primary(dialog, R.string.viewer_connect_only);
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });
             assertNotSame("Dismissal polling stays off the UI thread", Looper.getMainLooper(), Looper.myLooper());
@@ -280,9 +403,15 @@ public final class I2pVisitActivityTest {
             BoundedActivityAction.onActivity(scenario, activity -> {
                 assertSame(before.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
                 activity.findViewById(R.id.i2p_visit_start).performClick();
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, activity -> {
                 final var fresh = (AlertDialog) field(activity, "confirmation");
                 assertNotNull(fresh); assertNotSame("Fresh Open creates a new dialog", canceled.get(), fresh);
-                assertFalse(((CheckBox) fresh.findViewById(R.id.i2p_first_identity_consent)).isChecked());
+                StartChoiceChecks.eligible(fresh);
+                final CheckBox freshBox = fresh.findViewById(R.id.i2p_first_identity_consent);
+                assertEquals(canceled.get().findViewById(R.id.i2p_first_identity_consent) != null, freshBox != null);
+                if (freshBox != null) assertFalse(freshBox.isChecked());
                 fresh.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
             });
             BoundedActivityAction.onActivity(scenario, activity -> {
@@ -291,52 +420,75 @@ public final class I2pVisitActivityTest {
             });
         }
     }
+    private static void assertMissingName(I2pVisitActivity activity) {
+        assertNull(field(activity, "confirmation"));
+        assertNull(field(activity, "preparation"));
+        assertEquals(activity.getString(R.string.i2p_address_missing),
+                activity.<TextView>findViewById(R.id.viewer_route_reason).getText().toString());
+        assertEquals(activity.getString(R.string.i2p_address_add),
+                activity.<TextView>findViewById(R.id.i2p_visit_start).getText().toString());
+        assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
+        assertEquals("0", activity.<TextView>findViewById(R.id.request_counter_value).getText().toString());
+    }
+
+    @Test public void missingNameOffersExactAddWithNoDestinationOrConsentAndPreservesVisitOnReturn() {
+        final var host = "missing-" + java.util.UUID.randomUUID() + ".i2p";
+        final String url = "https://" + host + "/a?q=%2f#part";
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var monitor = instrumentation.addMonitor(crypto.crab.app.purl.ui.I2pNamesActivity.class.getName(), null, false);
+        try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
+                .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
+             final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            I2pBrowsingDeviceTest.awaitAction(scenario, R.string.i2p_address_add);
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertMissingName(activity);
+                assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
+                assertNull(field(activity, "confirmation"));
+            });
+            final var child = instrumentation.waitForMonitorWithTimeout(monitor, 5000);
+            assertNotNull(child);
+            try {
+                I2pBrowsingDeviceTest.await(scenario, activity -> {
+                    final TextView name = child.findViewById(R.id.i2p_names_name);
+                    return name != null && name.isShown() && host.contentEquals(name.getText());
+                }, 5000, "Only the exact readable host is prefilled");
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertEquals("", child.<TextView>findViewById(R.id.i2p_names_destination).getText().toString());
+                    assertEquals("", child.<TextView>findViewById(R.id.i2p_names_provenance).getText().toString());
+                    assertFalse(child.findViewById(R.id.i2p_names_confirm).isShown());
+                    assertNull(field(activity, "preparation"));
+                });
+            } finally { BoundedActivityAction.onActivity(scenario, activity -> child.finish()); }
+            I2pBrowsingDeviceTest.await(scenario, activity -> child.isDestroyed() && activity.hasWindowFocus()
+                    && I2pBrowsingDeviceTest.offers(activity, R.string.i2p_address_add), 5000, "Return to the original Visit");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                assertMissingName(activity);
+                assertTrue((Boolean) field(activity, "mayOfferInitialOpen"));
+                assertEquals(url, activity.<TextView>findViewById(R.id.i2p_visit_destination).getText().toString());
+            });
+        } finally { instrumentation.removeMonitor(monitor); }
+    }
+
     @Test public void untrustedReadableNameRefusesBeforeCreatingPrivatePreparation() {
         final var before = new AtomicReference<Object>();
         final var url = "http://purl-unmapped-" + java.util.UUID.randomUUID().toString() + ".i2p/";
         try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context(), I2pVisitActivity.class)
                 .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
-            I2pBrowsingDeviceTest.awaitStart(scenario);
+            I2pBrowsingDeviceTest.awaitAction(scenario, R.string.i2p_address_add);
             BoundedActivityAction.onActivity(scenario, activity -> {
                 before.set(active());
-                activity.findViewById(R.id.i2p_visit_start).performClick();
-                final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertMissingName(activity);
+                assertSame(before.get(), active());
             });
-            final long deadline = SystemClock.elapsedRealtime() + 5000;
-            final var finished = new AtomicReference<>(false);
-            do {
-                BoundedActivityAction.onActivity(scenario, activity -> finished.set(!(Boolean) field(activity, "readingNaming")));
-                if (finished.get()) break;
-                SystemClock.sleep(25);
-            } while (SystemClock.elapsedRealtime() < deadline);
-            assertTrue("Local naming refusal completes", finished.get());
-            BoundedActivityAction.onActivity(scenario, activity -> {
-                assertSame(before.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                assertFalse(((TextView) activity.findViewById(R.id.viewer_route_reason)).getText().toString().isEmpty());
-            });
-            assertUnloadedRouteStatus(scenario, R.string.i2p_visit_blocked);
+            assertUnloadedRouteStatus(scenario, R.string.i2p_visit_not_started);
         }
     }
     @crypto.crab.app.purl.tor.IsolatedTorProbe
     @Test public void globalTorPreferenceCannotStartActualTorThroughI2pEntryConsentOrRecreation() throws Exception {
         final var context = context();
-        final String refusedUrl;
-        try (final var names = AndroidI2pNamingFiles.open(context)) {
-            final var accepted = names.refresh();
-            assertTrue("Local admission fixture requires known naming authority",
-                    accepted.status == I2pNamingStore.Status.PRESENT || accepted.status == I2pNamingStore.Status.NEVER_INITIALIZED);
-            final var used = new java.util.HashSet<String>();
-            if (accepted.snapshot != null) for (final var entry : accepted.snapshot.entries) used.add(entry.name);
-            String missing = null;
-            for (int i = 0; i <= used.size(); i++) {
-                final String candidate = "purl-no-mapping-test-" + i + ".i2p";
-                if (!used.contains(candidate)) { missing = candidate; break; }
-            }
-            assertNotNull("A bounded positively unmapped name", missing);
-            refusedUrl = "http://" + missing + "/";
-        }
+        assertNull("Offline refusal requires a disconnected guest",
+                context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork());
         final boolean previousTor = SharedPreferencesUtils.isAppUseTor(context);
         final var nativeService = org.torproject.jni.TorService.class;
         assertNotNull("Actual service inventory must be available", context.getSystemService(Context.ACTIVITY_SERVICE));
@@ -352,39 +504,49 @@ public final class I2pVisitActivityTest {
         SharedPreferencesUtils.setAppUseTor(context, true);
         try {
             try (final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context, I2pVisitActivity.class)
-                    .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, refusedUrl));
+                    .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, URL));
                  final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
                 I2pBrowsingDeviceTest.awaitStart(scenario);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     preparation.set(active());
                     assertTrue(SharedPreferencesUtils.isAppUseTor(context));
                     assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                    activity.findViewById(R.id.i2p_visit_start).performClick();
-                    final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
-                    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
-                    assertSame(preparation.get(), active());
+                    assertEquals(I2pController.StartRefusal.NETWORK, I2pController.get().startRefusal(activity));
+                    assertTrue(activity.findViewById(R.id.i2p_visit_start).performClick());
                 });
+                I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    final var dialog = (AlertDialog) field(activity, "confirmation");
+                    assertNotNull(dialog);
+                    StartChoiceChecks.eligible(dialog);
+                    initialHint(dialog);
+                    I2pBrowsingDeviceTest.consent(dialog, dialog.findViewById(R.id.i2p_first_identity_consent) != null);
+                    StartChoiceChecks.centeredHint(dialog, activity.getString(R.string.start_auto_open));
+                    StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
+                    assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+                });
+                I2pBrowsingDeviceTest.await(scenario, activity -> field(activity, "confirmation") == null
+                        && activity.getString(R.string.i2p_visit_network_required).contentEquals(
+                        activity.<TextView>findViewById(R.id.viewer_route_reason).getText()), 5000, "Eligible Start refused offline");
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    assertFalse((Boolean) field(activity, "mayOfferInitialOpen"));
+                    assertNull(field(activity, "preparation"));
+                    assertSame(preparation.get(), active());
+                    assertTrue(SharedPreferencesUtils.isAppUseTor(context));
+                });
+                assertFalse(started.getBoolean(controller));
+                assertSame(snapshot, controller.snapshot());
+                assertFalse(crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context, nativeService));
                 scenario.recreate();
                 I2pBrowsingDeviceTest.awaitStart(scenario);
                 BoundedActivityAction.onActivity(scenario, activity -> {
                     assertTrue(SharedPreferencesUtils.isAppUseTor(context));
                     assertSame(preparation.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                    activity.findViewById(R.id.i2p_visit_start).performClick();
-                    final var dialog = (AlertDialog) field(activity, "confirmation"); assertNotNull(dialog);
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                    assertNull(field(activity, "confirmation"));
+                    assertNull(field(activity, "preparation"));
+                    assertEquals("0", activity.<TextView>findViewById(R.id.request_counter_value).getText().toString());
+                    assertFalse((Boolean) field(activity, "mayOfferInitialOpen"));
                 });
-                final long namingDeadline = SystemClock.elapsedRealtime() + 5000;
-                final var namingFinished = new AtomicReference<>(false);
-                do {
-                    BoundedActivityAction.onActivity(scenario, activity -> namingFinished.set(!(Boolean) field(activity, "readingNaming")));
-                    if (namingFinished.get()) break;
-                    SystemClock.sleep(25);
-                } while (SystemClock.elapsedRealtime() < namingDeadline);
-                assertTrue("Local naming admission completes", namingFinished.get());
-                BoundedActivityAction.onActivity(scenario, activity -> {
-                    assertSame(preparation.get(), active()); assertFalse(activity.findViewById(R.id.i2p_visit_load).isEnabled());
-                });
-                assertUnloadedRouteStatus(scenario, R.string.i2p_visit_blocked);
                 assertFalse("Inherited start/resume/recreation never starts actual Tor", started.getBoolean(controller));
                 assertSame(snapshot, controller.snapshot());
                 assertFalse(crypto.crab.app.purl.tor.TorActivity.isServiceRunning(context, nativeService));

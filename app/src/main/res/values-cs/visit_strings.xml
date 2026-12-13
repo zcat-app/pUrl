@@ -39,7 +39,7 @@
   <string name="visit_help_invalid_route">Nepodporované odkazy onion a I2P nelze otevřít přímo ani v jiném prohlížeči.</string>
   <string name="visit_help_i2p_steps"><b>„Otevřít“</b> zobrazí obrazovku I2P.\n<b>„Spustit“</b> připojí I2P po potvrzení.\n<b>„Načíst“</b> otevře stránku. Je-li <b>„Načíst“</b> dostupné, můžete ho použít rovnou.</string>
   <string name="visit_help_i2p_name">Pro název jako web.i2p musí být uložená jeho adresa I2P. Seznam najdete v nabídce <b>„Nástroje“</b> → <b>„I2P adresy“</b>.</string>
-  <string name="visit_help_i2p_b32">Adresa .b32.i2p nepotřebuje záznam v seznamu názvů. Web přesto může být nedostupný.</string>
+  <string name="visit_help_i2p_b32">Úplná adresa .b32.i2p nepotřebuje uložený název. Při prvním použití pURL vytvoří prázdný místní seznam a pak se zeptá na připojení. Web přesto může být nedostupný.</string>
   <string name="visit_help_i2p_session"><b>„Zastavit“</b> odpojí I2P pro celé pURL. Stránky ani formuláře se samy znovu neposílají.</string>
   <string name="visit_help_onion">Tento odkaz potřebuje Tor. Je-li třeba Tor spustit, <b>„Otevřít“</b> požádá o potvrzení. Volbu <b>„Přímo“</b> nepoužije.</string>
   <string name="visit_help_tor"><b>„Otevřít“</b> zobrazí stránku v pURL přes Tor. Volba platí jen pro tento odkaz; výchozí nastavení se nemění.</string>

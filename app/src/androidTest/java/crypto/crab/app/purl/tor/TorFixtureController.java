@@ -10,7 +10,10 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+
+import crypto.crab.app.purl.BoundedActivityAction;
 
 import okhttp3.OkHttpClient;
 
@@ -48,6 +51,26 @@ public final class TorFixtureController implements AutoCloseable {
         await(TorController.State.FAILED);
     }
 
+    /** The broker test holds its stop receipt independently of the failed generation's poll. */
+    public void awaitProbeRetirementForBrokerRetry() throws ReflectiveOperationException {
+        final var field = TorController.class.getDeclaredField("probes");
+        field.setAccessible(true);
+        final var gate = (TorProbeGate) field.get(controller);
+        final var idle = new AtomicBoolean();
+        final long deadline = SystemClock.elapsedRealtime() + 1500;
+        for (long remaining = 1500; remaining > 0; remaining = deadline - SystemClock.elapsedRealtime()) {
+            BoundedActivityAction.onMain(() -> {
+                final var snapshot = controller.snapshot();
+                assertEquals(TorController.State.FAILED, snapshot.state);
+                assertEquals(TorController.Failure.UNAVAILABLE, snapshot.failure);
+                idle.set(!gate.isBusy());
+            }, remaining);
+            if (idle.get()) return;
+            SystemClock.sleep(10);
+        }
+        throw new AssertionError("Previous probe lease still held: " + controller.snapshot().failure);
+    }
+
     /** Controlled recovery alone must not authorize any page or form replay. */
     public void recover() {
         backend.available = true;
@@ -61,7 +84,8 @@ public final class TorFixtureController implements AutoCloseable {
         final long deadline = SystemClock.elapsedRealtime() + 5000;
         while (controller.snapshot().state != expected && SystemClock.elapsedRealtime() < deadline)
             SystemClock.sleep(20);
-        assertEquals("Synthetic controller state", expected, controller.snapshot().state);
+        final var actual = controller.snapshot();
+        assertEquals("Synthetic controller state (failure=" + actual.failure + ")", expected, actual.state);
     }
 
     @Override public void close() {

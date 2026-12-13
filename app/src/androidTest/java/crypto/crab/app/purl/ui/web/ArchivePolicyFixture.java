@@ -47,7 +47,12 @@ final class ArchivePolicyFixture implements Closeable {
     private final Thread listener;
     private volatile boolean closed;
 
-    ArchivePolicyFixture() throws Exception {
+    private final TorRedirectTrace trace;
+
+    ArchivePolicyFixture() throws Exception { this(null); }
+
+    ArchivePolicyFixture(TorRedirectTrace trace) throws Exception {
+        this.trace = trace;
         var cert = new HeldCertificate.Builder().commonName("127.0.0.1")
                 .addSubjectAlternativeName("127.0.0.1").build();
         certificate = cert.certificate().getEncoded();
@@ -62,12 +67,18 @@ final class ArchivePolicyFixture implements Closeable {
             while (!closed) {
                 try {
                     Socket socket = server.accept();
+                    if (trace != null) trace.event("accepted peer=" + socket.getPort());
                     connections.incrementAndGet();
                     sockets.add(socket);
                     workers.execute(() -> {
                         try (socket) { serve((SSLSocket) socket); }
-                        catch (Exception error) { if (!closed) failure.compareAndSet(null, error); }
-                        finally { sockets.remove(socket); }
+                        catch (Exception error) {
+                            if (trace != null) trace.event("peer=" + socket.getPort() + " " + error.getClass().getSimpleName());
+                            if (!closed) failure.compareAndSet(null, error);
+                        } finally {
+                            if (trace != null) trace.finished(socket.getPort());
+                            sockets.remove(socket);
+                        }
                     });
                 } catch (Exception error) { if (!closed) failure.compareAndSet(null, error); }
             }
@@ -84,10 +95,18 @@ final class ArchivePolicyFixture implements Closeable {
     private void serve(SSLSocket socket) throws Exception {
         socket.setSoTimeout(4000);
         try { socket.startHandshake(); }
-        catch (javax.net.ssl.SSLHandshakeException abandoned) { return; }
+        catch (javax.net.ssl.SSLHandshakeException abandoned) {
+            if (trace != null) trace.event("handshake abandoned peer=" + socket.getPort());
+            return;
+        }
+        if (trace != null) trace.event("handshake complete peer=" + socket.getPort());
         final String first;
         try { first = line(socket.getInputStream()); }
-        catch (java.net.SocketTimeoutException | java.net.SocketException abandoned) { return; }
+        catch (java.net.SocketTimeoutException | java.net.SocketException abandoned) {
+            if (trace != null) trace.event("peer=" + socket.getPort() + " " + abandoned.getClass().getSimpleName());
+            return;
+        }
+        if (first == null && trace != null) trace.event("EOF without request peer=" + socket.getPort());
         if (first == null) return; // Chromium's speculative TLS connections carry no request.
         String[] parts = first.split(" ");
         if (parts.length != 3) throw new IOException("Invalid fixture request");
@@ -107,6 +126,7 @@ final class ArchivePolicyFixture implements Closeable {
         for (int i = 0; i < length; i++) { int value = socket.getInputStream().read();
             if (value == -1) throw new IOException("Short body");body[i] = (byte)value; }
         wireRequests.add(new WireRequest(parts[0], parts[1], headers, body));
+        if (trace != null) trace.request(socket.getPort(), parts[0], parts[1]);
         requests.add(parts[0] + " " + parts[1]);
         Payload payload = pages.get(parts[1]);
         int code = payload == null ? 404 : 200;

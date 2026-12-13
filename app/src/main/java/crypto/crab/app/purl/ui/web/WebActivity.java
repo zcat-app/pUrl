@@ -1928,7 +1928,8 @@ public class WebActivity extends WebViewExportActivity {
             // The card already names the route and page state. Preserve the
             // more specific worker observations behind its coarse stages.
             String details = isI2pViewer() ? i2pWaitDetails : "";
-            if (isI2pViewer() && !waiting && step != R.string.wait_i2p_check && step != R.string.wait_i2p_client)
+            if (isI2pViewer() && !waiting && step != R.string.i2p_check_local
+                    && step != R.string.wait_i2p_check && step != R.string.wait_i2p_client)
                 details = getString(step) + (details.isEmpty() ? "" : "\n" + details);
             showVisitProgress(ViewerWait.stage(step, waiting), elapsed, automatic, expired, details);
         } else hideVisitProgress();

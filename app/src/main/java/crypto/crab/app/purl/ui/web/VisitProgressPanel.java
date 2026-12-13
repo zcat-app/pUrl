@@ -280,7 +280,10 @@ final class VisitProgressPanel extends LinearLayout {
         else if (i2p) copy = zorro ? R.string.vp_z_i2p : R.string.vp_i2p;
         else if (nym) copy = zorro ? R.string.vp_z_nym : R.string.vp_nym;
         else copy = zorro ? R.string.vp_z_tor : R.string.vp_tor;
-        update(explanation, format(copy));
+        // The confirmation clock runs before router startup. Keep that distinction
+        // visible even when the ordinary slow-start notice replaces the initial copy.
+        update(explanation, stage == Stage.LOCAL && prolonged
+                ? format(R.string.i2p_check_before_network) + " " + format(copy) : format(copy));
         if (zorro) portrait.setImageResource(prolonged && !page
                 ? R.drawable.e_i2p_portrait_warning : R.drawable.e_i2p_portrait_info);
     }

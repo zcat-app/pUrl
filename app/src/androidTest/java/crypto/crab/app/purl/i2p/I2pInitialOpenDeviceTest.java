@@ -362,6 +362,15 @@ public final class I2pInitialOpenDeviceTest {
                         assertEquals(choice == Choice.OPEN && ms < 120_000 ? confirmedAt : -1L,
                                 field(a, "initialOpenAcceptedAt"));
                         final var panel = (View) field(a, "visitProgress");
+                        StartChoiceChecks.visibleCopy(panel, a.getString(R.string.i2p_check_local));
+                        assertEquals(a.getString(R.string.i2p_visit_elapsed, ms / 1000, (600_000 - ms) / 1000),
+                                ((TextView) field(panel, "details")).getText().toString());
+                        final var explanation = (TextView) field(panel, "explanation");
+                        assertTrue(explanation.isShown());
+                        final var local = a.getString(R.string.i2p_check_before_network);
+                        final var message = explanation.getText().toString();
+                        if (ms < 60_000) assertEquals(local, message);
+                        else assertTrue(message.startsWith(local + " ") && message.length() > local.length() + 1);
                         StartChoiceChecks.visibleCopy(panel, a.getString(choice == Choice.OPEN && ms < 120_000
                                 ? R.string.vp_auto : R.string.vp_manual, a.getString(R.string.load_page)));
                         final String expected = ms < 60_000 ? "" : a.getString(ms < 120_000

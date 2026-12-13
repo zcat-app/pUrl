@@ -57,6 +57,8 @@ Parsing, selecting, rebuilding, copying, and preparing a URL for sharing must no
 fetch the destination. Opening a link is a separate action; external recipients
 of a shared URL are outside pURL's control.
 
+Clean processes one valid HTTP(S) URL. For plain text, multiple URLs, unsupported schemes or malformed addresses, show the detected problem and keep the draft editable without cleaning it. Preserve surrounding whitespace exactly, keep nested URLs intact and keep Choose link for shared messages. Explicit Copy and Share of raw text remain unchanged.
+
 Sharing leaves the editor open, whether you cancel or choose a recipient. On return, keep the exact draft, text selections, parameter choices and any Undo history still available under C‑4. Back from the editor returns to the previous screen or app. Paste and Clean must not replace a draft with empty or whitespace-only text. Keep every character of nonblank input, including surrounding whitespace.
 
 When text shared to pURL via ACTION_SEND contains an HTTP or HTTPS link with a caption, or two or more such links, offer Choose link. Show each link exactly as written, including repeats, in message order. Keep the original message available with this draft. Cancel or Back leaves the draft unchanged. Choosing a different link replaces the source as one edit under C‑2 and C‑4. Never fetch, open, copy or share a link automatically.

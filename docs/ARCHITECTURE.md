@@ -217,7 +217,13 @@ a transient sheet, with the original message below the links. A different
 selection is one source edit. Copy and Share use the exact output, including
 a whole message. The whole message cannot be saved as a link or visited.
 The editor stays open when launching the chooser. Home and Cleaning reject
-blank whole-draft pastes without trimming nonblank text.
+blank whole-draft pastes without trimming nonblank text. After shared-message
+extraction, Cleaning validates one address locally with BookmarkUrlValidator.
+Only its unpadded core goes to the parser. Defaults, toggles and Reset restore
+the exact outer whitespace. This does not relax opening or Quick Clean admission.
+Other text stays literal and editable with a localized explanation. Legacy draft
+arrays retain their original automatic and manual choices across compact re-save
+until Reset or a new source applies current defaults.
 
 `PurlActivity` re-parses edited source text and renders one row per
 parameter into a `LinearLayout` (`R.id.dynamicLayout`), green = kept, red = dropped, toggled by

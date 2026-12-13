@@ -43,4 +43,11 @@
   <string name="clean_shared_address">Ссылка</string>
   <string name="clean_pick_one_zorro">Нажмите на ссылку. Я очищу её, не открывая.</string>
   <string name="clean_pick_many_zorro">Выберите ссылку. Я очищу её, не открывая.</string>
+  <string name="clean_text_input">Это текст. Введите одну ссылку HTTP или HTTPS.</string>
+  <string name="clean_multiple_input">Здесь несколько ссылок. Введите только одну.</string>
+  <string name="clean_scheme_input">Этот тип ссылки не поддерживается. Используйте HTTP или HTTPS.</string>
+  <string name="clean_malformed_input">Неверный формат адреса. Проверьте ссылку.</string>
+  <string name="clean_padded_input">Перед открытием удалите пробелы в начале и конце ссылки.</string>
+  <string name="clean_missing_host">Нет имени сайта. Укажите его после //.</string>
+  <string name="clean_missing_scheme">Нет начала ссылки. Добавьте https:// или http://.</string>
 </resources>

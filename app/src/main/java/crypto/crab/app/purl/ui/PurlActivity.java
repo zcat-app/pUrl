@@ -46,6 +46,7 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.utils.ViewUtils;
 import crypto.crab.app.purl.ui.web.WebActivity;
 import crypto.crab.app.purl.ui.cleaning.CleaningRuleNames;
+import crypto.crab.app.purl.ui.cleaning.CleaningAddress;
 import crypto.crab.app.purl.ui.cleaning.CleaningSession;
 import crypto.crab.app.purl.ui.cleaning.RawSharedLinks;
 import crypto.crab.app.purl.url.Parameter;
@@ -508,6 +509,19 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         return text;
     }
 
+    private static int cleaningFeedback(String source) {
+        return switch (CleaningAddress.problem(source)) {
+            case TEXT -> R.string.clean_text_input;
+            case MULTIPLE -> R.string.clean_multiple_input;
+            case SCHEME -> R.string.clean_scheme_input;
+            case MISSING_HOST -> R.string.clean_missing_host;
+            case MISSING_SCHEME -> R.string.clean_missing_scheme;
+            case MALFORMED -> R.string.clean_malformed_input;
+            case NONE -> CleaningAddress.core(source).equals(source)
+                    ? R.string.feedback_output_invalid : R.string.clean_padded_input;
+        };
+    }
+
     private boolean wholeMessage() {
         return editor.message() != null && editor.message().equals(resultUrl);
     }
@@ -771,6 +785,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         }
         feedback.setText(message ? R.string.clean_shared_hint
                 : CleaningInput.blank(state.output) ? R.string.feedback_output_empty
+                : !state.directOutput && !outputSupported ? cleaningFeedback(state.source)
                 : !outputSupported ? R.string.feedback_output_invalid : R.string.feedback_source_invalid);
         feedback.setVisibility(!entryMode && (!outputSupported || !sourceSupported) ? VISIBLE : GONE);
         final boolean neutralOutput = !sourceSupported || !outputSupported || state.directOutput;
@@ -1442,8 +1457,13 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var rule = crypto.crab.app.purl.enums.FastCleanEnum.forUrl(state.base);
         if (rule == null) return getString(R.string.design_explain_keeps_none, where);
         final var keys = new java.util.ArrayList<String>();
-        for (final var parameter : crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams(state.source).parameters) {
-            if (parameter.shouldBeAdded) keys.add(parameter.key);
+        for (final var parameter : crypto.crab.app.purl.utils.ParseURLUtils.parseURLWithParams(CleaningAddress.core(state.source)).parameters) {
+            if (state.legacyDefaults) {
+                if (rule.keptParameter.equals(parameter.key)) {
+                    keys.add(parameter.key);
+                    break;
+                }
+            } else if (parameter.shouldBeAdded) keys.add(parameter.key);
         }
         return keys.isEmpty() ? getString(R.string.clean_no_defaults, where)
                 : getString(R.string.design_explain_keeps_rule, where, getString(CleaningRuleNames.of(rule)),

@@ -34,13 +34,14 @@ public class CleaningDraftParcelTest {
         measure(decoder, "control", "https://google.com/search?q=Prague&utm=example", 2);
         measure(decoder, "dense", "https://example.org/?x" + "&x".repeat(32767), 32768);
         final var text = "https://example.org/" + "wrapped line\n".repeat(12000) + "?x=1";
-        measure(decoder, "plain", text, 1);
+        measure(decoder, "valid-long", "https://example.org/" + "wrapped-line/".repeat(12000) + "?x=1", 1);
+        measure(decoder, "plain", text, 0);
         final var styled = new SpannableString(text);
         for (int i = 0; i < styled.length(); i += 512) {
             styled.setSpan(new StyleSpan(Typeface.BOLD), i, Math.min(i + 128, styled.length()),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        measure(decoder, "styled", styled, 1);
+        measure(decoder, "styled", styled, 0);
     }
 
     private static void measure(Method decoder, String label, CharSequence input, int rows) throws Exception {
@@ -58,7 +59,8 @@ public class CleaningDraftParcelTest {
             assertEquals(input.toString(), source);
             final var session = new CleaningSession(source);
             assertEquals(rows, session.state().occurrences.size());
-            session.toggle(rows - 1);
+            if (rows > 0) session.toggle(rows - 1);
+            else assertEquals(source, session.state().output);
             session.edit(CleaningSession.Field.OUTPUT, source + "#edited");
             session.closeField();
             session.selections(2, 8, 1, 7);

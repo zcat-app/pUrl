@@ -11,6 +11,7 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.app.Instrumentation;
 import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -324,7 +325,7 @@ public class CleaningSharedDraftTest {
                 activity -> activity.hasWindowFocus() && !activity.hasPendingEditorSheet());
     }
 
-    private static void await(ActivityScenario<PurlActivity> scenario, String description, Predicate<PurlActivity> ready) {
+    private static <A extends Activity> void await(ActivityScenario<A> scenario, String description, Predicate<A> ready) {
         final long deadline = SystemClock.elapsedRealtime() + 5000;
         final var done = new AtomicBoolean();
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -334,6 +335,140 @@ public class CleaningSharedDraftTest {
             SystemClock.sleep(30);
         }
         fail(description);
+    }
+
+    private static final String BLANK = " \n\u00a0\u0085";
+    private static final String PADDED = " \u00a0https://example.org/%20?x=1\t ";
+
+    @Test public void homePasteCleanAndGoPreserveDraftSelectionAndRoute() {
+        final var context = instrumentation.getTargetContext();
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        final var launches = new ArrayList<String>();
+        final var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (intent.getComponent() == null
+                        || !PurlActivity.class.getName().equals(intent.getComponent().getClassName())) return null;
+                launches.add(intent.getStringExtra(URL_TYPED_ENTRY));
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+        };
+        instrumentation.addMonitor(monitor);
+        try {
+            for (var skin : new Appearance.Skin[]{Appearance.Skin.CLEAR, Appearance.Skin.ZORRO}) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)));
+                launches.clear();
+                try (final var home = ActivityScenario.launch(MainActivity.class)) {
+                    await(home, "Home clipboard focus", Activity::hasWindowFocus);
+                    home.onActivity(activity -> {
+                        assertEquals(skin, activity.presentation().skin());
+                        final EditText field = activity.findViewById(R.id.home_field);
+                        field.setText(LINK);
+                        activity.findViewById(R.id.home_route_toggle).performClick();
+                        activity.findViewById(R.id.visit_route_tor).performClick();
+                        final android.widget.RadioGroup routes = activity.findViewById(R.id.home_route_choices);
+                        assertEquals(R.id.visit_route_tor, routes.getCheckedRadioButtonId());
+                        field.requestFocus();
+                        field.setSelection(2, 6);
+                        setClip(activity, BLANK);
+                        activity.findViewById(R.id.home_paste).performClick();
+                        assertSelection(field, LINK, 2, 6);
+                        field.selectAll();
+                        assertTrue(field.onTextContextMenuItem(android.R.id.paste));
+                        assertSelection(field, LINK, 0, LINK.length());
+                        assertEquals(R.id.visit_route_tor, routes.getCheckedRadioButtonId());
+                        setClip(activity, "changed before recreation");
+                    });
+                    home.recreate();
+                    await(home, "Restored Home clipboard focus", Activity::hasWindowFocus);
+                    home.onActivity(activity -> {
+                        final EditText field = activity.findViewById(R.id.home_field);
+                        assertEquals(LINK, field.getText().toString());
+                        final android.widget.RadioGroup routes = activity.findViewById(R.id.home_route_choices);
+                        assertEquals(R.id.visit_route_tor, routes.getCheckedRadioButtonId());
+                        field.setText(BLANK);
+                        field.setSelection(1, 3);
+                        activity.findViewById(R.id.manual).performClick();
+                        field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+                        assertTrue(launches.isEmpty());
+                        assertSelection(field, BLANK, 1, 3);
+                        setClip(activity, PADDED);
+                        activity.findViewById(R.id.home_paste).performClick();
+                        assertEquals(PADDED, field.getText().toString());
+                        activity.findViewById(R.id.manual).performClick();
+                        field.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+                        assertEquals(java.util.List.of(PADDED, PADDED), launches);
+                        activity.getSystemService(ClipboardManager.class).clearPrimaryClip();
+                    });
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor);
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> previous));
+        }
+    }
+
+    @Test public void editorPasteAndCleanPreserveSelectionAndRejectBlankInBothSkins() {
+        final var context = instrumentation.getTargetContext();
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (var skin : new Appearance.Skin[]{Appearance.Skin.CLEAR, Appearance.Skin.ZORRO}) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)));
+                try (final var editor = ActivityScenario.launch(PurlActivity.class)) {
+                    awaitEditorFocus(editor);
+                    editor.onActivity(activity -> {
+                        assertEquals(skin, activity.presentation().skin());
+                        final EditText field = activity.findViewById(R.id.original_url);
+                        final TextView error = activity.findViewById(R.id.entry_error_text);
+                        setClip(activity, BLANK);
+                        activity.findViewById(R.id.entry_paste).performClick();
+                        assertEquals("", field.getText().toString());
+                        assertTrue(error.isShown());
+                        assertEquals(activity.getString(R.string.design_entry_clip_empty), error.getText().toString());
+                        field.setText(LINK);
+                        field.setSelection(2, 6);
+                        activity.findViewById(R.id.entry_paste).performClick();
+                        assertSelection(field, LINK, 2, 6);
+                        field.setText(BLANK);
+                        field.setSelection(1, 3);
+                        final View clean = activity.findViewById(R.id.entry_check);
+                        assertEquals(skin == Appearance.Skin.ZORRO, clean.isEnabled());
+                        if (clean.isEnabled()) {
+                            clean.performClick();
+                            assertTrue(error.isShown());
+                            assertEquals(activity.getString(R.string.design_entry_error_empty), error.getText().toString());
+                        }
+                        assertTrue(clean.isShown());
+                        assertSelection(field, BLANK, 1, 3);
+                        setClip(activity, PADDED);
+                        activity.findViewById(R.id.entry_paste).performClick();
+                        assertEquals(PADDED, field.getText().toString());
+                        setClip(activity, "changed before recreation");
+                    });
+                    editor.recreate();
+                    awaitEditorFocus(editor);
+                    editor.onActivity(activity -> {
+                        final EditText field = activity.findViewById(R.id.original_url);
+                        assertEquals(PADDED, field.getText().toString());
+                        activity.findViewById(R.id.entry_check).performClick();
+                        assertEquals(PADDED, field.getText().toString());
+                        assertEquals(" \u00a0https://example.org/%20\t ", output(activity));
+                        activity.getSystemService(ClipboardManager.class).clearPrimaryClip();
+                    });
+                }
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> previous));
+        }
+    }
+
+    private static void setClip(Activity activity, String value) {
+        activity.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("fixture", value));
+    }
+
+    private static void assertSelection(EditText field, String text, int start, int end) {
+        assertEquals(text, field.getText().toString());
+        assertEquals(start, field.getSelectionStart());
+        assertEquals(end, field.getSelectionEnd());
     }
 
     @Test public void blankWholePastePreservesSelectionAndNonblankTextSurvives() {
@@ -351,6 +486,65 @@ public class CleaningSharedDraftTest {
                 paste(output, "  exact  ");
                 assertEquals("  exact  ", output(activity));
             });
+        }
+    }
+
+    @Test public void previousReleaseAutomaticSelectionsSurviveCompactSaveToggleAndUndo() {
+        final String maps = "https://google.com/maps/search/";
+        final String watch = "https://youtube.com/watch";
+        final String[] sources = {maps + "?api=1&query=Prague&utm=ref", watch + "?v=id&list=PL&t=90&utm=ref",
+                watch + "?v=&v=id&utm=ref", maps + "?api=1&query=Prague&utm=ref"};
+        final String[] previous = {maps, watch + "?v=id", watch + "?v=", maps + "?query=Prague"};
+        final String[] reset = {maps + "?api=1&query=Prague", watch + "?v=id&list=PL&t=90",
+                watch + "?v=id", maps + "?api=1&query=Prague"};
+        final boolean[][] saved = {{false, false, false}, {true, false, false, false},
+                {true, false, false}, {false, true, false}};
+        for (int i = 0; i < sources.length; i++) {
+            final var old = new Bundle();
+            final var manual = new boolean[saved[i].length];
+            if (i == 3) manual[1] = true;
+            old.putString("cleaning.source", sources[i]);
+            old.putString("cleaning.output", previous[i]);
+            old.putBooleanArray("cleaning.selected", saved[i]);
+            old.putBooleanArray("cleaning.manual", manual);
+            old.putIntArray("cleaning.carets", new int[]{1, 4, 3, 5});
+            final var decoded = CleaningDraftState.read(old);
+            assertEquals(previous[i], decoded.output);
+            assertEquals(saved[i].length, decoded.occurrences.size());
+            for (int j = 0; j < saved[i].length; j++) {
+                final var row = decoded.occurrences.get(j);
+                assertEquals(saved[i][j], row.selected);
+                assertEquals(manual[j] ? CleaningSession.Reason.MANUAL_KEEP
+                                : saved[i][j] ? CleaningSession.Reason.RULE_KEEP
+                                : i == 2 && j == 1 ? CleaningSession.Reason.RULE_LATER
+                                : CleaningSession.Reason.DEFAULT_DROP, row.reason);
+            }
+            final var compact = new Bundle();
+            CleaningDraftState.write(compact, decoded, false);
+            final var restored = new CleaningSession(CleaningDraftState.read(compact));
+            assertTrue(decoded.sameContent(restored.state()));
+            assertFalse(restored.canUndo());
+            assertEquals(4, restored.state().sourceEnd);
+            restored.toggle(saved[i].length - 1);
+            assertEquals(previous[i] + (i == 0 ? "?" : "&") + "utm=ref", restored.state().output);
+            assertTrue(restored.undo());
+            assertTrue(decoded.sameContent(restored.state()));
+            restored.reset();
+            assertEquals(reset[i], restored.state().output);
+            assertTrue(restored.undo());
+            assertTrue(decoded.sameContent(restored.state()));
+            old.putBoolean("cleaning.direct", true);
+            old.putString("cleaning.output", "hand edited");
+            final var direct = CleaningDraftState.read(old);
+            CleaningDraftState.write(compact, direct, false);
+            final var edited = new CleaningSession(CleaningDraftState.read(compact));
+            assertTrue(edited.state().directOutput);
+            assertFalse(edited.state().outputWarningDismissed);
+            edited.toggle(saved[i].length - 1);
+            assertFalse(edited.state().directOutput);
+            assertEquals(previous[i] + (i == 0 ? "?" : "&") + "utm=ref", edited.state().output);
+            assertTrue(edited.undo());
+            assertTrue(edited.state().sameContent(direct));
         }
     }
 

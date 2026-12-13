@@ -43,4 +43,11 @@
   <string name="clean_shared_address">Enlace</string>
   <string name="clean_pick_one_zorro">Toca el enlace. Lo limpiaré sin abrirlo.</string>
   <string name="clean_pick_many_zorro">Elige un enlace. Lo limpiaré sin abrirlo.</string>
+  <string name="clean_text_input">Esto es texto. Introduce un enlace HTTP o HTTPS.</string>
+  <string name="clean_multiple_input">Hay varios enlaces. Introduce solo uno.</string>
+  <string name="clean_scheme_input">Este tipo de enlace no es compatible. Usa HTTP o HTTPS.</string>
+  <string name="clean_malformed_input">La dirección tiene un formato incorrecto. Revisa el enlace.</string>
+  <string name="clean_padded_input">Quita los espacios al principio y al final del enlace antes de abrirlo.</string>
+  <string name="clean_missing_host">Falta el nombre del sitio web. Añádelo después de //.</string>
+  <string name="clean_missing_scheme">Falta el inicio del enlace. Añade https:// o http://.</string>
 </resources>

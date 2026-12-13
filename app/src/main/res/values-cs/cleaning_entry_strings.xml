@@ -43,4 +43,11 @@
   <string name="clean_shared_address">Odkaz</string>
   <string name="clean_pick_one_zorro">Klepněte na odkaz. Vyčistím ho, aniž bych ho otevřel.</string>
   <string name="clean_pick_many_zorro">Vyberte odkaz. Vyčistím ho, aniž bych ho otevřel.</string>
+  <string name="clean_text_input">Toto je text. Zadejte jeden odkaz HTTP nebo HTTPS.</string>
+  <string name="clean_multiple_input">Je tu více odkazů. Zadejte pouze jeden.</string>
+  <string name="clean_scheme_input">Tento typ odkazu není podporován. Použijte HTTP nebo HTTPS.</string>
+  <string name="clean_malformed_input">Adresa má chybný formát. Zkontrolujte odkaz.</string>
+  <string name="clean_padded_input">Před otevřením odstraňte mezery kolem odkazu.</string>
+  <string name="clean_missing_host">Chybí název webu. Doplňte ho za //.</string>
+  <string name="clean_missing_scheme">Chybí začátek odkazu. Přidejte https:// nebo http://.</string>
 </resources>

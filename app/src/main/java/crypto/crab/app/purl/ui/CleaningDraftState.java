@@ -21,6 +21,7 @@ final class CleaningDraftState {
         state.putInt("cleaning.suffix", suffix);
         state.putString("cleaning.middle", output.substring(prefix, output.length() - suffix));
         state.putBoolean("cleaning.literal", literal);
+        if (draft.legacyDefaults) state.putBoolean("cleaning.legacyDefaults", true);
         state.putBoolean("cleaning.direct", draft.directOutput);
         state.putBoolean("cleaning.outputWarningDismissed", draft.outputWarningDismissed);
         state.putIntArray("cleaning.carets", new int[]{draft.sourceStart, draft.sourceEnd,
@@ -48,7 +49,7 @@ final class CleaningDraftState {
             // Previous releases saved full strings and two separate boolean arrays.
             return CleaningSession.draft(source, state.getString("cleaning.output"),
                     state.getBooleanArray("cleaning.selected"), state.getBooleanArray("cleaning.manual"),
-                    direct, dismissed, c[0], c[1], c[2], c[3]);
+                    direct, dismissed, c[0], c[1], c[2], c[3], true);
         }
         final int prefix = state.getInt("cleaning.prefix");
         final int suffix = state.getInt("cleaning.suffix");
@@ -66,6 +67,6 @@ final class CleaningDraftState {
             manual[i] = (bits & 2) != 0;
         }
         return CleaningSession.draft(source, output, selected, manual, direct, dismissed,
-                c[0], c[1], c[2], c[3]);
+                c[0], c[1], c[2], c[3], state.getBoolean("cleaning.legacyDefaults"));
     }
 }

@@ -65,7 +65,7 @@ public final class RawSharedLinks {
     }
 
     private static boolean space(final char c) {
-        return Character.isWhitespace(c) || Character.isSpaceChar(c);
+        return CleaningAddress.space(c);
     }
 
     // Only an explicit opening delimiter licenses removing its matching close.

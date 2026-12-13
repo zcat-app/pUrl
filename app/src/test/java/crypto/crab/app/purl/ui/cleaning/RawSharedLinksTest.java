@@ -26,6 +26,15 @@ public class RawSharedLinksTest {
                 video + "\u00a0" + one + "\n" + video + " caption"));
     }
 
+    @Test public void unicodeNewlineAndAdjacentWrappersKeepSeparateChoices() {
+        final var one = "https://one.example/?x=1";
+        final var two = "https://two.example/";
+        assertEquals(List.of(one), RawSharedLinks.candidates("Will this work?\u0085" + one));
+        assertEquals(List.of(one, two), RawSharedLinks.candidates("(" + one + ")[" + two + "]"));
+        assertEquals(List.of(), RawSharedLinks.candidates("Read https://one.example,https://two.example"));
+        assertEquals(List.of(one + "," + two), RawSharedLinks.candidates("Read " + one + "," + two));
+    }
+
     @Test public void spellingAndUnicodeAreNeverNormalized() {
         final var raw = "HtTpS://例子.测试/Čau🌐?k=%2f&k=%2F&flag&empty=#a?b=c";
         final var local = "http://[::1]:8080/a";

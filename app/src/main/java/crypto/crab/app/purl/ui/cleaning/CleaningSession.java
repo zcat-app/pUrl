@@ -10,6 +10,7 @@ import java.util.Objects;
 import crypto.crab.app.purl.enums.FastCleanEnum;
 import crypto.crab.app.purl.url.Parameter;
 import crypto.crab.app.purl.url.UrlWithParams;
+import crypto.crab.app.purl.utils.BookmarkUrlValidator;
 import crypto.crab.app.purl.utils.ParseURLUtils;
 
 /** UI-thread-owned editor data. Contains no Activity, View, saved-history or global owner. */
@@ -48,11 +49,12 @@ public final class CleaningSession {
     public static final class State {
         public final String source, output, base, fragment;
         public final List<Occurrence> occurrences;
-        public final boolean directOutput, outputWarningDismissed;
+        public final boolean directOutput, outputWarningDismissed, legacyDefaults;
         public final int sourceStart, sourceEnd, outputStart, outputEnd;
         private State(String source, String output, String base, String fragment,
                       List<Occurrence> occurrences, boolean directOutput, boolean outputWarningDismissed,
-                      int sourceStart, int sourceEnd, int outputStart, int outputEnd) {
+                      int sourceStart, int sourceEnd, int outputStart, int outputEnd, boolean legacyDefaults) {
+            this.legacyDefaults = legacyDefaults;
             this.source = source; this.output = output; this.base = base; this.fragment = fragment;
             this.occurrences = Collections.unmodifiableList(new ArrayList<>(occurrences));
             this.directOutput = directOutput;
@@ -67,12 +69,12 @@ public final class CleaningSession {
         }
         private State with(String output, List<Occurrence> rows, boolean direct, boolean dismissed) {
             return new State(source, output, base, fragment, rows, direct, dismissed,
-                    sourceStart, sourceEnd, outputStart, outputEnd);
+                    sourceStart, sourceEnd, outputStart, outputEnd, legacyDefaults);
         }
         public State selections(int ss, int se, int os, int oe) {
             return new State(source, output, base, fragment, occurrences, directOutput, outputWarningDismissed,
                     clamp(ss, source.length()), clamp(se, source.length()),
-                    clamp(os, output.length()), clamp(oe, output.length()));
+                    clamp(os, output.length()), clamp(oe, output.length()), legacyDefaults);
         }
         /** Deterministic serialized payload accounting; never claims JVM allocation size. */
         public long payload() {
@@ -113,7 +115,7 @@ public final class CleaningSession {
     /** A caption is plain text until a user chooses or edits a link. */
     public static State messageDraft(String source, String output, boolean direct, boolean dismissed) {
         return new State(source, output, source, "", Collections.emptyList(), direct, direct && dismissed,
-                source.length(), source.length(), output.length(), output.length());
+                source.length(), source.length(), output.length(), output.length(), false);
     }
 
     private State fresh(String source) {
@@ -162,7 +164,8 @@ public final class CleaningSession {
         rows.set(index, rows.get(index).choose(!rows.get(index).selected));
         final var parsed = new ArrayList<Parameter>();
         for (final var row : rows) parsed.add(row.parameter());
-        change(current.with(ParseURLUtils.rebuildURL(new UrlWithParams(current.base, current.fragment, parsed)),
+        final var result = ParseURLUtils.rebuildURL(new UrlWithParams(current.base, current.fragment, parsed));
+        change(current.with(CleaningAddress.padded(current.source, result),
                 rows, false, false));
     }
     public void reset() {
@@ -203,11 +206,20 @@ public final class CleaningSession {
         return state;
     }
     private static State defaults(String source) {
-        final var parsed = ParseURLUtils.parseURLWithParams(source);
+        return defaults(source, false);
+    }
+
+    private static State defaults(String source, boolean legacy) {
+        final var core = CleaningAddress.core(source);
+        if (!BookmarkUrlValidator.isValid(core)) return messageDraft(source, source, false, false);
+        final var parsed = ParseURLUtils.parseURLWithParams(core);
         final var rule = FastCleanEnum.forUrl(parsed.baseUrl);
         final var rows = new ArrayList<Occurrence>();
         final var keptKeys = new HashSet<String>();
         for (final var p : parsed.parameters) {
+            // The pre-C9 draft used only the first raw primary key, including an empty value.
+            if (legacy) p.shouldBeAdded = rule != null && rule.keptParameter.equals(p.key)
+                    && !keptKeys.contains(p.key);
             if (p.shouldBeAdded) keptKeys.add(p.key);
             final boolean matching = rule != null && !p.inFragment && keptKeys.contains(p.key);
             final Reason reason = p.shouldBeAdded ? Reason.RULE_KEEP
@@ -215,20 +227,31 @@ public final class CleaningSession {
             rows.add(new Occurrence(p.key, p.value, p.inFragment, p.shouldBeAdded,
                     reason, matching ? rule.name() : null));
         }
-        final var output = ParseURLUtils.rebuildURL(parsed);
+        final var output = CleaningAddress.padded(source, ParseURLUtils.rebuildURL(parsed));
         return new State(source, output, parsed.baseUrl, parsed.fragmentSuffix, rows, false, false,
-                source.length(), source.length(), output.length(), output.length());
+                source.length(), source.length(), output.length(), output.length(), legacy);
     }
     /** Restore current draft selections and explicit provenance without creating history. */
     public static State draft(String source, String output, boolean[] selected, boolean[] manual,
                               boolean direct, boolean dismissed, int ss, int se, int os, int oe) {
-        final var initial = defaults(source == null ? "" : source);
+        return draft(source, output, selected, manual, direct, dismissed, ss, se, os, oe, false);
+    }
+
+    public static State draft(String source, String output, boolean[] selected, boolean[] manual,
+                              boolean direct, boolean dismissed, int ss, int se, int os, int oe, boolean legacy) {
+        final var initial = defaults(source == null ? "" : source, legacy);
         final var rows = new ArrayList<>(initial.occurrences);
         if (selected != null && manual != null && selected.length == rows.size() && manual.length == rows.size()) {
             for (int i = 0; i < rows.size(); i++) {
                 final var row = rows.get(i);
                 if (manual[i]) rows.set(i, row.choose(selected[i]));
-                // Automatic provenance must agree with the parser's actual default.
+                else if (row.selected != selected[i]) {
+                    // Saved automatic choices are authoritative even if a bundled rule has changed.
+                    final var rule = FastCleanEnum.forUrl(initial.base);
+                    rows.set(i, new Occurrence(row.key, row.value, row.inFragment, selected[i],
+                            selected[i] ? Reason.RULE_KEEP : Reason.DEFAULT_DROP,
+                            selected[i] && rule != null ? rule.name() : null));
+                }
             }
         }
         return initial.with(output == null ? initial.output : output, rows, direct, dismissed).selections(ss, se, os, oe);

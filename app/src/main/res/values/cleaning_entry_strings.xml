@@ -43,4 +43,11 @@
   <string name="clean_shared_address">Link</string>
   <string name="clean_pick_one_zorro">Tap the link. I’ll clean it without opening it.</string>
   <string name="clean_pick_many_zorro">Pick a link. I’ll clean it without opening it.</string>
+  <string name="clean_text_input">This is text. Enter one HTTP or HTTPS link.</string>
+  <string name="clean_multiple_input">There are several links. Enter just one.</string>
+  <string name="clean_scheme_input">This type of link is unsupported. Use HTTP or HTTPS.</string>
+  <string name="clean_malformed_input">This address is malformed. Check the link.</string>
+  <string name="clean_padded_input">Remove the spaces around the link before opening it.</string>
+  <string name="clean_missing_host">The website name is missing. Add it after //.</string>
+  <string name="clean_missing_scheme">The link needs a prefix. Start with https:// or http://.</string>
 </resources>

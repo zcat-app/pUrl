@@ -6,6 +6,50 @@ import crypto.crab.app.purl.ui.cleaning.CleaningSession.Field;
 import crypto.crab.app.purl.ui.cleaning.CleaningSession.Reason;
 
 public class CleaningSessionTest {
+    @Test public void unsupportedDraftNeverParsesQuestionMarksOrNestedTokens() {
+        assertEquals(CleaningAddress.Problem.MISSING_HOST, CleaningAddress.problem("https://"));
+        assertEquals(CleaningAddress.Problem.MISSING_HOST, CleaningAddress.problem("https://?x=1"));
+        assertEquals(CleaningAddress.Problem.MISSING_SCHEME, CleaningAddress.problem("example.org/news?id=1"));
+        final String[] inputs = {"Lunch? Meet at noon", "https://one.example/?a=1 https://two.example/",
+                "ftp://files.example/?secret=1", "https://one.example,https://two.example/?x=1",
+                "https://example.org/%zz?x=1"};
+        final var problems = new CleaningAddress.Problem[]{CleaningAddress.Problem.TEXT, CleaningAddress.Problem.MULTIPLE,
+                CleaningAddress.Problem.SCHEME, CleaningAddress.Problem.MALFORMED, CleaningAddress.Problem.MALFORMED};
+        final var session = new CleaningSession("https://example.org/?x=1");
+        for (int i = 0; i < inputs.length; i++) {
+            final var raw = inputs[i];
+            assertEquals(problems[i], CleaningAddress.problem(raw));
+            session.edit(Field.SOURCE, raw);
+            assertEquals(raw, session.state().output);
+            assertTrue(session.state().occurrences.isEmpty());
+            session.reset();
+            assertEquals(raw, session.state().output);
+            assertTrue(session.undo());
+            assertEquals("https://example.org/", session.state().output);
+        }
+    }
+
+    @Test public void paddingSurvivesEveryRebuildAndNestedDestinationsStayInOneValue() {
+        final var left = " \u00a0\u0085";
+        final var right = "\t\n ";
+        final var base = "https://youtube.com/watch?v=abc";
+        final var nested = "https://one.example/a,https://two.example/x";
+        final var raw = left + base + "&next=" + nested + right;
+        final var session = new CleaningSession(raw);
+        assertEquals(CleaningAddress.Problem.NONE, CleaningAddress.problem(raw));
+        assertEquals(left + base + right, session.state().output);
+        assertEquals(nested, session.state().occurrences.get(1).value);
+        session.toggle(1);
+        assertEquals(raw, session.state().output);
+        session.reset();
+        assertEquals(left + base + right, session.state().output);
+        assertTrue(session.undo());
+        assertEquals(raw, session.state().output);
+        final var fragment = new CleaningSession(left + "https://novinky.cz/p#x=1" + right);
+        fragment.toggle(0);
+        assertEquals(fragment.state().source, fragment.state().output);
+    }
+
     @Test public void choosingAnotherLinkIsOneEditAndUndoRestoresTheWholeMessage() {
         final String link = "https://youtube.com/watch?v=abc&list=xyz&t=90&si=tracking";
         final String message = "Read " + link + " and https://example.org/";

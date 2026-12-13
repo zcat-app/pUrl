@@ -40,7 +40,7 @@ public final class WebDnsPicker {
 
     public static TextView action(AppearanceActivity host, Scope scope,
                                   java.util.function.Supplier<String> active, Runnable saved) {
-        var button = new SettingsSurfaces(host).button(R.string.web_dns_change, false);
+        var button = new SettingsSurfaces(host, host.presentationPalette()).button(R.string.web_dns_change, false);
         button.setOnClickListener(v -> show(host, scope, active.get(), saved));
         return button;
     }

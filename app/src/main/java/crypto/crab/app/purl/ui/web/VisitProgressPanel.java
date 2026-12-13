@@ -30,6 +30,7 @@ final class VisitProgressPanel extends LinearLayout {
 
     private final boolean zorro, large, i2p, nym;
     private final String route;
+    private final Context palette;
     private final int ink, accent, surface, edge, tint;
     private final TextView label, timer, title, explanation, active, first, second, warning, details, next;
     private final LinearLayout completed, connectionDetails;
@@ -43,6 +44,7 @@ final class VisitProgressPanel extends LinearLayout {
     VisitProgressPanel(Context context, String route, String url, Runnable cancel) {
         super(context);
         this.route = route;
+        palette = context instanceof AppearanceActivity activity ? activity.presentationPalette() : context;
         i2p = "I2P".equals(route);
         nym = "Nym".equals(route);
         zorro = AppearanceActivity.isZorro(context);
@@ -59,7 +61,7 @@ final class VisitProgressPanel extends LinearLayout {
         // our own top padding so removing the panel restores the viewer as-is.
         if (zorro && context instanceof AppearanceActivity owner && !owner.presentation().dark()) {
             statusBand = new Paint();
-            statusBand.setColor(context.getColor(R.color.e_header_band));
+            statusBand.setColor(palette.getColor(R.color.e_header_band));
             setWillNotDraw(false);
         } else statusBand = null;
         final var scroll = new ScrollView(context);
@@ -71,7 +73,7 @@ final class VisitProgressPanel extends LinearLayout {
 
         final var header = row();
         if (!large) {
-            final var badge = icon(R.drawable.vp_route, zorro ? context.getColor(R.color.e_on_primary) : accent);
+            final var badge = icon(R.drawable.vp_route, zorro ? palette.getColor(R.color.e_on_primary) : accent);
             badge.setBackground(box(zorro ? accent : tint, 0, 0, zorro ? 5 : 23));
             badge.setRotation(zorro ? -4 : 0);
             pad(badge, 9);
@@ -85,13 +87,13 @@ final class VisitProgressPanel extends LinearLayout {
             rule(body, accent, large ? 6 : 13);
             rule(body, accent, 1);
         }
-        final var address = text(14, zorro ? ink : context.getColor(R.color.b_on_surface_variant), false);
+        final var address = text(14, zorro ? ink : palette.getColor(R.color.b_on_surface_variant), false);
         address.setTypeface(Typeface.MONOSPACE);
         address.setTextDirection(TEXT_DIRECTION_LTR);
         address.setText(url);
         address.setTextIsSelectable(true);
         address.setSaveEnabled(false);
-        ViewerStartChoice.outlineAddress(address, context, zorro);
+        ViewerStartChoice.outlineAddress(address, palette, zorro);
         if (!large || !zorro) body.addView(address, match(6));
 
         final var card = column();
@@ -119,15 +121,16 @@ final class VisitProgressPanel extends LinearLayout {
         title.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         card.addView(title, match(large ? 11 : 16));
 
-        explanation = text(zorro ? 17 : 15, zorro ? context.getColor(R.color.e_speech_neutral_ink)
-                : context.getColor(R.color.b_on_surface_variant), zorro);
+        explanation = text(zorro ? 17 : 15, zorro ? palette.getColor(R.color.e_speech_neutral_ink)
+                : palette.getColor(R.color.b_on_surface_variant), zorro);
         portrait = new ImageView(context);
         if (zorro) {
             final var speech = large ? column() : row();
             speech.setGravity(large ? Gravity.CENTER_HORIZONTAL : Gravity.TOP);
             portrait.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             speech.addView(portrait, square(large ? 68 : 78, large ? 0 : 6));
-            explanation.setBackgroundResource(large ? R.drawable.e_i2p_neutral_bubble_top : R.drawable.e_i2p_neutral_bubble);
+            explanation.setBackground(palette.getDrawable(large
+                    ? R.drawable.e_i2p_neutral_bubble_top : R.drawable.e_i2p_neutral_bubble));
             explanation.setPadding(dp(large ? 16 : 28), dp(large ? 24 : 14), dp(18), dp(17));
             speech.addView(explanation, match(0));
             card.addView(speech, match(large ? 8 : 16));
@@ -442,7 +445,7 @@ final class VisitProgressPanel extends LinearLayout {
     }
 
     private int color(int clear, int comic) {
-        return getContext().getColor(zorro ? comic : clear);
+        return palette.getColor(zorro ? comic : clear);
     }
 
     private String format(int id) {

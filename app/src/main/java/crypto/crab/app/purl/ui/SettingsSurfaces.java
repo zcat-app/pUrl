@@ -1,6 +1,7 @@
 package crypto.crab.app.purl.ui;
 
 import android.app.Dialog;
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -19,6 +20,7 @@ import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 /** Scoped Settings presentation. No preference, route, storage or consent authority. */
 final class SettingsSurfaces {
     final AppearanceActivity activity;
+    private final Context palette;
     final boolean zorro, dark;
     final int background, panel, ink, muted, primary, outline, stripe, dialogSurface, infoSurface;
     Dialog dialog;
@@ -29,6 +31,11 @@ final class SettingsSurfaces {
     private int restoredPosition;
 
     SettingsSurfaces(AppearanceActivity activity) {
+        this(activity, activity);
+    }
+
+    SettingsSurfaces(AppearanceActivity activity, Context palette) {
+        this.palette = palette;
         this.activity = activity;
         zorro = activity.presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO;
         dark = activity.presentation().dark();
@@ -42,7 +49,7 @@ final class SettingsSurfaces {
         dialogSurface = Color.parseColor(dark ? (zorro ? "#1B1519" : "#1B1C20") : (zorro ? "#E5E4DF" : "#FFFFFF"));
         infoSurface = Color.parseColor(dark ? (zorro ? "#362D33" : "#292E3C") : (zorro ? "#FFFFFF" : "#F0F2F8"));
     }
-    int color(int id) { return activity.getColor(id); }
+    int color(int id) { return palette.getColor(id); }
     int dp(float value) { return Math.round(value * activity.getResources().getDisplayMetrics().density); }
     String str(int id) { return activity.getString(id).trim(); }
     LinearLayout column() { var v = new LinearLayout(activity); v.setOrientation(LinearLayout.VERTICAL); return v; }

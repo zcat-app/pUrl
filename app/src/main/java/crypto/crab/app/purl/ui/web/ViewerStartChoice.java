@@ -39,18 +39,7 @@ public final class ViewerStartChoice {
     public ViewerStartChoice(Context host, boolean zorro, int title, int destinationId, String url) {
         this.context = host;
         this.zorro = zorro;
-        // The viewer's resource configuration can change during WebView startup. Resolve
-        // all paints from the owning window's appearance, including later consent changes.
-        if (host instanceof AppearanceActivity owner) {
-            final var appearance = owner.presentation();
-            final var config = new Configuration(host.getResources().getConfiguration());
-            config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
-                    | (appearance.dark() ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
-            palette = new android.view.ContextThemeWrapper(
-                    host.getApplicationContext().createConfigurationContext(config), AppearanceActivity.theme(appearance));
-        } else {
-            palette = host;
-        }
+        palette = host instanceof AppearanceActivity owner ? owner.presentationPalette() : host;
         ink = palette.getColor(zorro ? R.color.e_ink : R.color.b_on_bg);
         accent = palette.getColor(zorro ? R.color.e_primary : R.color.b_primary);
         line = palette.getColor(zorro ? R.color.e_outline_soft : R.color.b_outline_variant);

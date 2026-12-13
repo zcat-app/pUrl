@@ -97,6 +97,16 @@ public abstract class AppearanceActivity extends AppCompatActivity {
                 : (value.dark() ? R.style.Theme_PUrl_Zorro_Dark : R.style.Theme_PUrl_Zorro_Light);
     }
     public final Appearance.Effective presentation() { return presentation; }
+
+    /** Resolve paints against this window even if WebView startup changed the live resource mode.
+     * Keep the Activity itself as the owner of views, dialogs and actions. */
+    public final Context presentationPalette() {
+        final var config = new Configuration(getResources().getConfiguration());
+        config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                | (presentation.dark() ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        return new android.view.ContextThemeWrapper(
+                getApplicationContext().createConfigurationContext(config), theme(presentation));
+    }
     public static void appearanceSaved() {
         for (var activity : WINDOWS.toArray(new AppearanceActivity[0])) activity.refreshAppearanceNotice();
     }

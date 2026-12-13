@@ -2,6 +2,7 @@ package crypto.crab.app.purl.ui.addressbook;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
@@ -186,14 +187,40 @@ public class SavedMeasurementTest {
                 + " emptySuffix=" + value.trim().endsWith(":"));
     }
 
-    @Test public void missingAndEmptyTopicSelection() {
+    // RESUMED can precede the recreated window becoming a touch target. Wait for a
+    // focused draw and the next frame before sending the single real Topics click.
+    private static void awaitTopicsWindow(ActivityScenario<AddressBookActivity> scenario) throws InterruptedException {
+        final var ready = new CountDownLatch(1);
+        scenario.onActivity(activity -> {
+            final View topics = activity.findViewById(R.id.saved_topics);
+            topics.getViewTreeObserver().addOnDrawListener(new ViewTreeObserver.OnDrawListener() {
+                private boolean posted;
+                @Override public void onDraw() {
+                    if (posted) return;
+                    if (!topics.hasWindowFocus()) {
+                        topics.postInvalidateOnAnimation();
+                        return;
+                    }
+                    posted = true;
+                    topics.postOnAnimation(() -> {
+                        topics.getViewTreeObserver().removeOnDrawListener(this);
+                        ready.countDown();
+                    });
+                }
+            });
+            topics.invalidate();
+        });
+        assertTrue("Recreated Topics window did not draw with focus", ready.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test public void missingAndEmptyTopicSelection() throws InterruptedException {
         assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(
                 List.of(row(1, "Alpha"), row(2, "Beta"))));
         try (var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
             onView(withId(R.id.saved_topics)).perform(click());
-            onView(withText(R.string.saved_ui_all)).perform(click());
+            onView(withText(R.string.saved_ui_all)).inRoot(isDialog()).perform(click());
             scenario.onActivity(activity -> label(activity, "uncheckedAll"));
-            onView(withText("Alpha")).perform(click());
+            onView(withText("Alpha")).inRoot(isDialog()).perform(click());
             androidx.test.espresso.Espresso.pressBack();
             scenario.onActivity(activity -> {
                 label(activity, "selected");
@@ -205,11 +232,12 @@ public class SavedMeasurementTest {
             scenario.onActivity(activity -> label(activity, "deleted"));
             scenario.recreate();
             scenario.onActivity(activity -> label(activity, "rotated"));
+            awaitTopicsWindow(scenario);
             onView(withId(R.id.saved_topics)).perform(click());
-            onView(withText("Alpha")).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+            onView(withText("Alpha")).inRoot(isDialog()).check(androidx.test.espresso.assertion.ViewAssertions.matches(
                     androidx.test.espresso.matcher.ViewMatchers.isChecked())).perform(click());
             scenario.onActivity(activity -> label(activity, "uncheckedAll"));
-            onView(withText(R.string.saved_ui_all)).perform(click());
+            onView(withText(R.string.saved_ui_all)).inRoot(isDialog()).perform(click());
             androidx.test.espresso.Espresso.pressBack();
             scenario.onActivity(activity -> {
                 final RecyclerView list = activity.findViewById(R.id.address_list);

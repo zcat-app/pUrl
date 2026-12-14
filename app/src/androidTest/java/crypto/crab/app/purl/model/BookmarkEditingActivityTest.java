@@ -8,6 +8,8 @@ import static org.junit.Assert.*;
 
 import android.app.Instrumentation;
 import android.content.ClipData;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.BaseInputConnection;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -410,6 +412,75 @@ public class BookmarkEditingActivityTest {
         }
         assertEquals("🌍".repeat(200), UrlRecordDao.findByUrl(A).name);
         assertEquals(old.topic, UrlRecordDao.findByUrl(A).topic);
+    }
+
+    @Test public void surroundingDeletionChecksBothSidesBeforeChangingTheDraft() {
+        try (var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            editor.onActivity(activity -> {
+                draft(activity, A);
+                for (int id : new int[]{R.id.add_name, R.id.add_topic, R.id.add_description}) {
+                    EditText field = activity.findViewById(id);
+                    field.requestFocus();
+                    field.setText("A𠀀BY");
+                    field.setSelection(3, 4);
+                    var ime = field.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
+                    assertFalse(ime.deleteSurroundingText(1, 1));
+                    assertEquals("A𠀀BY", field.getText().toString());
+                    assertEquals(3, field.getSelectionStart());
+                    assertEquals(4, field.getSelectionEnd());
+                    assertTrue(ime.deleteSurroundingText(2, 1));
+                    assertEquals("AB", field.getText().toString());
+
+                    field.setText("AXB𠀀Y");
+                    field.setSelection(2);
+                    assertTrue(ime.setComposingRegion(2, 3));
+                    assertFalse(ime.deleteSurroundingText(1, 1));
+                    assertEquals("AXB𠀀Y", field.getText().toString());
+                    assertEquals(2, field.getSelectionStart());
+                    assertEquals(2, field.getSelectionEnd());
+                    assertEquals(2, BaseInputConnection.getComposingSpanStart(field.getText()));
+                    assertEquals(3, BaseInputConnection.getComposingSpanEnd(field.getText()));
+                    assertTrue(ime.deleteSurroundingText(1, 2));
+                    assertEquals("ABY", field.getText().toString());
+                    assertTrue(ime.finishComposingText());
+                }
+            });
+        }
+    }
+
+    @Test public void accessibilityReplacementReportsRefusalWithoutMovingSelection() {
+        try (var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            editor.onActivity(activity -> {
+                draft(activity, A);
+                for (int id : new int[]{R.id.add_name, R.id.add_topic, R.id.add_description}) {
+                    EditText field = activity.findViewById(id);
+                    field.requestFocus();
+                    field.setText("keep this");
+                    field.setSelection(1, 4);
+                    var args = new android.os.Bundle();
+                    args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                            "x".repeat(2049));
+                    assertFalse(field.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+                    assertEquals("keep this", field.getText().toString());
+                    assertEquals(1, field.getSelectionStart());
+                    assertEquals(4, field.getSelectionEnd());
+                    if (id == R.id.add_name) {
+                        assertError(activity, R.id.add_name_error, R.string.editor_name_limit);
+                    } else {
+                        boolean topic = id == R.id.add_topic;
+                        com.google.android.material.textfield.TextInputLayout layout = activity.findViewById(
+                                topic ? R.id.add_topic_layout : R.id.add_description_layout);
+                        assertEquals(activity.getString(topic ? R.string.editor_topic_limit
+                                : R.string.editor_note_refused), layout.getError().toString());
+                    }
+                    args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "new");
+                    assertTrue(field.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args));
+                    assertEquals("new", field.getText().toString());
+                    assertEquals(3, field.getSelectionStart());
+                    assertEquals(3, field.getSelectionEnd());
+                }
+            });
+        }
     }
 
     @Test public void metadataImeAndPasteRespectCompositionAndSupplementaryBoundaries() {

@@ -3,11 +3,13 @@ package crypto.crab.app.purl.ui.addressbook;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.os.Bundle;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.Selection;
 import android.text.style.SuggestionSpan;
 import android.util.AttributeSet;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -114,6 +116,15 @@ public abstract class GuardedEditText extends TextInputEditText {
         super.setText(text, type);
     }
 
+    @Override public boolean performAccessibilityAction(int action, Bundle arguments) {
+        // TextView assumes its void setter succeeded and moves the cursor unconditionally.
+        if (action == AccessibilityNodeInfo.ACTION_SET_TEXT && arguments != null) {
+            var text = arguments.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE);
+            if (text != null && !admit(0, length(), text, 0, text.length())) return false;
+        }
+        return super.performAccessibilityAction(action, arguments);
+    }
+
     @Override public boolean onTextContextMenuItem(int id) {
         if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
             final var clipboard = getContext().getSystemService(ClipboardManager.class);
@@ -187,10 +198,32 @@ public abstract class GuardedEditText extends TextInputEditText {
         return admit(Math.min(a,b), Math.max(a,b), text, 0, text.length());
     }
 
+    private boolean admitSurroundingDeletion(int before, int after) {
+        // BaseInputConnection offsets the second deletion by the presumed size of
+        // the first. Check both ranges in the original buffer before either runs.
+        final var draft = getText();
+        int left = Math.min(getSelectionStart(), getSelectionEnd());
+        int right = Math.max(getSelectionStart(), getSelectionEnd());
+        if (left < 0) return false;
+        int a = BaseInputConnection.getComposingSpanStart(draft);
+        int b = BaseInputConnection.getComposingSpanEnd(draft);
+        if (a >= 0 && b >= 0) {
+            left = Math.min(left, Math.min(a, b));
+            right = Math.max(right, Math.max(a, b));
+        }
+        return (before <= 0 || left == 0 || admit(Math.max(0, left - before), left, "", 0, 0))
+                && (after <= 0 || right == draft.length()
+                || admit(right, right + Math.min(after, draft.length() - right), "", 0, 0));
+    }
+
     @Override public InputConnection onCreateInputConnection(EditorInfo info) {
         final var delegate = super.onCreateInputConnection(info);
         if (delegate == null) return null;
         return new InputConnectionWrapper(delegate, false) {
+            @Override public boolean deleteSurroundingText(int before, int after) {
+                return admitSurroundingDeletion(before, after)
+                        && super.deleteSurroundingText(before, after);
+            }
             @Override public boolean commitText(CharSequence text, int cursor) {
                 return admitIme(text) && super.commitText(text, cursor);
             }

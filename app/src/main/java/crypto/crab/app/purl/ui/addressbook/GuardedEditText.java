@@ -116,7 +116,17 @@ public abstract class GuardedEditText extends TextInputEditText {
         super.setText(text, type);
     }
 
+    private boolean accessibilityPaste;
+
     @Override public boolean performAccessibilityAction(int action, Bundle arguments) {
+        // Preserve TextView's focus and canPaste checks. Its synchronous menu
+        // callback must report insertion success for this action only.
+        if (action == AccessibilityNodeInfo.ACTION_PASTE) {
+            final boolean previous = accessibilityPaste;
+            accessibilityPaste = true;
+            try { return super.performAccessibilityAction(action, arguments); }
+            finally { accessibilityPaste = previous; }
+        }
         // TextView assumes its void setter succeeded and moves the cursor unconditionally.
         if (action == AccessibilityNodeInfo.ACTION_SET_TEXT && arguments != null) {
             var text = arguments.getCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE);
@@ -128,8 +138,9 @@ public abstract class GuardedEditText extends TextInputEditText {
     @Override public boolean onTextContextMenuItem(int id) {
         if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
             final var clipboard = getContext().getSystemService(ClipboardManager.class);
-            if (clipboard != null) paste(clipboard.getPrimaryClip(), ContentInfoCompat.SOURCE_CLIPBOARD);
-            return true;
+            final boolean inserted = clipboard != null
+                    && paste(clipboard.getPrimaryClip(), ContentInfoCompat.SOURCE_CLIPBOARD);
+            return inserted || !accessibilityPaste;
         }
         if (id != android.R.id.undo && id != android.R.id.redo) return super.onTextContextMenuItem(id);
         // Native undo can restore a previously admitted legacy draft in two mutations.
@@ -155,16 +166,17 @@ public abstract class GuardedEditText extends TextInputEditText {
         return super.onDragEvent(event);
     }
 
-    private void paste(ClipData clip, int source) {
+    private boolean paste(ClipData clip, int source) {
         final boolean whole = source == ContentInfoCompat.SOURCE_AUTOFILL;
         final boolean clipboard = source == ContentInfoCompat.SOURCE_CLIPBOARD;
         final var joined = readClip(clip, clipboard);
-        if (joined == null) return;
+        if (joined == null) return false;
         final int first = whole ? 0 : Math.max(0, Math.min(getSelectionStart(), getSelectionEnd()));
         final int last = whole ? length() : Math.max(0, Math.max(getSelectionStart(), getSelectionEnd()));
-        if (!admit(first, last, joined, 0, joined.length(), clipboard)) return;
+        if (!admit(first, last, joined, 0, joined.length(), clipboard)) return false;
         getText().replace(first, last, joined);
         setSelection(first + joined.length());
+        return true;
     }
 
     private CharSequence readClip(ClipData clip, boolean clipboard) {
@@ -198,22 +210,28 @@ public abstract class GuardedEditText extends TextInputEditText {
         return admit(Math.min(a,b), Math.max(a,b), text, 0, text.length());
     }
 
-    private boolean admitSurroundingDeletion(int before, int after) {
+    private record Deletion(int before, int after) {}
+
+    private Deletion checkedDeletion(int before, int after) {
         // BaseInputConnection offsets the second deletion by the presumed size of
         // the first. Check both ranges in the original buffer before either runs.
         final var draft = getText();
         int left = Math.min(getSelectionStart(), getSelectionEnd());
         int right = Math.max(getSelectionStart(), getSelectionEnd());
-        if (left < 0) return false;
+        if (left < 0) return null;
         int a = BaseInputConnection.getComposingSpanStart(draft);
         int b = BaseInputConnection.getComposingSpanEnd(draft);
         if (a >= 0 && b >= 0) {
             left = Math.min(left, Math.min(a, b));
             right = Math.max(right, Math.max(a, b));
         }
-        return (before <= 0 || left == 0 || admit(Math.max(0, left - before), left, "", 0, 0))
-                && (after <= 0 || right == draft.length()
-                || admit(right, right + Math.min(after, draft.length() - right), "", 0, 0));
+        // Delegate these same bounds. Android adds after to the shifted right
+        // index before clamping, so the original length could overflow there.
+        before = Math.min(Math.max(0, before), left);
+        after = Math.min(Math.max(0, after), draft.length() - right);
+        if (before > 0 && !admit(left - before, left, "", 0, 0)) return null;
+        if (after > 0 && !admit(right, right + after, "", 0, 0)) return null;
+        return new Deletion(before, after);
     }
 
     @Override public InputConnection onCreateInputConnection(EditorInfo info) {
@@ -221,8 +239,8 @@ public abstract class GuardedEditText extends TextInputEditText {
         if (delegate == null) return null;
         return new InputConnectionWrapper(delegate, false) {
             @Override public boolean deleteSurroundingText(int before, int after) {
-                return admitSurroundingDeletion(before, after)
-                        && super.deleteSurroundingText(before, after);
+                final var deletion = checkedDeletion(before, after);
+                return deletion != null && super.deleteSurroundingText(deletion.before(), deletion.after());
             }
             @Override public boolean commitText(CharSequence text, int cursor) {
                 return admitIme(text) && super.commitText(text, cursor);

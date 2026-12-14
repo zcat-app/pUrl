@@ -448,6 +448,74 @@ public class BookmarkEditingActivityTest {
         }
     }
 
+    @Test public void extremeSurroundingDeletionKeepsSelectionAndComposition() {
+        try (var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            editor.onActivity(activity -> {
+                draft(activity, A);
+                for (int id : new int[]{R.id.add_name, R.id.add_topic, R.id.add_description}) {
+                    EditText field = activity.findViewById(id);
+                    field.requestFocus();
+                    field.setText("abcd");
+                    field.setSelection(2, 3);
+                    var ime = field.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
+                    assertTrue(ime.deleteSurroundingText(1, Integer.MAX_VALUE));
+                    assertEquals("ac", field.getText().toString());
+                    assertEquals(1, field.getSelectionStart());
+                    assertEquals(2, field.getSelectionEnd());
+
+                    field.setText("abcdef");
+                    field.setSelection(3, 2);
+                    assertTrue(ime.setComposingRegion(1, 4));
+                    assertTrue(ime.deleteSurroundingText(Integer.MAX_VALUE, Integer.MAX_VALUE));
+                    assertEquals("bcd", field.getText().toString());
+                    assertEquals(2, field.getSelectionStart());
+                    assertEquals(1, field.getSelectionEnd());
+                    assertEquals(0, BaseInputConnection.getComposingSpanStart(field.getText()));
+                    assertEquals(3, BaseInputConnection.getComposingSpanEnd(field.getText()));
+                    assertTrue(ime.finishComposingText());
+                }
+            });
+        }
+    }
+
+    @Test public void accessibilityPasteReportsActualReplacementAndMenuConsumesRefusal() {
+        try (var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            awaitFocus(editor);
+            editor.onActivity(activity -> {
+                draft(activity, A);
+                final var clipboard = activity.getSystemService(ClipboardManager.class);
+                for (int id : new int[]{R.id.add_name, R.id.add_topic, R.id.add_description}) {
+                    EditText field = activity.findViewById(id);
+                    assertTrue(field.requestFocus());
+                    boolean note = id == R.id.add_description;
+                    String full = "x".repeat(note ? 2048 : id == R.id.add_name ? 200 : 60);
+                    field.setText(full);
+                    field.setSelection(1, 2);
+                    clipboard.setPrimaryClip(ClipData.newPlainText("fixture", note ? "é" : "yz"));
+                    assertFalse(field.performAccessibilityAction(AccessibilityNodeInfo.ACTION_PASTE, null));
+                    assertEquals(full, field.getText().toString());
+                    assertEquals(1, field.getSelectionStart());
+                    assertEquals(2, field.getSelectionEnd());
+                    if (id == R.id.add_name) {
+                        assertError(activity, R.id.add_name_error, R.string.editor_name_limit);
+                    } else {
+                        com.google.android.material.textfield.TextInputLayout layout = activity.findViewById(
+                                note ? R.id.add_description_layout : R.id.add_topic_layout);
+                        assertEquals(activity.getString(note ? R.string.editor_note_paste_refused
+                                : R.string.editor_topic_limit), layout.getError().toString());
+                    }
+                    assertTrue(field.onTextContextMenuItem(android.R.id.paste));
+                    assertEquals(full, field.getText().toString());
+                    clipboard.setPrimaryClip(ClipData.newPlainText("fixture", "z"));
+                    assertTrue(field.performAccessibilityAction(AccessibilityNodeInfo.ACTION_PASTE, null));
+                    assertEquals("xz" + full.substring(2), field.getText().toString());
+                    assertEquals(2, field.getSelectionStart());
+                    assertEquals(2, field.getSelectionEnd());
+                }
+            });
+        }
+    }
+
     @Test public void accessibilityReplacementReportsRefusalWithoutMovingSelection() {
         try (var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
             editor.onActivity(activity -> {

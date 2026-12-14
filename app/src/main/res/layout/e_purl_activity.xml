@@ -11,6 +11,7 @@
       <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:paddingStart="@dimen/e_gutter" android:paddingEnd="@dimen/e_gutter" android:paddingTop="4dp" android:paddingBottom="32dp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" app:layout_constraintWidth_max="@dimen/e_column_max" android:layout_height="wrap_content">
         <ViewStub android:id="@+id/clean_entry_stub" android:inflatedId="@+id/clean_entry_panel" android:layout="@layout/e_clean_entry" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <LinearLayout android:id="@+id/clean_result_group" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+          <com.google.android.material.button.MaterialButton android:id="@+id/clean_choose_link" style="@style/E.Widget.Purl.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginBottom="12dp" android:text="@string/clean_choose_link" android:visibility="gone" />
           <include layout="@layout/e_clean_result_speech" />
           <include layout="@layout/e_clean_result_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" />
           <include layout="@layout/e_clean_notes" android:layout_width="match_parent" android:layout_height="wrap_content" />

@@ -524,8 +524,8 @@
     <string name="cleaning_undo">Undo</string>
     <string name="cleaning_occurrence_reason">Occurrence %1$d · %2$s: %3$s</string>
     <string name="cleaning_reason_default_drop">Default: dropped. This does not classify it as tracking.</string>
-    <string name="cleaning_reason_rule_keep">Kept by the bundled %1$s rule: first matching occurrence.</string>
-    <string name="cleaning_reason_rule_later">Dropped by default: the bundled %1$s rule keeps only the first matching occurrence.</string>
+    <string name="cleaning_reason_rule_keep">The %1$s rule kept the first match for this key.</string>
+    <string name="cleaning_reason_rule_later">The %1$s rule already kept an earlier value for this key.</string>
     <string name="cleaning_reason_manual_keep">Kept by your explicit choice.</string>
     <string name="cleaning_reason_manual_drop">Dropped by your explicit choice.</string>
     <string name="cleaning_dismiss_output_warning">Dismiss edited link warning</string>

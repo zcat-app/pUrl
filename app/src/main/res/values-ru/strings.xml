@@ -522,8 +522,8 @@ sear
     <string name="cleaning_undo">Отменить изменение</string>
     <string name="cleaning_occurrence_reason">Вхождение %1$d · %2$s: %3$s</string>
     <string name="cleaning_reason_default_drop">По умолчанию: удалено. Это не означает, что параметр служит для отслеживания.</string>
-    <string name="cleaning_reason_rule_keep">Сохранено встроенным правилом %1$s: первое совпадающее вхождение.</string>
-    <string name="cleaning_reason_rule_later">По умолчанию удалено: встроенное правило %1$s сохраняет только первое совпадающее вхождение.</string>
+    <string name="cleaning_reason_rule_keep">Правило %1$s оставило первое совпадение для этого ключа.</string>
+    <string name="cleaning_reason_rule_later">Правило %1$s уже оставило предыдущее значение этого ключа.</string>
     <string name="cleaning_reason_manual_keep">Сохранено по вашему явному выбору.</string>
     <string name="cleaning_reason_manual_drop">Удалено по вашему явному выбору.</string>
     <string name="cleaning_dismiss_output_warning">Скрыть предупреждение об изменённой ссылке</string>

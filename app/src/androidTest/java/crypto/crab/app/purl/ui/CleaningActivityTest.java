@@ -306,6 +306,11 @@ public class CleaningActivityTest {
                 instrumentation.runOnMainSync(() -> {
                     try {
                         assertEquals(expectedEditor, editor.getIntent().getStringExtra(URL_TO_PROCESS));
+                        final boolean sharedCaption = Intent.ACTION_SEND.equals(entry.getAction())
+                                && expectedEditor.contains(" read more");
+                        assertEquals(sharedCaption ? View.VISIBLE : View.GONE,
+                                editor.findViewById(R.id.clean_choose_link).getVisibility());
+                        if (sharedCaption) assertOutput((PurlActivity) editor, expectedEditor);
                     } finally {
                         editor.finish();
                     }

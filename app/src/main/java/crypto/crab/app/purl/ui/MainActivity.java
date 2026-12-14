@@ -203,6 +203,10 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     private void openEditor() {
         final var typed = field.getText().toString();
+        if (!typed.isEmpty() && CleaningInput.blank(typed)) {
+            android.widget.Toast.makeText(this, R.string.design_entry_error_empty, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (typed.length() > HomeDraftLimit.MAX_UNITS) { // not reachable through the field's filter; a defensive refusal, never a truncation
             HomeDraftLimit.showRefusal(this);
             return;

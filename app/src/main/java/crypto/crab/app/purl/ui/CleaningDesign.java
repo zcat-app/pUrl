@@ -95,7 +95,7 @@ final class CleaningDesign {
 
     private void parameterHelp(View trigger) {
         info(trigger,R.string.clean_params_help_title,new String[][]{
-            {owner.getString(R.string.clean_keep_title),owner.getString(zorro?R.string.clean_keep_portrait:R.string.clean_keep_switch)},
+            {owner.getString(R.string.clean_keep_title),owner.getString(R.string.clean_defaults_help)+"\n\n"+owner.getString(zorro?R.string.clean_keep_portrait:R.string.clean_keep_switch)},
             {owner.getString(R.string.clean_undo_title),owner.getString(R.string.clean_undo_body,owner.getString(R.string.ux_cleaning_undo))},
             {owner.getString(R.string.clean_reset_title),owner.getString(R.string.clean_reset_body,owner.getString(R.string.clean_reset_short))}});
     }

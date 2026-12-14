@@ -168,6 +168,13 @@ public final class CleaningSession {
         change(current.with(rebuildPadding(current.source, result, current.legacyDefaults),
                 rows, false, false));
     }
+    /** An old opaque fragment may now have editable rows even when the saved draft had none. */
+    public boolean legacyResetChangesResult() {
+        if (!current.legacyDefaults || !current.occurrences.isEmpty()) return false;
+        final var next = fresh(current.source);
+        return !next.occurrences.isEmpty() || !next.output.equals(current.output);
+    }
+
     public void reset() {
         closeField();
         final var next = fresh(current.source).selections(current.sourceStart, current.sourceEnd,

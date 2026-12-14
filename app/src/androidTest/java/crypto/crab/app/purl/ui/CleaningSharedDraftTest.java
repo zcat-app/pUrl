@@ -569,11 +569,6 @@ public class CleaningSharedDraftTest {
         assertTrue(story.state().occurrences.get(2).inFragment);
         assertTrue(story.undo());
         assertTrue(before.sameContent(story.state()));
-        final var noQuery = restorePadded(article + "#x=3", article + "#x=3", new boolean[0], new boolean[0]);
-        noQuery.reset();
-        assertEquals(article, noQuery.state().output);
-        assertTrue(noQuery.undo());
-        assertEquals(article + "#x=3", noQuery.state().output);
 
         final var watch = restorePadded(video + "?v=id&v=second", video, new boolean[2], new boolean[2]);
         final var dropped = watch.state();
@@ -624,6 +619,146 @@ public class CleaningSharedDraftTest {
         assertTrue(decoded.sameContent(restored.state()));
         assertFalse(restored.canUndo());
         return restored;
+    }
+
+    @Test public void externalBlankTextKeepsRawActionsInBothSkins() {
+        final var context = instrumentation.getTargetContext();
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        final var sends = new ArrayList<Intent>();
+        final var chooser = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_CHOOSER.equals(intent.getAction())) return null;
+                sends.add(intent.getParcelableExtra(Intent.EXTRA_INTENT));
+                return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
+            }
+        };
+        instrumentation.addMonitor(chooser);
+        try {
+            for (var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)));
+                try (final var host = ActivityScenario.launch(PurlActivity.class)) {
+                    awaitEditorFocus(host);
+                    host.onActivity(a -> assertTrue(a.findViewById(R.id.clean_entry_panel).isShown()));
+                    for (boolean share : new boolean[]{true, false}) {
+                        final var entry = new Intent(context, share ? ShareActivity.class
+                                : crypto.crab.app.purl.ui.preprocess.ContextActivity.class)
+                                .setType("text/plain").setAction(share ? Intent.ACTION_SEND : Intent.ACTION_PROCESS_TEXT)
+                                .putExtra(share ? Intent.EXTRA_TEXT : Intent.EXTRA_PROCESS_TEXT, BLANK);
+                        final var monitor = instrumentation.addMonitor(PurlActivity.class.getName(), null, false);
+                        try {
+                            host.onActivity(a -> a.startActivity(entry));
+                            final var editor = (PurlActivity) instrumentation.waitForMonitorWithTimeout(monitor, 10000);
+                            assertNotNull(editor);
+                            try {
+                                final var focused = new AtomicBoolean();
+                                final long deadline = SystemClock.elapsedRealtime() + 5000;
+                                do {
+                                    instrumentation.runOnMainSync(() -> focused.set(editor.hasWindowFocus()));
+                                    if (focused.get()) break;
+                                    SystemClock.sleep(30);
+                                } while (SystemClock.elapsedRealtime() < deadline);
+                                assertTrue(focused.get());
+                                BoundedActivityAction.onMain(() -> {
+                                    assertEquals(skin, editor.presentation().skin());
+                                    assertEquals(BLANK, editor.getIntent().getStringExtra(URL_TO_PROCESS));
+                                    assertEquals(BLANK, owner(editor).state().source);
+                                    assertEquals(BLANK, output(editor));
+                                    final View copy = editor.findViewById(R.id.action_copy);
+                                    final View send = editor.findViewById(R.id.action_share);
+                                    assertTrue(copy.isShown() && send.isShown());
+                                    final var clipboard = editor.getSystemService(ClipboardManager.class);
+                                    final var saved = clipboard.getPrimaryClip();
+                                    try {
+                                        setClip(editor, "sentinel");
+                                        assertTrue(copy.performClick());
+                                        assertEquals(BLANK, clipboard.getPrimaryClip().getItemAt(0).getText().toString());
+                                        sends.clear();
+                                        assertTrue(send.performClick());
+                                        assertEquals(1, sends.size());
+                                        assertEquals(Intent.ACTION_SEND, sends.get(0).getAction());
+                                        assertEquals("text/plain", sends.get(0).getType());
+                                        assertEquals(BLANK, sends.get(0).getStringExtra(Intent.EXTRA_TEXT));
+                                    } finally {
+                                        if (saved == null) clipboard.clearPrimaryClip();
+                                        else clipboard.setPrimaryClip(saved);
+                                    }
+                                }, 5000);
+                            } finally {
+                                instrumentation.runOnMainSync(editor::finish);
+                            }
+                        } finally {
+                            instrumentation.removeMonitor(monitor);
+                        }
+                        awaitEditorFocus(host);
+                    }
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(chooser);
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> previous));
+        }
+    }
+
+    @Test public void zeroRowLegacyFragmentOffersResetAndUndoOnlyWhenDefaultsChange() {
+        final var context = instrumentation.getTargetContext();
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        final String article = " https://novinky.cz/p";
+        try {
+            for (var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)));
+                for (String source : new String[]{article, article + "#x=3"}) {
+                    final var intent = new Intent(context, PurlActivity.class).putExtra(URL_TO_PROCESS, article);
+                    try (ActivityScenario<PurlActivity> editor = ActivityScenario.launch(intent)) {
+                        final var old = restorePadded(source, source, new boolean[0], new boolean[0]).state();
+                        editor.onActivity(a -> {
+                            assertFalse(a.findViewById(R.id.action_refresh).isShown());
+                            // Install a decoded draft with no history before the Activity rebinds its retained session.
+                            try {
+                                final var current = CleaningSession.class.getDeclaredField("current");
+                                current.setAccessible(true);
+                                current.set(owner(a), old);
+                            } catch (ReflectiveOperationException e) {
+                                throw new AssertionError(e);
+                            }
+                        });
+                        editor.recreate();
+                        awaitEditorFocus(editor);
+                        editor.onActivity(a -> {
+                            assertEquals(skin, a.presentation().skin());
+                            assertTrue(old.sameContent(owner(a).state()));
+                            assertFalse(owner(a).canUndo());
+                            assertEquals(source, output(a));
+                            assertEquals(!source.equals(article), a.findViewById(R.id.action_refresh).isShown());
+                        });
+                        if (source.equals(article)) continue;
+                        tapAction(editor, R.id.action_refresh);
+                        editor.onActivity(a -> {
+                            assertEquals(article, output(a));
+                            final var state = owner(a).state();
+                            assertFalse(state.legacyDefaults);
+                            assertEquals(1, state.occurrences.size());
+                            assertTrue(state.occurrences.get(0).inFragment);
+                        });
+                        tapAction(editor, R.id.action_undo);
+                        editor.onActivity(a -> {
+                            assertEquals(source, output(a));
+                            assertTrue(old.sameContent(owner(a).state()));
+                            assertTrue(owner(a).state().legacyDefaults);
+                            assertFalse(owner(a).canUndo());
+                            assertTrue(a.findViewById(R.id.action_refresh).isShown());
+                        });
+                    }
+                }
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> previous));
+        }
+    }
+
+    private static void tapAction(ActivityScenario<PurlActivity> editor, int id) {
+        CleaningAccessibilityTest.reveal(editor, a -> a.findViewById(id));
+        final View button = ViewTapReadiness.await(editor, a -> a.findViewById(id), "Cleaning action");
+        onView(sameInstance(button)).perform(click());
     }
 
     @Test public void resultFieldsRejectWholeBlankPlatformPasteAndAcceptExactNonblankText() {

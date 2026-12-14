@@ -139,8 +139,10 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         originalOpen = savedInstanceState == null ? getResources().getBoolean(R.bool.clean_original_expanded)
                 : savedInstanceState.getBoolean("cleaning.originalOpen");
         originalEditing = savedInstanceState != null && savedInstanceState.getBoolean("cleaning.originalEditing");
-        // A fresh draft with nothing yet entered is the designed clean_empty state; a recreated one keeps its own mode.
-        entryMode = savedInstanceState == null ? CleaningInput.blank(session.state().source) : savedInstanceState.getBoolean(ENTRY_MODE);
+        // External text remains available for explicit Copy and Share even if it is all whitespace.
+        if (savedInstanceState != null) entryMode = savedInstanceState.getBoolean(ENTRY_MODE);
+        else if (getIntent().hasExtra(URL_TO_PROCESS)) entryMode = session.state().source.isEmpty();
+        else entryMode = CleaningInput.blank(session.state().source);
         rendering = true;
         bindCountLine(findViewById(R.id.cleaning_counts));
         bindCountUnits(findViewById(R.id.cleaning_kept_count));
@@ -807,8 +809,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         setShown(R.id.cleaning_counts, !clean && !message);
         setShown(R.id.cleaning_counts_icon, false);
         setShown(R.id.cleaning_heading_row, total > 0);
-        // Undo/Restore/Detail only matter when there is something to act on: parameters, history or a direct edit.
-        final boolean actionable = total > 0 || session.canUndo() || state.directOutput;
+        final boolean actionable = total > 0 || session.canUndo() || state.directOutput
+                || session.legacyResetChangesResult();
         setShown(R.id.cleaning_head, actionable);
         setShown(R.id.action_undo, actionable);
         setShown(R.id.action_refresh, actionable);

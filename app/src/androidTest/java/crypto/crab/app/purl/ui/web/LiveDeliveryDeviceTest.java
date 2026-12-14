@@ -404,9 +404,24 @@ public final class LiveDeliveryDeviceTest {
         for(final int decision:new int[]{2,3}) {
             final var polled=new java.util.concurrent.CountDownLatch(1);final var resume=new java.util.concurrent.CountDownLatch(1);
             final var action=new java.util.concurrent.atomic.AtomicInteger();final var failure=new AtomicReference<Throwable>();
-            BoundedActivityAction.onActivity(screen,a->{s.liveRunning=true;s.liveOffer="synthetic inert offer";s.liveOfferDecided=false;s.liveCancel=false;s.liveDecision.set(0);});
             final var poll=new Thread(()->{try {assertEquals(4,s.nextLiveAction());polled.countDown();assertTrue(resume.await(5,java.util.concurrent.TimeUnit.SECONDS));action.set(s.nextLiveAction());}catch(Throwable t){failure.set(t);}},"poll-decision-regression");
-            poll.start();try {
+            try {
+                BoundedActivityAction.onActivity(screen,a->{
+                    // decideLive redraws the active operation. Use the actual Receive owner and
+                    // its Library return path, then simulate only an inert zero-byte offer.
+                    assertSame(s,session(a));
+                    assertEquals(PrivateLibrarySession.State.LIBRARY,s.state);
+                    assertFalse(s.busy || s.liveRunning);
+                    s.openLive(true);
+                    assertEquals(PrivateLibrarySession.State.LIVE,s.state);
+                    assertTrue(s.liveReceive);
+                    assertEquals(0L,s.liveTotal);
+                    s.busy=s.liveRunning=true;
+                    s.liveOffer="synthetic inert offer";
+                    s.liveOfferDecided=s.liveCancel=false;
+                    s.liveDecision.set(0);
+                });
+                poll.start();
                 assertTrue(polled.await(5,java.util.concurrent.TimeUnit.SECONDS));
                 BoundedActivityAction.onActivity(screen,a->s.decideLive(decision));resume.countDown();poll.join(5000);
                 assertFalse(poll.isAlive());if(failure.get()!=null)throw new AssertionError(failure.get());assertEquals(decision,action.get());assertEquals(4,s.nextLiveAction());
@@ -415,7 +430,21 @@ public final class LiveDeliveryDeviceTest {
                 assertEquals(decision,s.nextLiveAction());assertEquals(4,s.nextLiveAction());
                 BoundedActivityAction.onActivity(screen,a->{s.liveOffer="synthetic inert offer";s.liveOfferDecided=false;s.decideLive(decision);s.liveCancel=true;});
                 assertEquals(5,s.nextLiveAction());assertEquals(0,s.liveDecision.get());
-            }finally {resume.countDown();poll.join(5000);BoundedActivityAction.onActivity(screen,a->{s.liveRunning=false;s.liveCancel=false;s.liveOffer="";s.liveOfferDecided=false;s.liveDecision.set(0);s.liveEnd=PrivateLibrarySession.LiveEnd.NONE;s.openLive(true);s.leaveLive();});}
+            }finally {
+                resume.countDown();
+                try{poll.join(5000);}
+                finally{
+                    BoundedActivityAction.onActivity(screen,a->{
+                        s.busy=s.liveRunning=s.liveCancel=s.liveOfferDecided=false;
+                        s.liveDecision.set(0);
+                        s.liveEnd=PrivateLibrarySession.LiveEnd.NONE;
+                        s.leaveLive();
+                        assertEquals(PrivateLibrarySession.State.LIBRARY,s.state);
+                        assertTrue(s.liveOffer.isEmpty());
+                        assertNull(s.item);
+                    });
+                }
+            }
         }
     }
     private android.os.Bundle ordinaryProvider(String method) {

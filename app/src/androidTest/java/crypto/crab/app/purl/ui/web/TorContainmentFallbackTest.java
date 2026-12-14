@@ -283,10 +283,14 @@ public class TorContainmentFallbackTest {
         try (var origin = new ArchivePolicyFixture(trace);
              var socks = new ViewerOwnedSocksFixture(origin.url("/"),
                      (host, port) -> trace.event("refused non-owned target port=" + port), trace)) {
-            origin.html("/tor-page", HTML.replace("Tor page", "<a href='/linked' "
+            // WebView 83 and 133 can still fetch /favicon.ico despite the inline icon.
+            // These two pages need only data images. Keep every wire receipt observable.
+            final String redirectPage = HTML.replace("<head>",
+                    "<head><meta http-equiv='Content-Security-Policy' content='img-src data:'>");
+            origin.html("/tor-page", redirectPage.replace("Tor page", "<a href='/linked' "
                     + "style='display:block;height:100vh'>Tor page</a>"));
             origin.html("/linked", "");
-            origin.html("/landed", HTML.replace("tor-page", "landed"));
+            origin.html("/landed", redirectPage.replace("tor-page", "landed"));
             tor = new TorFixtureController(socks.endpoint(), endpoint -> origin.client.newBuilder()
                     .proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).followRedirects(true)
                     .callTimeout(20, TimeUnit.SECONDS).addNetworkInterceptor(chain -> {

@@ -27,9 +27,11 @@
     <string name="live_decline">Rechazar</string>
     <string name="live_progress">%1$d / %2$d bytes</string>
     <string name="live_expiry">Caduca en %1$d segundos</string>
-    <string name="live_ack">Transporte confirmado. El otro participante confirmó los bytes transportados; no demuestra guardado, análisis ni conservación.</string>
+    <string name="live_ack_title">Transferencia confirmada</string>
+    <string name="live_ack">El dispositivo del destinatario confirmó la recepción de los datos. Esto no confirma que se haya guardado, analizado o conservado el archivo.</string>
     <string name="live_received">Recibido en este dispositivo. Se verificaron los datos guardados y la confirmación del almacenamiento completo.</string>
-    <string name="live_failed">La transferencia no terminó correctamente. Puede que ya se hayan transferido datos. Empieza de nuevo con un código nuevo.</string>
+    <string name="live_failed_title">Error de transferencia</string>
+    <string name="live_failed">Puede que ya se hayan transferido algunos datos. Empieza de nuevo con un código nuevo.</string>
     <string name="live_opaque">Archivo opaco. Sin analizar. Sin vista previa, extracción, instalación ni conservación en la biblioteca.</string>
     <string name="live_received_scan_title">Sin análisis</string>
     <string name="live_received_scan_risk">El contenido malicioso puede pasar inadvertido. La validación y la conversión de imágenes no garantizan seguridad.</string>
@@ -42,8 +44,10 @@
     <string name="live_saved">La copia externa nueva se escribió y cerró correctamente.</string>
     <string name="live_export_warning">Sin analizar. Otra aplicación puede procesar contenido malicioso si abre la copia después. Elija una carpeta para un archivo nuevo con nombre generado; no se sobrescribirán archivos existentes. Un fallo o cancelación puede dejar una copia externa parcial.</string>
     <string name="live_start_tor">Iniciar Tor</string>
+    <string name="live_cancelling_detail">@string/live_cancel_risk</string>
     <string name="live_declined">Oferta rechazada. No se aceptaron datos.</string>
-    <string name="live_expired">La sesión caducó. Inicie de nuevo explícitamente con un código nuevo.</string>
+    <string name="live_expired_title">La sesión ha caducado</string>
+    <string name="live_expired">Inicia una nueva transferencia con un código nuevo.</string>
     <string name="live_refused">Recibido localmente, pero se rechazó la admisión del contenido. No se permitió vista previa ni conservación.</string>
     <string name="live_tor_ready">Tor está listo. Confirma para iniciar una nueva sesión en directo.</string>
     <string name="live_tor_wait">Tor se está preparando. La sesión en directo no comienza hasta que confirmes.</string>

@@ -27,9 +27,11 @@
     <string name="live_decline">Odmítnout</string>
     <string name="live_progress">%1$d / %2$d bajtů</string>
     <string name="live_expiry">Platnost skončí za %1$d sekund</string>
-    <string name="live_ack">Transport potvrzen. Protistrana potvrdila přenesené bajty; nejde o potvrzení uložení, kontroly ani Ponechat.</string>
+    <string name="live_ack_title">Přenos potvrzen</string>
+    <string name="live_ack">Zařízení příjemce potvrdilo příjem dat. To nepotvrzuje, že soubor byl uložen, zkontrolován nebo ponechán v knihovně.</string>
     <string name="live_received">Přijato do tohoto zařízení. Uložená data i potvrzení dokončeného zápisu byly ověřeny.</string>
-    <string name="live_failed">Přenos nebyl úspěšně dokončen. Část dat už mohla být přenesena. Začněte znovu s novým kódem.</string>
+    <string name="live_failed_title">Přenos se nezdařil</string>
+    <string name="live_failed">Část dat už mohla být přenesena. Začněte znovu s novým kódem.</string>
     <string name="live_opaque">Neprůhledný soubor. Nekontrolováno. Bez náhledu, rozbalení, instalace nebo uložení do knihovny.</string>
     <string name="live_received_scan_title">Bez antivirové kontroly</string>
     <string name="live_received_scan_risk">Škodlivý obsah může zůstat neodhalen. Ověření formátu ani převod obrázků nezaručují bezpečnost.</string>
@@ -42,8 +44,10 @@
     <string name="live_saved">Nová externí kopie byla úspěšně zapsána a uzavřena.</string>
     <string name="live_export_warning">Nekontrolováno. Jiná aplikace může při pozdějším otevření zpracovat škodlivý obsah. Zvolte složku pro nový soubor s vygenerovaným názvem; existující soubory nebudou přepsány. Neúspěšná nebo zrušená kopie může zanechat neúplný externí soubor.</string>
     <string name="live_start_tor">Spustit Tor</string>
+    <string name="live_cancelling_detail">@string/live_cancel_risk</string>
     <string name="live_declined">Nabídka odmítnuta. Žádná data nebyla přijata.</string>
-    <string name="live_expired">Platnost živé relace skončila. Začněte znovu výslovně s novým kódem.</string>
+    <string name="live_expired_title">Platnost relace skončila</string>
+    <string name="live_expired">Zahajte nový přenos s novým kódem.</string>
     <string name="live_refused">Přijato místně, ale ověření obsahu selhalo. Náhled ani Ponechat nebyly povoleny.</string>
     <string name="live_tor_ready">Tor je připraven. Novou živou relaci spusťte potvrzením.</string>
     <string name="live_tor_wait">Tor se připravuje. Živá relace začne až po vašem potvrzení.</string>

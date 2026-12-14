@@ -176,6 +176,88 @@ final class LibraryViews {
         return row;
     }
 
+    /** Full-width controls share the tallest wrapped label at the current reading width. */
+    static LinearLayout localActions(Context context) {
+        final var column = new LinearLayout(context) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                final int width = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthSpec), MeasureSpec.EXACTLY);
+                int tallest = 0;
+                for (int i = 0; i < getChildCount(); i++) {
+                    final var child = getChildAt(i);
+                    child.measure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                    tallest = Math.max(tallest, child.getMeasuredHeight());
+                }
+                for (int i = 0; i < getChildCount(); i++) getChildAt(i).getLayoutParams().height = tallest;
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
+        column.setOrientation(LinearLayout.VERTICAL);
+        return column;
+    }
+
+    enum TransferStatus {
+        ACK(R.string.live_ack_title, R.string.live_ack, R.drawable.b_ic_check_circle, R.drawable.e_ic_check,
+                R.color.b_ok_container, R.color.b_on_ok_container, R.color.b_ok_container, R.color.e_kept_text),
+        CANCELLING(R.string.live_cancelling, R.string.live_cancelling_detail, R.drawable.b_ic_hourglass, R.drawable.e_ic_wait,
+                R.color.b_warn_container, R.color.b_on_warn_container, R.color.e_bubble_limit, R.color.e_route_pending),
+        EXPIRED(R.string.live_expired_title, R.string.live_expired, R.drawable.b_ic_hourglass, R.drawable.e_ic_timer_off,
+                R.color.b_warn_container, R.color.b_on_warn_container, R.color.e_bubble_limit, R.color.e_route_pending),
+        FAILED(R.string.live_failed_title, R.string.live_failed, R.drawable.b_ic_error, R.drawable.e_ic_warning,
+                R.color.b_error_container, R.color.b_on_error_container, R.color.e_bubble_stop, R.color.e_danger_text),
+        LISTENING(R.string.live_wait_offer, R.string.live_stay_active, R.drawable.b_ic_info, R.drawable.e_ic_info,
+                R.color.b_primary_container, R.color.b_on_primary_container, R.color.e_surface_selected, R.color.e_primary_text),
+        WAITING(R.string.live_wait_peer, R.string.live_stay_active, R.drawable.b_ic_info, R.drawable.e_ic_info,
+                R.color.b_primary_container, R.color.b_on_primary_container, R.color.e_surface_selected, R.color.e_primary_text);
+
+        final int title, detail, clearIcon, zorroIcon, clearFill, clearText, zorroFill, zorroText;
+
+        TransferStatus(int title, int detail, int clearIcon, int zorroIcon, int clearFill, int clearText,
+                       int zorroFill, int zorroText) {
+            this.title = title;
+            this.detail = detail;
+            this.clearIcon = clearIcon;
+            this.zorroIcon = zorroIcon;
+            this.clearFill = clearFill;
+            this.clearText = clearText;
+            this.zorroFill = zorroFill;
+            this.zorroText = zorroText;
+        }
+    }
+
+    static LinearLayout transferStatus(Context c, TransferStatus status) {
+        final boolean z = zorro(c);
+        final var panel = card(c, false);
+        final int accent = c.getColor(z ? status.zorroText : status.clearText);
+        final var background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(c.getColor(z ? status.zorroFill : status.clearFill));
+        background.setCornerRadius(z ? c.getResources().getDimension(R.dimen.e_radius_panel) : dp(c, 16));
+        if (z) background.setStroke(c.getResources().getDimensionPixelSize(R.dimen.e_stroke_panel), accent);
+        panel.setBackground(background);
+        final var heading = section(c, c.getText(status.title));
+        heading.setPadding(0, 0, 0, dp(c, 2));
+        if (!z) heading.setTextSize(17);
+        heading.setTextColor(accent);
+        final var glyph = c.getDrawable(z ? status.zorroIcon : status.clearIcon).mutate();
+        glyph.setTint(accent);
+        glyph.setBounds(0, 0, dp(c, 24), dp(c, 24));
+        heading.setCompoundDrawablesRelative(glyph, null, null, null);
+        heading.setCompoundDrawablePadding(dp(c, 10));
+        panel.addView(heading);
+        final var detail = line(c, c.getText(status.detail), 15, false, false);
+        if (!z) detail.setTextColor(accent);
+        panel.addView(detail);
+        if (status == TransferStatus.CANCELLING) {
+            final var bar = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setIndeterminate(true);
+            bar.setIndeterminateTintList(ColorStateList.valueOf(accent));
+            bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            final var params = match(c, 10);
+            params.height = dp(c, 6);
+            panel.addView(bar, params);
+        }
+        return panel;
+    }
+
     static LinearLayout card(Context c, boolean decision) {
         final var card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);

@@ -27,9 +27,11 @@
     <string name="live_decline">Отклонить</string>
     <string name="live_progress">%1$d / %2$d байт</string>
     <string name="live_expiry">Истекает через %1$d сек.</string>
-    <string name="live_ack">Транспорт подтверждён. Участник подтвердил переданные байты; это не доказывает сохранение, проверку или оставление в библиотеке.</string>
+    <string name="live_ack_title">Передача подтверждена</string>
+    <string name="live_ack">Устройство получателя подтвердило получение данных. Это не подтверждает сохранение или проверку файла либо его добавление в библиотеку.</string>
     <string name="live_received">Данные получены. Запись завершена. Байты проверены.</string>
-    <string name="live_failed">Передача не завершилась успешно. Часть данных уже могла быть передана. Начните заново с новым кодом.</string>
+    <string name="live_failed_title">Ошибка передачи</string>
+    <string name="live_failed">Часть данных уже могла быть передана. Начните заново с новым кодом.</string>
     <string name="live_opaque">Непрозрачный файл. Не проверено. Без просмотра, распаковки, установки или сохранения в библиотеке.</string>
     <string name="live_received_scan_title">Без антивирусной проверки</string>
     <string name="live_received_scan_risk">Вредоносное содержимое может остаться незамеченным. Проверка формата и преобразование изображений не гарантируют безопасность.</string>
@@ -42,8 +44,10 @@
     <string name="live_saved">Новая внешняя копия успешно записана и закрыта.</string>
     <string name="live_export_warning">Не проверено. При последующем открытии другая программа может обработать вредоносное содержимое. Выберите папку для нового файла со сгенерированным именем; существующие файлы не будут перезаписаны. Ошибка или отмена может оставить неполную внешнюю копию.</string>
     <string name="live_start_tor">Запустить Tor</string>
+    <string name="live_cancelling_detail">@string/live_cancel_risk</string>
     <string name="live_declined">Предложение отклонено. Данные не приняты.</string>
-    <string name="live_expired">Срок сеанса истёк. Начните заново явно с новым кодом.</string>
+    <string name="live_expired_title">Срок сеанса истёк</string>
+    <string name="live_expired">Начните новую передачу с новым кодом.</string>
     <string name="live_refused">Получено локально, но содержимое не допущено. Просмотр и сохранение в библиотеке запрещены.</string>
     <string name="live_tor_ready">Tor готов. Подтвердите запуск нового сеанса передачи.</string>
     <string name="live_tor_wait">Tor подготавливается. Сеанс передачи начнётся только после подтверждения.</string>

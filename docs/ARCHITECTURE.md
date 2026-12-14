@@ -1487,9 +1487,10 @@ form from actively navigating over a newer admitted page.
 
 ## Live sharing (P-051)
 
-The Home Menu’s Transfer command opens `PrivateLibraryActivity` with only the
-`RECEIVE_LIVE` extra. Library owns the transfer choices and also offers Receive
-live from its own screen and Send live from an exact P-048 Selected-post/Raw
+Home Menu → Transfer offers Send a file and Receive a file. The chosen direction
+opens `PrivateLibraryActivity` with `SEND_LIVE` for the file/kept-item chooser or
+`RECEIVE_LIVE` for code and mode setup. Library still offers both entries and
+Send live from an exact P-048 Selected-post/Raw
 review. The retained `PrivateLibrarySession` owns one operation and the existing private storage client.
 Opening the screen does not start a transfer. Explicit consent plus confirmation
 freezes the server pair, content class/length and Direct or exact current Tor route.

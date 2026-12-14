@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_transfer_intro">Comparte un archivo a la vez con Magic Wormhole.</string>
     <string name="live_entry_send">Enviar un archivo</string>
     <string name="live_entry_receive">Recibir un archivo</string>
     <string name="live_wait_peer">Esperando a la otra persona</string>

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_transfer_intro">Přes Magic Wormhole můžete přenést vždy jeden soubor.</string>
     <string name="live_entry_send">Odeslat soubor</string>
     <string name="live_entry_receive">Přijmout soubor</string>
     <string name="live_wait_peer">Čekání na druhou osobu</string>

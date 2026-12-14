@@ -54,7 +54,8 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     // Three minimum touch targets and a small separation keep the list usable.
     private static final int MIN_CONTENT_VIEWPORT_DP=3*48+16;
     public static final String RECEIVE_LIVE="crypto.crab.app.purl.RECEIVE_LIVE";
-    private boolean receiveEntry;
+    public static final String SEND_LIVE="crypto.crab.app.purl.SEND_LIVE";
+    private boolean receiveEntry,sendEntry;
     private static final String LOST="private_library_owner_was_present";
     private PrivateLibrarySession session;
     private RecyclerView rows;
@@ -118,6 +119,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         getTheme().applyStyle(isZorro(this)?R.style.LibraryPinnedDialogsE:R.style.LibraryPinnedDialogsB,true);
         setContentView(R.layout.private_library_activity);
         language=SharedPreferencesUtils.getAppLanguage(this);receiveEntry=state==null && getIntent().getBooleanExtra(RECEIVE_LIVE,false);
+        sendEntry=state==null && !receiveEntry && getIntent().getBooleanExtra(SEND_LIVE,false);
         rows=findViewById(R.id.library_rows);rows.setLayoutManager(new LinearLayoutManager(this));
         final var root=findViewById(R.id.library_main);
         ViewCompat.setOnApplyWindowInsetsListener(root,(view,insets)->{
@@ -152,6 +154,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             if(session!=null && confirmation==null)showFileLimit(draft);
         }
         if(session!=null && confirmation==null)session.refreshFileLimit();
+        offerSendEntry();
     }
     @Override protected void onStop(){
         // Only a configuration handoff can reopen this local editor. Never retain a confirmation.
@@ -362,6 +365,14 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         if(adapter==null)return;rendering=true;
         try{adapter.clear();rows.setAdapter(null);rows.getRecycledViewPool().clear();adapter=null;}finally{rendering=false;}
     }
+    // Consume a Home request on the first settled result. Never replay a picker or a transfer.
+    private void offerSendEntry(){
+        if(!sendEntry || session==null || session.busy)return;
+        if(session.state!=PrivateLibrarySession.State.LIBRARY){sendEntry=false;return;}
+        if(!resumed)return;
+        sendEntry=false;
+        if(confirmation==null)showSendChooser();
+    }
     private void render(){
         if(session==null || !isSafeContext(this))return;
         // A fresh Receive entry is offered by the first non-busy result only, whatever state it is: a later library state never starts it.
@@ -375,6 +386,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         clearViews();rendering=true;
         try{adapter=new Rows();bindHeader(adapter.mode,adapter.codeReady);rows.setAdapter(adapter);adapter.bindLibraryWarnings();adapter.bindPinned();findViewById(R.id.library_back).setEnabled(!session.committing());}
         finally{rendering=false;}
+        offerSendEntry();
         if(returnToCatalog && adapter.mode==PrivateLibrarySession.State.LIBRARY){
             returnToCatalog=false;
             final var current=adapter;

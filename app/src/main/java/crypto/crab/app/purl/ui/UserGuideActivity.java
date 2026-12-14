@@ -180,13 +180,13 @@ public class UserGuideActivity extends crypto.crab.app.purl.ui.AppearanceActivit
     }
 
     private void bindLiveInstructions(View view) {
-        instruction(view, R.id.guide_live_overview, R.string.guide_e4_s1_d, R.string.live_send, R.string.live_receive);
+        instruction(view, R.id.guide_live_overview, R.string.guide_e4_s1_d, R.string.live_entry_send, R.string.live_entry_receive);
         instruction(view, R.id.guide_send_body, R.string.guide_send_body,
-                R.string.appearance_library, R.string.live_send, R.string.live_choose_file, R.string.library_display_raw,
-                R.string.live_review_send, R.string.live_create_reviewed_code);
+                R.string.ux_home_transfer, R.string.live_entry_send, R.string.live_choose_file, R.string.library_display_raw,
+                R.string.live_review_send, R.string.live_create_reviewed_code, R.string.live_send, R.string.ux_home_tools);
         instruction(view, R.id.guide_receive_body, R.string.guide_receive_body,
-                R.string.appearance_library, R.string.live_receive, R.string.live_file_only, R.string.live_review_connection,
-                R.string.live_receive_review_connect, R.string.live_accept, R.string.live_decline);
+                R.string.ux_home_transfer, R.string.live_entry_receive, R.string.live_how_receive, R.string.live_review_connection,
+                R.string.live_receive_review_connect, R.string.live_accept, R.string.live_decline, R.string.ux_home_tools);
         instruction(view, R.id.guide_received_body, R.string.guide_received_body,
                 R.string.library_title_received, R.string.live_save, R.string.library_keep,
                 R.string.library_delete_pending_short, R.string.live_received_scan_title);

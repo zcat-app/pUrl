@@ -443,6 +443,68 @@ public final class LiveDeliveryDeviceTest {
         } catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
     }
 
+    @Test public void homeTransferSendStopsAtSourceChoice() throws Exception {
+        homeTransfer(true);
+    }
+
+    @Test public void homeTransferReceiveStopsAtEmptySetup() throws Exception {
+        homeTransfer(false);
+    }
+
+    private void homeTransfer(boolean send) throws Exception {
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        try(final var home=ActivityScenario.launch(crypto.crab.app.purl.ui.MainActivity.class)){
+            final var monitor=instrumentation.addMonitor(PrivateLibraryActivity.class.getName(),null,false);
+            try {
+                BoundedActivityAction.onActivity(home,activity->{
+                    final var menu=activity.findViewById(crypto.crab.app.purl.ui.AppearanceActivity.isZorro(activity)
+                            ?R.id.home_tools:R.id.home_overflow);
+                    assertTrue(menu.performClick());
+                    try {
+                        final var choice=activity.getClass().getDeclaredField("choice");
+                        choice.setAccessible(true);
+                        final var tools=(android.app.Dialog)choice.get(activity);
+                        assertNotNull(tools.findViewById(R.id.private_library));
+                        assertTrue(tools.findViewById(R.id.live_receive).performClick());
+                        final var directions=(android.app.Dialog)choice.get(activity);
+                        assertNotSame(tools,directions);
+                        assertTrue(directions.isShowing());
+                        assertFalse(directions.findViewById(R.id.live_later).isEnabled());
+                        assertEquals(0,monitor.getHits());
+                        assertTrue(directions.findViewById(send?R.id.library_send_kept:R.id.live_receive).performClick());
+                    }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+                });
+                final var library=(PrivateLibraryActivity)instrumentation.waitForMonitorWithTimeout(monitor,10000);
+                assertNotNull(library);
+                try {
+                    await(()->{
+                        final var ready=new java.util.concurrent.FutureTask<Boolean>(()->{
+                            final var owner=session(library);
+                            assertNotNull(owner);
+                            assertFalse(owner.liveRunning || owner.liveConsent || owner.picker);
+                            if(owner.busy)return false;
+                            if(send){
+                                assertEquals(PrivateLibrarySession.State.LIBRARY,owner.state);
+                                final var dialog=confirmation(library);
+                                if(dialog==null || !dialog.isShowing())return false;
+                                assertEquals(library.getString(R.string.live_choose_file),
+                                        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText().toString());
+                            }else{
+                                assertEquals(PrivateLibrarySession.State.LIVE,owner.state);
+                                assertTrue(owner.liveReceive);
+                                assertTrue(owner.liveCode.isEmpty());
+                                if(library.findViewById(R.id.live_code)==null)return false;
+                            }
+                            return true;
+                        });
+                        new android.os.Handler(android.os.Looper.getMainLooper()).post(ready);
+                        return ready.get(5,java.util.concurrent.TimeUnit.SECONDS);
+                    },30000,"Home transfer setup");
+                }finally{instrumentation.runOnMainSync(library::finish);}
+            }finally{instrumentation.removeMonitor(monitor);}
+        }
+    }
+
     @Test public void receiveGuideFollowsCodeAndConsentWithoutActingForTheUser()throws Exception {
         final String words="-adroitness-aardvark-adviser-absurd-aftermath-accrue";
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){

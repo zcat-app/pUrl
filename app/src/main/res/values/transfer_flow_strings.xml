@@ -2,6 +2,7 @@
 <resources>
     <item type="id" name="live_mode_preview" />
     <string name="live_percent" translatable="false">%1$d%%</string>
+    <string name="live_transfer_intro">Share one file at a time with Magic Wormhole.</string>
     <string name="live_entry_send">Send a file</string>
     <string name="live_entry_receive">Receive a file</string>
     <string name="live_wait_peer">Waiting for the other person</string>

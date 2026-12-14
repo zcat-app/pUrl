@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_transfer_intro">Через Magic Wormhole можно передавать по одному файлу.</string>
     <string name="live_entry_send">Отправить файл</string>
     <string name="live_entry_receive">Получить файл</string>
     <string name="live_wait_peer">Ожидание получателя</string>

@@ -605,7 +605,37 @@ public final class LiveDeliveryDeviceTest {
         }
     }
 
-    private static void checkTick(ActivityScenario<PrivateLibraryActivity> screen,boolean offer){
+    /** The disclosure can change row height, and keyboard navigation can scroll over multiple frames. */
+    private static void settledTick(ActivityScenario<PrivateLibraryActivity> screen,View cancel,
+                                    boolean requireFocus,String phase)throws Exception{
+        final var last=new java.util.concurrent.atomic.AtomicInteger(Integer.MIN_VALUE);
+        final var settled=new java.util.concurrent.atomic.AtomicBoolean();
+        await(()->{
+            BoundedActivityAction.onActivity(screen,a->{
+                final RecyclerView list=a.findViewById(R.id.library_rows);
+                final var row=list.getChildAt(0);
+                assertSame(phase,cancel,a.findViewById(R.id.library_cancel));
+                final boolean ready=a.hasWindowFocus() && row!=null && !list.isLayoutRequested()
+                    && !list.hasPendingAdapterUpdates() && list.getScrollState()==RecyclerView.SCROLL_STATE_IDLE
+                    && !cancel.isLayoutRequested() && cancel.isAttachedToWindow()
+                    && (!requireFocus || !cancel.isInTouchMode() && cancel.isFocused()
+                        && a.getCurrentFocus()==cancel && cancel.getGlobalVisibleRect(new android.graphics.Rect()));
+                final int top=ready?row.getTop():Integer.MIN_VALUE;
+                settled.set(last.getAndSet(top)==top && ready);
+            });
+            return settled.get();
+        },5000,phase);
+    }
+
+    private static void checkTick(ActivityScenario<PrivateLibraryActivity> screen,boolean offer)throws Exception{
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        final var initialTouch=new java.util.concurrent.atomic.AtomicBoolean();
+        BoundedActivityAction.onActivity(screen,a->initialTouch.set(a.findViewById(R.id.library_rows).isInTouchMode()));
+        try{keyboardTick(screen,offer);}
+        finally{instrumentation.setInTouchMode(initialTouch.get());}
+    }
+
+    private static void keyboardTick(ActivityScenario<PrivateLibraryActivity> screen,boolean offer)throws Exception{
         final var instrumentation=InstrumentationRegistry.getInstrumentation();
         final var focused=new AtomicReference<View>();
         final var original=new AtomicReference<RecyclerView.Adapter<?>>();
@@ -626,14 +656,33 @@ public final class LiveDeliveryDeviceTest {
                 assertTrue(a.findViewById(R.id.live_code_ready_details).performClick());
                 assertTrue(owner.liveCodeDetailsExpanded);
             }
-            final var cancel=a.findViewById(R.id.library_cancel);
-            assertTrue(cancel.requestFocusFromTouch());
-            focused.set(cancel);
+            focused.set(a.findViewById(R.id.library_cancel));
+            assertNotNull(focused.get());
         });
-        instrumentation.waitForIdleSync();
+        final var cancel=focused.get();
+        settledTick(screen,cancel,false,"Disclosure layout settled");
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB);
+        final var keyboard=new java.util.concurrent.atomic.AtomicBoolean();
+        await(()->{
+            BoundedActivityAction.onActivity(screen,a->keyboard.set(a.hasWindowFocus() && !cancel.isInTouchMode()));
+            return keyboard.get();
+        },5000,"Tab left touch mode");
+        settledTick(screen,cancel,false,"Keyboard navigation settled");
         BoundedActivityAction.onActivity(screen,a->{
             final RecyclerView list=a.findViewById(R.id.library_rows);
             if(list.canScrollVertically(1))list.scrollBy(0,12);
+            cancel.requestRectangleOnScreen(new android.graphics.Rect(0,0,cancel.getWidth(),cancel.getHeight()),true);
+        });
+        settledTick(screen,cancel,false,"Cancel scrolled into position");
+        BoundedActivityAction.onActivity(screen,a->{
+            assertFalse(cancel.isInTouchMode());
+            assertTrue("Cancel accepts keyboard focus",cancel.requestFocus());
+        });
+        settledTick(screen,cancel,true,"Cancel owns settled keyboard focus before tick");
+        BoundedActivityAction.onActivity(screen,a->{
+            final RecyclerView list=a.findViewById(R.id.library_rows);
+            assertSame(original.get(),list.getAdapter());
+            assertSame(cancel,a.getCurrentFocus());
             offset.set(list.getChildAt(0).getTop());
             final var owner=session(a);
             assertTrue(focused.get().hasFocus());
@@ -642,14 +691,16 @@ public final class LiveDeliveryDeviceTest {
             owner.liveDeadline-=10000;
             if(!offer)owner.liveProgress=2000;
             redraw(owner);
+            assertSame(cancel,a.getCurrentFocus());
             if(offer){
                 assertSame(clock,a.findViewById(R.id.live_expiry));
                 assertNotEquals(before,clock.getText().toString());
             }else assertTrue(containsText(list,DisplayBreaks.text(a.getString(R.string.live_progress,2000L,owner.liveTotal))));
         });
-        instrumentation.waitForIdleSync();
+        settledTick(screen,cancel,true,"Same Cancel owns keyboard focus after tick");
         BoundedActivityAction.onActivity(screen,a->{
             final RecyclerView list=a.findViewById(R.id.library_rows);
+            assertSame(cancel,a.getCurrentFocus());
             assertSame(original.get(),list.getAdapter());
             assertSame(focused.get(),a.findViewById(R.id.library_cancel));
             assertTrue(focused.get().hasFocus() && focused.get().isEnabled());
@@ -660,6 +711,22 @@ public final class LiveDeliveryDeviceTest {
                 assertFalse(session(a).offerDetailsOpen);
             }else if(!session(a).liveReceive)assertTrue(session(a).liveCodeDetailsExpanded);
         });
+    }
+
+    /** Dedicated large-text entry, separate from the full Guide and file-limit regressions. */
+    void isolatedTick(boolean receive,boolean zorro)throws Exception{
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            if(receive)tap(screen,R.id.live_receive);
+            else chooseFile(screen,"generic-limit-edge");
+            state(screen,PrivateLibrarySession.State.LIVE);
+            route(screen,false);
+            BoundedActivityAction.onActivity(screen,a->{
+                assertEquals(zorro,crypto.crab.app.purl.ui.AppearanceActivity.isZorro(a));
+                assertEquals(2.0f,a.getResources().getConfiguration().fontScale,0.001f);
+                if(!receive)assertEquals(1024L*1024+1,session(a).item.length());
+            });
+            stableReadings(screen,receive);
+        }
     }
 
     @Test public void receiveGuideFollowsCodeAndConsentWithoutActingForTheUser()throws Exception {

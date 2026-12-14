@@ -9,6 +9,7 @@ import android.view.ViewTreeObserver;
 import android.widget.TextView;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.utils.DisplayBreaks;
 
 /** One Direct receive. Local observations only. Never requests a draw or controls a transfer. */
 final class LiveFrameProbe implements ViewTreeObserver.OnPreDrawListener {
@@ -78,8 +79,8 @@ final class LiveFrameProbe implements ViewTreeObserver.OnPreDrawListener {
                 && (visible(root,context.getString(R.string.live_offer_title))
                 || visible(root,context.getString(R.string.live_incoming_offer))))offer.submit(root);
         if(progress.pending() && session.liveRunning && session.liveProgress==bytes
-                && visible(root,context.getString(R.string.live_progress,bytes,session.liveTotal)))progress.submit(root);
-        if(terminal.pending() && session.item!=null && visible(root,context.getString(R.string.live_bytes,session.item.length())))
+                && visible(root,DisplayBreaks.text(context.getString(R.string.live_progress,bytes,session.liveTotal))))progress.submit(root);
+        if(terminal.pending() && session.item!=null && visible(root,DisplayBreaks.text(context.getString(R.string.live_bytes,session.item.length()))))
             terminal.submit(root);
         if(cancel.pending() && !session.liveRunning && !session.busy && session.liveEnd==PrivateLibrarySession.LiveEnd.CANCELLED
                 && visible(root,context.getString(R.string.library_cancelled)))cancel.submit(root);

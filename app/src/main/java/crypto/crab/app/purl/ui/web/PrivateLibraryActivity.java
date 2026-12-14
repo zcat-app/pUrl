@@ -40,6 +40,7 @@ import crypto.crab.app.purl.ui.DisabledActionStyle;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.SharingServerSaveGate;
 import crypto.crab.app.purl.utils.DestinationLabels;
 import crypto.crab.app.purl.utils.DisplayBreaks;
 import crypto.crab.app.purl.ui.web.LibraryViews.TransferStatus;
@@ -144,11 +145,25 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         return limitDraft==null?session:new RetainedLimit(session,limitDraft);
     }
     @Override protected void onSaveInstanceState(Bundle state){state.putBoolean(LOST,true);super.onSaveInstanceState(state);}
-    @Override protected void onStart(){super.onStart();crypto.crab.app.purl.tor.TorController.get(this).addListener(liveReadiness);}
+    private SharingServerSaveGate.Watch serverWatch;
+    private final Runnable saveChanged=()->runOnUiThread(this::checkSavedServers);
+    private void checkSavedServers(){
+        if(serverWatch==null || !resumed || session==null || !isSafeContext(this))return;
+        if(SharingServerSaveGate.isBusy()){session.stopServerRead();return;}
+        session.refreshLiveServerNotice(()->{
+            if(serverWatch!=null && resumed && isSafeContext(this) && adapter!=null && adapter.current())
+                adapter.showServerNotice();
+        });
+    }
+    @Override protected void onStart(){
+        super.onStart();
+        serverWatch=SharingServerSaveGate.observe(saveChanged);
+        crypto.crab.app.purl.tor.TorController.get(this).addListener(liveReadiness);
+    }
     @Override protected void onResume(){
         super.onResume();resumed=true;
         if(language!=null && !language.equals(SharedPreferencesUtils.getAppLanguage(this))){recreate();return;}
-        if(session!=null && session.refreshLiveServerNotice())render();
+        checkSavedServers();
         if(limitDraft!=null){
             final var draft=limitDraft;
             limitDraft=null;
@@ -158,6 +173,8 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         offerSendEntry();
     }
     @Override protected void onStop(){
+        if(serverWatch!=null){serverWatch.close();serverWatch=null;}
+        if(session!=null)session.stopServerRead();
         // Only a configuration handoff can reopen this local editor. Never retain a confirmation.
         if(isChangingConfigurations() && limitEditor!=null && confirmation==limitEditor.dialog()
                 && confirmation.isShowing())limitDraft=limitEditor.snapshot();
@@ -384,9 +401,13 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             if(expiry!=null)bindCodeReadyExpiry(expiry);
             return;
         }
+        if(adapter!=null && adapter.updateLiveReadings())return;
+        // A server save may have completed during a local File limit commit.
+        final boolean wasWorking=adapter!=null && adapter.mode==PrivateLibrarySession.State.WORKING;
         clearViews();rendering=true;
         try{adapter=new Rows();bindHeader(adapter.mode,adapter.codeReady);rows.setAdapter(adapter);adapter.bindLibraryWarnings();adapter.bindPinned();findViewById(R.id.library_back).setEnabled(!session.committing());}
         finally{rendering=false;}
+        if(wasWorking && modeLive() && !session.liveRunning && !session.liveDone)checkSavedServers();
         offerSendEntry();
         if(returnToCatalog && adapter.mode==PrivateLibrarySession.State.LIBRARY){
             returnToCatalog=false;
@@ -495,12 +516,23 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         if(!isZorro(this))v.setBackgroundTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.b_primary_container)));
         return v;
     }
-    private View progress(long done,long total){
-        final var bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(total>0?(int)Math.min(Integer.MAX_VALUE,total):1);bar.setProgress((int)Math.min(Integer.MAX_VALUE,Math.max(0,done)));
-        bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        final var params=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(12));params.topMargin=dp(8);bar.setLayoutParams(params);return bar;
+    /** Only the readings change on an ordinary poll. A different offer, phase or owner needs new actions. */
+    private record LiveLayout(boolean receive,boolean cancelling,boolean declining,boolean accepted,
+                              String offer,long offeredBytes,String filename,boolean fileOnly,boolean tor,
+                              PrivateLibrarySession.Notice notice) {}
+    private LiveLayout liveLayout(){
+        if(!session.liveRunning || session.liveDone || session.state!=PrivateLibrarySession.State.LIVE
+                || !session.shareableSendCode().isEmpty())return null;
+        final String offer=offerCurrent()?session.liveOffer:"";
+        return new LiveLayout(session.liveReceive,session.liveCancel,
+            session.liveEnd==PrivateLibrarySession.LiveEnd.DECLINED,session.liveOfferDecided,
+            offer,offer.isEmpty()?0:session.liveTotal,session.liveFileName,session.liveFileOnly,session.liveTor,session.notice);
     }
+
+    private static void reading(TextView view,String value){
+        if(!android.text.TextUtils.equals(view.getText(),DisplayBreaks.text(value)))LibraryViews.display(view,value);
+    }
+
     /** Skin buttons: Primary (Keep/Import/Start), Danger (Delete/Decline; Clear's Delete and Decline are red text buttons, never a filled invitation beside the filled Receive), otherwise Outlined; same actions, same ids. */
     private MaterialButton button(int id,int label,Runnable click){
         final boolean danger = id == R.id.library_delete || id == R.id.live_decline;
@@ -636,6 +668,12 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final PrivateLibrarySession.CleanupSnapshot checking=mode==PrivateLibrarySession.State.WORKING
                 && !session.cancelling()?session.cleanupSnapshot:null;
         final boolean codeReady=mode==PrivateLibrarySession.State.LIVE && !session.shareableSendCode().isEmpty();
+        final LiveLayout live=liveLayout();
+        private boolean updateLiveReadings(){
+            if(codeReady || live==null || !current() || !live.equals(liveLayout()))return false;
+            for(final var holder:holders)if(holder.updateReadings!=null)holder.updateReadings.run();
+            return true;
+        }
         final SelectedPostDraft draft=mode==PrivateLibrarySession.State.SELECT?session.draft:null;
         final int selected=mode==PrivateLibrarySession.State.SELECT?session.draft.count():0;
         final int candidates=mode==PrivateLibrarySession.State.SELECT?session.draft.candidates().size():0;
@@ -663,17 +701,36 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 && mode==(session.liveRunning?PrivateLibrarySession.State.LIVE:session.busy?PrivateLibrarySession.State.WORKING:session.state);
         }
         boolean libraryCurrent(){return mode==PrivateLibrarySession.State.LIBRARY && sameOperation();}
-        private boolean actionCurrent(){return mode==PrivateLibrarySession.State.SELECT?current():sameOperation();}
+        private boolean actionCurrent(){
+            return mode==PrivateLibrarySession.State.SELECT || mode==PrivateLibrarySession.State.LIVE?current():sameOperation();
+        }
         private MaterialButton button(int id,int label,Runnable click){
             return PrivateLibraryActivity.this.button(id,label,()->{if(actionCurrent())click.run();});
         }
         private EditText edit(int id,int label,String value,int maximum,Consumer<String> changed){
             return PrivateLibraryActivity.this.edit(id,label,value,maximum,v->{if(actionCurrent())changed.accept(v);});
         }
+        // A late save updates the message only. Leave input, dialogs and consent with their owners.
+        private void showServerNotice(){
+            for(final var holder:holders){
+                final var message=holder.serverMessage;
+                if(message==null)continue;
+                if(session.liveServersChanged){
+                    final String label=transferSettingsOpen()
+                        ?getString(R.string.live_setup_servers_back,getString(R.string.back))
+                        :getString(R.string.live_setup_servers_changed,getString(R.string.close),
+                            getString(session.liveReceive?R.string.live_entry_receive:R.string.live_send));
+                    LibraryViews.display(message,label);
+                }
+                message.setVisibility(session.liveServersChanged?View.VISIBLE:View.GONE);
+            }
+        }
         final class Holder extends RecyclerView.ViewHolder {
+            TextView serverMessage;
+            Runnable updateReadings;
             final LinearLayout body;final List<TextView> texts=new ArrayList<>();final List<ImageView> images=new ArrayList<>();
             Holder(LinearLayout body){super(body);this.body=body;}
-            void clear(){final boolean prior=rendering;rendering=true;try{for(final var t:texts)t.setText("");for(final var i:images)i.setImageDrawable(null);texts.clear();images.clear();body.removeAllViews();}finally{rendering=prior;}}
+            void clear(){updateReadings=null;serverMessage=null;final boolean prior=rendering;rendering=true;try{for(final var t:texts)t.setText("");for(final var i:images)i.setImageDrawable(null);texts.clear();images.clear();body.removeAllViews();}finally{rendering=prior;}}
             void text(String value){final var t=PrivateLibraryActivity.this.text(value);texts.add(t);body.addView(t);}
             void text(int value){text(getString(value));}
             void label(int value){final var t=PrivateLibraryActivity.this.label(getString(value));texts.add(t);body.addView(t);}
@@ -1676,16 +1733,23 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     }
     private void incomingOffer(Rows.Holder holder){
         final boolean zorro=isZorro(this);
-        final long remaining=Math.max(0,(session.liveDeadline-android.os.SystemClock.elapsedRealtime()+999)/1000);
-        final String clock=String.format(java.util.Locale.ROOT,"%d:%02d",remaining/60,remaining%60);
-        final var countdown=offerLine(getString(R.string.live_offer_countdown,clock),14,false,false,4);
+        final var countdown=offerLine("",14,false,false,4);
         countdown.setId(R.id.live_expiry);
         holder.add(countdown);
         final boolean large=getResources().getConfiguration().fontScale>=1.5f;
         holder.add(LibraryViews.routePill(this,session.liveTor));
         holder.add(receiveModeSummary());
-        if(session.liveAbsoluteDeadline>0 && session.liveAbsoluteDeadline!=session.liveDeadline)
-            holder.add(offerLine(expiryLabel(session.liveAbsoluteDeadline),14,false,false,4));
+        final var absolute=offerLine("",14,false,false,4);
+        holder.add(absolute);
+        holder.updateReadings=()->{
+            final long remaining=Math.max(0,(session.liveDeadline-android.os.SystemClock.elapsedRealtime()+999)/1000);
+            final String clock=String.format(java.util.Locale.ROOT,"%d:%02d",remaining/60,remaining%60);
+            reading(countdown,getString(R.string.live_offer_countdown,clock));
+            final boolean separate=session.liveAbsoluteDeadline>0 && session.liveAbsoluteDeadline!=session.liveDeadline;
+            if(separate)reading(absolute,expiryLabel(session.liveAbsoluteDeadline));
+            absolute.setVisibility(separate?View.VISIBLE:View.GONE);
+        };
+        holder.updateReadings.run();
         if(zorro && !large)holder.add(offerGuidance());
         final var file=LibraryViews.card(this,false);
         if(zorro)file.setBackgroundResource(R.drawable.e_bg_panel);
@@ -1805,28 +1869,55 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final boolean cancelling=session.liveCancel;
         final boolean declining=session.liveEnd==PrivateLibrarySession.LiveEnd.DECLINED;
         final boolean waiting=receive && !session.liveOfferDecided;
-        if(cancelling)h.add(LibraryViews.transferStatus(this,TransferStatus.CANCELLING));
-        else if(waiting && !declining)h.add(LibraryViews.transferStatus(this,TransferStatus.LISTENING));
-        else{
+        final TextView heading;
+        if(cancelling || waiting && !declining){
+            heading=null;
+            h.add(LibraryViews.transferStatus(this,cancelling?TransferStatus.CANCELLING:TransferStatus.LISTENING));
+        }else{
             final int status=declining?R.string.live_closing:receive?R.string.live_receiving:
                 session.liveProgress>0?R.string.live_sending:R.string.live_preparing_send;
-            h.add(LibraryViews.section(this,getText(status)));
+            heading=LibraryViews.section(this,getText(status));
+            h.add(heading);
         }
         h.add(LibraryViews.routePill(this,session.liveTor));
         if(receive)h.add(receiveModeSummary());
+        final Runnable updateFile;
         if(!waiting && !declining && !cancelling){
             final var file=reviewPanel();
             file.addView(offerLine(receive?getString(R.string.live_unverified_filename)+" · "+session.liveFileName:
                 offeredSendName(),16,true,false,0));
-            final long done=session.liveProgress,total=session.liveTotal;
-            file.addView(progress(done,total));
-            if(total>0)file.addView(offerLine(getString(R.string.live_percent,100L*done/total),16,true,false,4));
-            file.addView(offerLine(getString(R.string.live_progress,done,total),15,true,false,4));
+            final var bar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            final var params=LibraryViews.match(this,8);
+            params.height=dp(12);
+            file.addView(bar,params);
+            final var percent=offerLine("",16,true,false,4);
+            final var bytes=offerLine("",15,true,false,4);
+            file.addView(percent);
+            file.addView(bytes);
+            updateFile=()->{
+                final long done=session.liveProgress,total=session.liveTotal;
+                if(!receive)reading(heading,getString(done>0?R.string.live_sending:R.string.live_preparing_send));
+                bar.setMax(total>0?(int)Math.min(Integer.MAX_VALUE,total):1);
+                bar.setProgress((int)Math.min(Integer.MAX_VALUE,Math.max(0,done)));
+                if(total>0)reading(percent,getString(R.string.live_percent,100L*done/total));
+                percent.setVisibility(total>0?View.VISIBLE:View.GONE);
+                reading(bytes,getString(R.string.live_progress,done,total));
+            };
             h.add(file);
-        }
+        }else updateFile=null;
         if(waiting && (cancelling || declining))h.add(offerLine(getText(R.string.live_stay_active),14,false,false,6));
         else if(!waiting && !cancelling)h.add(offerLine(getText(R.string.live_cancel_risk),14,false,false,6));
-        if(session.liveDeadline>0 && !cancelling)h.text(expiryLabel(session.liveDeadline));
+        if(!cancelling){
+            final var expiry=text("");
+            h.add(expiry);
+            h.updateReadings=()->{
+                if(updateFile!=null)updateFile.run();
+                if(session.liveDeadline>0)reading(expiry,expiryLabel(session.liveDeadline));
+                expiry.setVisibility(session.liveDeadline>0?View.VISIBLE:View.GONE);
+            };
+            h.updateReadings.run();
+        }
         if(!cancelling)h.action(R.id.library_cancel,android.R.string.cancel,session::cancel);
         if(receive){
             h.add(fileScanWarnings(WarningScope.ACTIVE_TRANSFER,List.of(scanWarning(true,false)),
@@ -2062,9 +2153,10 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     }
 
     private void serverNotice(Rows.Holder h){
-        if(session.liveServersChanged)h.add(offerLine(getString(R.string.live_setup_servers_changed,
-                getString(R.string.close),getString(session.liveReceive?R.string.live_entry_receive:session.item!=null && !session.localFile()?R.string.live_send:R.string.live_entry_send)),
-                14,true,false,5));
+        h.serverMessage=offerLine("",14,true,false,5);
+        h.serverMessage.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        h.add(h.serverMessage);
+        adapter.showServerNotice();
     }
 
     private void setupFeedback(Rows.Holder h,Button review,BooleanSupplier consented){
@@ -2169,8 +2261,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             route.addView(offerLine(getText(R.string.live_setup_onion_here),14,true,false,4));
         h.add(route);
         sharingServersRow(h);
-        if(session.liveServersChanged)h.add(offerLine(getString(R.string.live_setup_servers_back,
-                getString(R.string.back)),14,true,false,5));
+        serverNotice(h);
         final var limit=button(R.id.live_limit,R.string.live_limit_title,this::showFileLimit);
         limit.setText(DisplayBreaks.text(getString(R.string.live_limit_action,session.liveLimitMiB)));
         h.add(limit);

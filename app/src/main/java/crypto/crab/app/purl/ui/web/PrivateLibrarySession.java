@@ -722,18 +722,34 @@ final class PrivateLibrarySession {
         notifyUi();
         refreshFileLimit();
     }
-    // Compare only. A changed preference never replaces the draft or a confirmed operation.
-    boolean refreshLiveServerNotice(){
+    // Compare only. A settings worker can finish after Back. Never replace the reviewed pair.
+    private long serverRead;
+    void stopServerRead(){requireMain();serverRead++;}
+    private boolean unstartedDraft(){
+        return !closing && !busy && state==State.LIVE && !liveRunning && !liveDone && liveServers!=null;
+    }
+    void refreshLiveServerNotice(Runnable display){
         requireMain();
-        if(state!=State.LIVE || closing || busy || liveRunning || liveDone || liveServers==null)return false;
-        final boolean changed;
+        final long request=++serverRead;
+        if(!unstartedDraft())return;
+        final var draft=liveServers;
+        final var owner=observer;
+        final long token=generation;
         try{
-            changed=!LiveSetupRoute.sameServers(liveServers,
-                crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context));
-        }catch(IOException unreadable){return false;}
-        if(changed==liveServersChanged)return false;
-        liveServersChanged=changed;
-        return true;
+            limitIo.execute(()->{
+                final boolean changed;
+                try{
+                    changed=!LiveSetupRoute.sameServers(draft,
+                        crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context));
+                }catch(IOException|RuntimeException unreadable){return;}
+                main.post(()->{
+                    if(request!=serverRead || generation!=token || owner!=observer || owner.get()==null
+                            || !unstartedDraft() || liveServers!=draft || changed==liveServersChanged)return;
+                    liveServersChanged=changed;
+                    display.run();
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException retired){/* No work on a retired owner. */}
     }
 
     String shareableSendCode() {

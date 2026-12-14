@@ -448,34 +448,79 @@ public class BookmarkEditingActivityTest {
         }
     }
 
-    @Test public void extremeSurroundingDeletionKeepsSelectionAndComposition() {
+    @Test public void extremeSurroundingDeletionKeepsSelectionAndComposition() throws InterruptedException {
         try (var editor = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            final int[] ids = {R.id.add_name, R.id.add_topic, R.id.add_description};
+            final EditText[] controls = new EditText[ids.length];
+            final var ready = new java.util.concurrent.CountDownLatch(ids.length);
             editor.onActivity(activity -> {
                 draft(activity, A);
-                for (int id : new int[]{R.id.add_name, R.id.add_topic, R.id.add_description}) {
-                    EditText field = activity.findViewById(id);
-                    field.requestFocus();
-                    field.setText("abcd");
-                    field.setSelection(2, 3);
-                    var ime = field.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
-                    assertTrue(ime.deleteSurroundingText(1, Integer.MAX_VALUE));
-                    assertEquals("ac", field.getText().toString());
-                    assertEquals(1, field.getSelectionStart());
-                    assertEquals(2, field.getSelectionEnd());
-
-                    field.setText("abcdef");
-                    field.setSelection(3, 2);
-                    assertTrue(ime.setComposingRegion(1, 4));
-                    assertTrue(ime.deleteSurroundingText(Integer.MAX_VALUE, Integer.MAX_VALUE));
-                    assertEquals("bcd", field.getText().toString());
-                    assertEquals(2, field.getSelectionStart());
-                    assertEquals(1, field.getSelectionEnd());
-                    assertEquals(0, BaseInputConnection.getComposingSpanStart(field.getText()));
-                    assertEquals(3, BaseInputConnection.getComposingSpanEnd(field.getText()));
-                    assertTrue(ime.finishComposingText());
+                final android.view.ViewGroup content = activity.findViewById(android.R.id.content);
+                for (int i = 0; i < ids.length; i++) {
+                    EditText field = activity.findViewById(ids[i]);
+                    EditText stock = controls[i] = new EditText(activity);
+                    stock.setInputType(field.getInputType());
+                    stock.setImeOptions(field.getImeOptions());
+                    stock.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                        @Override public void onLayoutChange(View view, int l, int t, int r, int b,
+                                                             int oldL, int oldT, int oldR, int oldB) {
+                            view.removeOnLayoutChangeListener(this);
+                            ready.countDown();
+                        }
+                    });
+                    content.addView(stock, android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                }
+            });
+            assertTrue(ready.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            editor.onActivity(activity -> {
+                for (int i = 0; i < ids.length; i++) {
+                    EditText field = activity.findViewById(ids[i]);
+                    final var expected = surroundingSelection(controls[i], false);
+                    final var actual = surroundingSelection(field, true);
+                    assertArrayEquals("Selection direction for " + ids[i], expected, actual);
                 }
             });
         }
+    }
+
+    private static int[] surroundingSelection(EditText field, boolean extreme) {
+        assertTrue(field.isLaidOut());
+        assertTrue(field.requestFocus());
+        // Editor.sendOnTextChanged can order a reversed selection when its native
+        // selection controller exists. Initialize it identically on both widgets.
+        final long now = SystemClock.uptimeMillis();
+        for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_CANCEL}) {
+            final var event = android.view.MotionEvent.obtain(now, now, action, 1f, 1f, 0);
+            try { field.onTouchEvent(event); }
+            finally { event.recycle(); }
+        }
+        field.setText("abcd");
+        field.setSelection(2, 3);
+        var ime = field.onCreateInputConnection(new android.view.inputmethod.EditorInfo());
+        assertTrue(ime.deleteSurroundingText(1, extreme ? Integer.MAX_VALUE : 1));
+        assertEquals("ac", field.getText().toString());
+        assertEquals(1, field.getSelectionStart());
+        assertEquals(2, field.getSelectionEnd());
+
+        field.setText("abcdef");
+        field.setSelection(3, 2);
+        assertTrue(ime.setComposingRegion(1, 4));
+        assertEquals(3, field.getSelectionStart());
+        assertEquals(2, field.getSelectionEnd());
+        assertEquals(1, BaseInputConnection.getComposingSpanStart(field.getText()));
+        assertEquals(4, BaseInputConnection.getComposingSpanEnd(field.getText()));
+        assertTrue(ime.deleteSurroundingText(extreme ? Integer.MAX_VALUE : 1,
+                extreme ? Integer.MAX_VALUE : 2));
+        assertEquals("bcd", field.getText().toString());
+        final int start = field.getSelectionStart();
+        final int end = field.getSelectionEnd();
+        assertEquals(1, Math.min(start, end));
+        assertEquals(2, Math.max(start, end));
+        assertEquals(0, BaseInputConnection.getComposingSpanStart(field.getText()));
+        assertEquals(3, BaseInputConnection.getComposingSpanEnd(field.getText()));
+        assertTrue(ime.finishComposingText());
+        return new int[]{start, end};
     }
 
     @Test public void accessibilityPasteReportsActualReplacementAndMenuConsumesRefusal() {

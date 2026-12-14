@@ -1,0 +1,24 @@
+<resources>
+    <string name="saved_export_error_heading">Chyba. %1$s</string>
+    <string name="saved_export_field">«%1$s». Zkraťte pole „%2$s“ na nejvýše %3$,d bajtů v UTF-8. Soubor se neexportoval.</string>
+    <string name="saved_export_unicode">«%1$s». Opravte neplatný text v poli „%2$s“. Soubor se neexportoval.</string>
+    <string name="saved_export_rows">Export podporuje nejvýše %1$d odkazů. Soubor se neexportoval.</string>
+    <string name="saved_export_size">Celý export přesahuje %1$d MiB. Soubor se neexportoval.</string>
+    <string name="saved_export_stage">Zkontrolujte volné místo v zařízení a zkuste to znovu. Soubor se neexportoval.</string>
+    <string name="saved_export_long_one">Příliš dlouhý odkaz</string>
+    <string name="saved_export_long">Příliš dlouhé odkazy</string>
+    <string name="saved_export_review_one">Tato adresa URL překračuje limit pro export %1$,d bajtů. Vynechte ji jen v tomto souboru, nebo ji upravte a export zopakujte. Export uložené odkazy nezmění.</string>
+    <string name="saved_export_review">Tyto adresy URL překračují limit pro export %1$,d bajtů. Vynechte je jen v tomto souboru, nebo upravte odkaz a export zopakujte. Export uložené odkazy nezmění.</string>
+    <string name="saved_export_empty_one">Jediná uložená adresa URL překračuje limit %1$,d bajtů. Není co exportovat. Upravte odkaz a zkuste to znovu.</string>
+    <string name="saved_export_empty">Všechny adresy URL překračují limit %1$,d bajtů. Není co exportovat. Upravte odkaz a zkuste to znovu.</string>
+    <string name="saved_export_counts">Zahrnuto: %1$d · Vynecháno: %2$d</string>
+    <string name="saved_export_edit">Upravit odkaz</string>
+    <string name="saved_export_unnamed">Odkaz bez názvu</string>
+    <string name="saved_export_contents">U každého zahrnutého odkazu se zachová adresa, název, téma, popis a čas uložení.</string>
+    <plurals name="saved_export_without">
+        <item quantity="one">Exportovat bez %1$d odkazu</item>
+        <item quantity="few">Exportovat bez %1$d odkazů</item>
+        <item quantity="many">Exportovat bez %1$d odkazu</item>
+        <item quantity="other">Exportovat bez %1$d odkazů</item>
+    </plurals>
+</resources>

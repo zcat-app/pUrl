@@ -39,7 +39,7 @@
   <string name="visit_help_invalid_route">Unsupported onion and I2P links cannot open directly or in another browser.</string>
   <string name="visit_help_i2p_steps"><b>“Open”</b> shows the I2P screen.\n<b>“Start”</b> connects after confirmation.\n<b>“Load”</b> opens the page. If <b>“Load”</b> is available, use it straight away.</string>
   <string name="visit_help_i2p_name">A .i2p site name needs its I2P address saved. Find the list in <b>“Tools”</b> → <b>“I2P addresses”</b>.</string>
-  <string name="visit_help_i2p_b32">A .b32.i2p address needs no saved name. The site may still be unavailable.</string>
+  <string name="visit_help_i2p_b32">A full .b32.i2p address needs no saved name. On first use, pURL creates an empty local list before asking to connect. The site may still be unavailable.</string>
   <string name="visit_help_i2p_session"><b>“Stop”</b> disconnects I2P throughout pURL. Pages and forms are never sent again automatically.</string>
   <string name="visit_help_onion">This link needs Tor. <b>“Open”</b> asks for confirmation if Tor needs to start; it never switches to <b>“Direct”</b>.</string>
   <string name="visit_help_tor"><b>“Open”</b> shows the page inside pURL through Tor. This applies only to this link; your saved default stays unchanged.</string>

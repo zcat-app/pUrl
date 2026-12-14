@@ -4,15 +4,18 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static org.hamcrest.CoreMatchers.allOf;
 import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.*;
 
 import android.content.Context;
 import android.content.Intent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -246,6 +249,40 @@ public class AddressBookPreservationTest {
                 .putExtra(AddressBookDetailActivity.EDIT_URL_DETAIL, URL));
     }
 
+    /** Match the intended window first. A menu dismissal can briefly expose the list
+     * before the confirmation gains focus. Never replay a destructive tap. */
+    private static androidx.test.espresso.ViewAction oneSettledTap() {
+        return new androidx.test.espresso.ViewAction() {
+            @Override public org.hamcrest.Matcher<View> getConstraints() { return click().getConstraints(); }
+            @Override public String getDescription() { return "one touchscreen tap after the window transition"; }
+            @Override public void perform(androidx.test.espresso.UiController controller, View view) {
+                controller.loopMainThreadForAtLeast(750);
+                assertTrue(view.isAttachedToWindow() && view.hasWindowFocus());
+                assertTrue(view.isEnabled() && view.isClickable());
+                assertTrue(click().getConstraints().matches(view));
+                final var center = androidx.test.espresso.action.GeneralLocation.CENTER.calculateCoordinates(view);
+                final var precision = androidx.test.espresso.action.Press.FINGER.describePrecision();
+                final long start = android.os.SystemClock.uptimeMillis();
+                final long end = start + android.view.ViewConfiguration.getTapTimeout() / 2;
+                final var down = MotionEvent.obtain(start, start, MotionEvent.ACTION_DOWN,
+                        center[0], center[1], 1f, 1f, 0, precision[0], precision[1], 0, 0);
+                final var up = MotionEvent.obtain(start, end, MotionEvent.ACTION_UP,
+                        center[0], center[1], 0f, 1f, 0, precision[0], precision[1], 0, 0);
+                try {
+                    down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                    up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                    assertTrue("Both tap events injected", controller.injectMotionEventSequence(java.util.Arrays.asList(down, up)));
+                } catch (androidx.test.espresso.InjectEventSecurityException failure) {
+                    throw new AssertionError(failure);
+                } finally {
+                    up.recycle();
+                    down.recycle();
+                }
+                controller.loopMainThreadUntilIdle();
+            }
+        };
+    }
+
     @Test public void finalDeletionDuringSearchClearsTopicsInBothSkins() {
         final var appearance = SharedPreferencesUtils.getAppearance(context);
         try {
@@ -263,9 +300,15 @@ public class AddressBookPreservationTest {
                         search.setText("Příliš");
                         assertTrue(activity.findViewById(R.id.saved_topics).isShown());
                     });
-                    onView(withId(R.id.address_more)).perform(click());
-                    onView(withId(R.id.address_menu_delete)).perform(click());
-                    onView(withId(R.id.address_remove_yes)).perform(click());
+                    onView(withId(R.id.address_more)).perform(oneSettledTap());
+                    final var menu = allOf(isDialog(), withDecorView(hasDescendant(withId(R.id.address_menu_delete))));
+                    onView(withId(R.id.saved_record_name)).inRoot(menu).check(matches(withText("Příliš žluťoučký")));
+                    onView(withId(R.id.address_menu_delete)).inRoot(menu)
+                            .check(matches(isDisplayed())).perform(oneSettledTap());
+                    final var confirmation = allOf(isDialog(), withDecorView(hasDescendant(withId(R.id.address_remove_yes))));
+                    onView(withId(R.id.address_remove_url)).inRoot(confirmation).check(matches(withText(URL)));
+                    onView(withId(R.id.address_remove_yes)).inRoot(confirmation)
+                            .check(matches(isDisplayed())).perform(oneSettledTap());
                     assertTrue(UrlRecordDao.findAllTopics().isEmpty());
                     assertNull(UrlRecordDao.findByUrl(URL));
                     scenario.onActivity(activity -> {
@@ -276,9 +319,13 @@ public class AddressBookPreservationTest {
                     replacement.topic = "Fresh topic";
                     UrlRecordDao.updateOrCreate(replacement);
                     scenario.recreate();
-                    onView(withId(R.id.saved_topics)).perform(click());
-                    onView(withText("Fresh topic")).check(matches(isDisplayed()));
-                    onView(withText("Synthetic topic"))
+                    final var recreated = new AtomicReference<View>();
+                    scenario.onActivity(activity -> recreated.set(activity.getWindow().getDecorView()));
+                    onView(withId(R.id.saved_topics)).inRoot(withDecorView(sameInstance(recreated.get())))
+                            .check(matches(isDisplayed())).perform(oneSettledTap());
+                    final var topics = allOf(isDialog(), withDecorView(hasDescendant(withText("Fresh topic"))));
+                    onView(withText("Fresh topic")).inRoot(topics).check(matches(isDisplayed()));
+                    onView(withText("Synthetic topic")).inRoot(topics)
                             .check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
                     androidx.test.espresso.Espresso.pressBack();
                     UrlRecordDao.deleteAddress(URL);

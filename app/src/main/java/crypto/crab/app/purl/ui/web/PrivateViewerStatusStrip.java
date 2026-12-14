@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.i2p.I2pVisitPresentation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -34,6 +35,7 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
     private final TextView routeReason, pageReason;
     private final boolean zorro, i2p;
     private final int ink, inset;
+    private final I2pVisitPresentation.RouteColors i2pMarkers;
     private final Runnable center = this::centerOnLayout;
     private Consumer<View> routeAction;
     private Consumer<View> scriptsAction;
@@ -54,6 +56,9 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         this.zorro = zorro;
         this.i2p = i2p;
         ink = color(R.color.b_on_bg, R.color.e_on_header_band);
+        // Zorro's header remains dark in both modes. Keep these dots with the header ink.
+        i2pMarkers = i2p ? I2pVisitPresentation.RouteColors.resolve(root.getContext(), zorro,
+                zorro || androidx.core.graphics.ColorUtils.calculateLuminance(ink) > .5) : null;
         inset = dp(8);
         includeRequests = !i2p;
 
@@ -154,9 +159,10 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
             default -> firstLine;
         } : firstLine;
         final int marker = switch (stage) {
-            case READY -> color(R.color.b_ok, R.color.e_route_ready);
-            case BLOCKED, OFF -> color(R.color.b_error, R.color.e_route_blocked);
-            case CONNECTING, PREPARING, RETIRING, RECOVERY_BLOCKED -> color(R.color.b_warn, R.color.e_route_pending);
+            case READY -> i2p ? i2pMarkers.ready() : color(R.color.b_ok, R.color.e_route_ready);
+            case BLOCKED, OFF -> i2p ? i2pMarkers.off() : color(R.color.b_error, R.color.e_route_blocked);
+            case CONNECTING, PREPARING, RETIRING, RECOVERY_BLOCKED ->
+                    i2p ? i2pMarkers.pending() : color(R.color.b_warn, R.color.e_route_pending);
             default -> ink;
         };
         route = new Status(R.id.private_viewer_route_status, label, full, true,

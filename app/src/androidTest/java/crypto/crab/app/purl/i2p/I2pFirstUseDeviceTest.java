@@ -13,6 +13,7 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import crypto.crab.app.purl.BoundedActivityAction;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.StartChoiceChecks;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.tor.TorFixtureController;
 import crypto.crab.app.purl.ui.web.NativeFormProxyCoordinator;
@@ -53,9 +54,7 @@ public final class I2pFirstUseDeviceTest {
         try (final var names = AndroidI2pNamingFiles.open(context)) {
             final var initial = names.refresh();
             assertEquals("Fresh disposable naming namespace", I2pNamingStore.Status.NEVER_INITIALIZED, initial.status);
-            assertEquals(I2pNamingStore.CommitStatus.COMMITTED,
-                    names.commitAccepted(names.prepare(initial, java.util.List.of())).status);
-            acceptedNames = I2pNamingCodec.encode(names.refresh().snapshot);
+            acceptedNames = I2pNamingCodec.encode(I2pNamingCodec.snapshot(1, java.util.List.of()));
         }
         final var preferences = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
         final boolean oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
@@ -73,8 +72,12 @@ public final class I2pFirstUseDeviceTest {
             I2pBrowsingDeviceTest.await(scenario, a -> I2pController.get().startRefusal(a,
                     I2pVisitDestination.parse(URL)) == I2pController.StartRefusal.NONE, 15000, "Actual initial admission");
             final var coordinator = I2pLifetimeDeviceTest.main(() -> NativeFormProxyCoordinator.getInstance(context));
+            I2pBrowsingDeviceTest.awaitStart(scenario);
+            namesUnchanged(context, acceptedNames);
+            assertFalse(Files.exists(root, LinkOption.NOFOLLOW_LINKS));
+            assertNull(I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(I2pController.get(), "active")));
             uncheckedOpen(scenario);
-            refused(scenario, R.string.i2p_visit_identity_consent_required);
+            I2pBrowsingDeviceTest.await(scenario, a -> I2pBrowsingDeviceTest.field(a, "confirmation") == null, 5000, "Cancel pending setup");
             assertFalse(Files.exists(root, LinkOption.NOFOLLOW_LINKS));
             assertNull(I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(I2pController.get(), "active")));
             namesUnchanged(context, acceptedNames);
@@ -98,14 +101,15 @@ public final class I2pFirstUseDeviceTest {
             try {
                 assertEquals(I2pWriterOwnership.IdentityAdmission.UNAVAILABLE,
                         I2pWriterOwnership.identityAdmission(context, true));
-                uncheckedOpen(scenario); refused(scenario, R.string.i2p_visit_saved_state_unavailable);
+                BoundedActivityAction.onActivity(scenario, a -> assertTrue(a.findViewById(R.id.i2p_visit_start).performClick()));
+                refused(scenario, R.string.i2p_visit_saved_state_unavailable);
                 assertArrayEquals(sentinel, Files.readAllBytes(root));
                 assertNull(I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(I2pController.get(), "active")));
             } finally {
                 assertArrayEquals("Only this owned fixture may be removed", sentinel, Files.readAllBytes(root));
                 Files.delete(root);
             }
-            constructionRevocation(scenario, context, coordinator);
+            constructionRevocation(scenario, context, coordinator, true);
             assertFalse("Refused construction cannot create router state", Files.exists(root, LinkOption.NOFOLLOW_LINKS));
             namesUnchanged(context, acceptedNames);
             I2pBrowsingDeviceTest.start(scenario, true);
@@ -113,7 +117,7 @@ public final class I2pFirstUseDeviceTest {
             final byte[] identity = I2pLifetimeDeviceTest.boundedIdentity(root.resolve("router.keys.dat"));
             BoundedActivityAction.onActivity(scenario, I2pFirstUseDeviceTest::empty);
             I2pBrowsingDeviceTest.stop(scenario); I2pBrowsingDeviceTest.awaitRetired(scenario);
-            constructionRevocation(scenario, context, coordinator);
+            constructionRevocation(scenario, context, coordinator, false);
             assertArrayEquals(identity, I2pLifetimeDeviceTest.boundedIdentity(root.resolve("router.keys.dat")));
             namesUnchanged(context, acceptedNames);
             I2pBrowsingDeviceTest.start(scenario, false);
@@ -136,7 +140,7 @@ public final class I2pFirstUseDeviceTest {
 
     /** Inject only a negative observation at the real acquired-use boundary. No production hook. */
     private static void constructionRevocation(ActivityScenario<I2pVisitActivity> scenario, Context context,
-                                               NativeFormProxyCoordinator coordinator) throws Exception {
+                                               NativeFormProxyCoordinator coordinator, boolean firstIdentity) throws Exception {
         final var controller = I2pLifetimeDeviceTest.main(I2pController::get);
         final var parent = (AndroidI2pParentAdmission) I2pBrowsingDeviceTest.field(controller, "parentFacts");
         final var session = AndroidI2pNamingSession.get(context);
@@ -181,11 +185,15 @@ public final class I2pFirstUseDeviceTest {
             });
             BoundedActivityAction.onActivity(scenario, a -> {
                 assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
-                final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation"); assertNotNull(dialog);
-                ((CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).setChecked(true);
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             });
-            refused(scenario, R.string.i2p_visit_start_refused, (I2pController.Preparation) previous);
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation"); assertNotNull(dialog);
+                I2pBrowsingDeviceTest.consent(dialog, firstIdentity);
+                StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
+                assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+            });
+            refused(scenario, R.string.i2p_check_network_changed, (I2pController.Preparation) previous);
             I2pLifetimeDeviceTest.main(() -> {
                 assertTrue("Actual insertion boundary reached", injectedRoutes.injected);
                 assertTrue("Construction failure released the acquired use", injectedRoutes.isEmpty());
@@ -228,9 +236,17 @@ public final class I2pFirstUseDeviceTest {
         I2pBrowsingDeviceTest.awaitStartControl(scenario);
         BoundedActivityAction.onActivity(scenario, a -> {
             assertTrue(a.findViewById(R.id.i2p_visit_start).performClick());
+        });
+        I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+        BoundedActivityAction.onActivity(scenario, a -> {
             final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation"); assertNotNull(dialog);
-            assertFalse(((CheckBox) dialog.findViewById(R.id.i2p_first_identity_consent)).isChecked());
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            I2pBrowsingDeviceTest.consent(dialog, true);
+            dialog.<CheckBox>findViewById(R.id.i2p_first_identity_consent).setChecked(false);
+            assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+            StartChoiceChecks.eligible(dialog);
+            StartChoiceChecks.selectPlain(dialog, R.string.i2p_visit_start_confirm);
+            assertFalse(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled());
+            assertTrue(dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
         });
     }
     private static void refused(ActivityScenario<I2pVisitActivity> scenario, int reason) {

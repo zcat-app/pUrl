@@ -1,0 +1,56 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+    <TextView android:id="@+id/clean_choice_guidance"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:layout_marginBottom="15dp"
+        android:textColor="@color/b_on_surface_variant" android:textSize="16sp" android:lineSpacingMultiplier="1.1" />
+
+    <LinearLayout android:id="@+id/clean_link_card" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginBottom="12dp"
+        android:background="@drawable/b_clean_choice_card"
+        android:foreground="?attr/selectableItemBackground" android:orientation="vertical"
+        android:paddingEnd="0dp" android:paddingBottom="0dp"
+        android:minHeight="48dp" android:clickable="true" android:focusable="true"
+        android:descendantFocusability="blocksDescendants" android:importantForAccessibility="yes">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal" android:baselineAligned="false"
+            android:paddingHorizontal="14dp" android:paddingTop="14dp"
+            android:paddingBottom="0dp" android:importantForAccessibility="noHideDescendants">
+            <TextView android:id="@+id/clean_link_number" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:gravity="center" android:minWidth="28dp"
+                android:minHeight="28dp" android:maxWidth="96dp" android:paddingHorizontal="5dp"
+                android:rotation="0" android:background="@drawable/b_clean_choice_number"
+                android:fontFamily="sans-serif" android:textStyle="bold"
+                android:textSize="16sp" android:textColor="@color/b_on_primary_container" />
+            <crypto.crab.app.purl.ui.UrlTextView android:id="@+id/clean_link_host"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginHorizontal="9dp" android:textDirection="ltr"
+                android:textSize="17sp" android:textStyle="bold"
+                android:textColor="@color/b_primary" android:hyphenationFrequency="none" />
+            <ImageView android:layout_width="24dp" android:layout_height="24dp"
+                android:importantForAccessibility="no" app:tint="@color/b_primary"
+                android:src="@drawable/b_ic_chevron_right" />
+        </LinearLayout>
+
+        <crypto.crab.app.purl.ui.UrlTextView android:id="@+id/clean_link_option"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingHorizontal="14dp" android:paddingTop="10dp" android:paddingBottom="14dp"
+            android:fontFamily="monospace" android:breakStrategy="balanced" android:hyphenationFrequency="none"
+            android:lineSpacingMultiplier="1.12" android:textDirection="ltr" android:textColor="@color/b_on_bg"
+            android:textSize="15sp" android:importantForAccessibility="no" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/clean_message_label" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="start|center_vertical"
+        android:minHeight="52dp" android:paddingVertical="8dp" android:drawablePadding="9dp"
+        android:background="?attr/selectableItemBackground" android:clickable="true" android:focusable="true"
+        android:drawableTint="@color/b_primary" android:text="@string/clean_shared_message"
+        android:textColor="@color/b_primary" android:textSize="16sp" android:textStyle="bold" />
+    <TextView android:id="@+id/clean_message_text" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:background="@drawable/b_clean_choice_message"
+        android:padding="14dp" android:lineSpacingMultiplier="1.12" android:hyphenationFrequency="none"
+        android:textColor="@color/b_on_bg" android:textSize="16sp" android:textIsSelectable="true" />
+</LinearLayout>

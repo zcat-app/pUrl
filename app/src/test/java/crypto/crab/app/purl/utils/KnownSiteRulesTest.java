@@ -144,9 +144,87 @@ public class KnownSiteRulesTest {
     }
 
     @Test
-    public void knownDefaultsPreserveEmptyAndValuelessFirstOccurrences() {
-        assertEquals("https://youtube.com/watch?v", clean("https://youtube.com/watch?v&v=second"));
-        assertEquals("https://youtube.com/watch?v=", clean("https://youtube.com/watch?v=&v=second"));
+    public void knownDefaultsSkipEmptyAndValuelessDuplicates() {
+        assertEquals("https://youtube.com/watch?v=second", clean("https://youtube.com/watch?v&v=second"));
+        assertEquals("https://youtube.com/watch?v=second", clean("https://youtube.com/watch?v=&v=second"));
+    }
+
+    @Test
+    public void youtubePreservesOpaqueVideoAndFirstValidExtrasInRawOrder() {
+        final var base = "https://www.youtube.com/watch";
+        assertEquals(base + "?v=abc&list=xyz&t=90", clean(base + "?v=abc&list=xyz&t=90"));
+        final var input = base + "?t=bad&list=bad%2Fid&v=&t=%39%30&v=a%26b+z&list=PL%2Dx_1"
+                + "&v=other&t=60&list=other&si=ref#t=45";
+        final var parsed = ParseURLUtils.parseURLWithParams(input);
+        assertEquals(base + "?t=%39%30&v=a%26b+z&list=PL%2Dx_1#t=45", ParseURLUtils.rebuildURL(parsed));
+        parsed.parameters.forEach(p -> p.shouldBeAdded = false);
+        assertEquals(base + "#t=45", ParseURLUtils.rebuildURL(parsed));
+        parsed.parameters.forEach(p -> p.shouldBeAdded = true);
+        assertEquals(input, ParseURLUtils.rebuildURL(parsed));
+    }
+
+    @Test
+    public void youtubeExtrasRequireARecognizedTarget() {
+        final var playlist = "https://music.youtube.com/playlist";
+        assertEquals(playlist + "?list=PL_a-1&t=1m30s", clean(playlist + "?list=PL_a-1&t=1m30s&index=4"));
+        assertEquals(playlist, clean(playlist + "?list=bad+id&t=90"));
+        final var shortLink = "https://youtu.be/AbC_9-x";
+        assertEquals(shortLink + "?t=2h3m4s&list=X", clean(shortLink + "?t=2h3m4s&list=X&si=ref"));
+        for (final var base : new String[]{"https://youtube.com/watch", "https://youtube.com/search",
+                "https://youtube.com/watch/other", "https://youtube.com.evil.example/watch",
+                "https://youtube.com@evil.example/watch", "https://youtu.be/", "https://youtu.be/a/b",
+                "https://youtu.be.evil.example/a"}) {
+            assertEquals(base, clean(base + "?v&v=&list=PL_a&t=90"));
+        }
+        assertEquals("https://youtube.com/search?v=legacy",
+                clean("https://youtube.com/search?v=legacy&list=PL_a&t=90"));
+    }
+
+    @Test
+    public void youtubeRejectsMalformedExtrasWithoutChangingExistingVideo() {
+        final var video = "https://youtube.com/watch?v=abc";
+        for (final var invalid : new String[]{"t=-1", "t=3.5", "t=5s1m", "t=h", "t=%ZZ", "t=%2530",
+                "list=%", "list=", "list=X%26Y", "list=one+two", "T=90", "%74=90", "start=90"}) {
+            assertEquals(video, clean(video + "&" + invalid));
+        }
+        for (final var time : new String[]{"0", "90s", "1m", "2h", "1h5s", "1h2m3s"}) {
+            assertEquals(video + "&t=" + time, clean(video + "&t=" + time));
+        }
+    }
+
+    @Test
+    public void knownSearchKeysPreferFirstNonemptyRawValue() {
+        final var base = "https://www.google.com/search";
+        assertEquals(base + "?q=", clean(base + "?q="));
+        assertEquals(base + "?q=a%26b+c", clean(base + "?q&q=&Q=wrong&q=a%26b+c&q=last"));
+    }
+
+    @Test
+    public void mapsSearchRequiresThePairAndPreservesOrderAndManualOverrides() {
+        final var base = "https://www.google.com/maps/search/";
+        assertEquals(base + "?api=1&query=Prague", clean(base + "?api=1&query=Prague"));
+        final var input = base + "?query=&api=2&query=A%26B+C&api=1&api=1&query=D&utm=x#query=X";
+        final var parsed = ParseURLUtils.parseURLWithParams(input);
+        assertEquals(base + "?query=A%26B+C&api=1#query=X", ParseURLUtils.rebuildURL(parsed));
+        parsed.parameters.forEach(p -> p.shouldBeAdded = false);
+        assertEquals(base + "#query=X", ParseURLUtils.rebuildURL(parsed));
+        parsed.parameters.forEach(p -> p.shouldBeAdded = true);
+        assertEquals(input, ParseURLUtils.rebuildURL(parsed));
+    }
+
+    @Test
+    public void mapsSearchRequiresActualHostPathAndExactKeys() {
+        final var base = "https://google.com/maps/search";
+        assertEquals(base + "?query=X&api=1", clean(base + "?query=X&api=1"));
+        for (final var query : new String[]{"api=1", "query=X", "api=1&query=", "api=1&query",
+                "api=01&query=X", "API=1&query=X", "api=1&%71uery=X"}) {
+            assertEquals(base, clean(base + "?" + query));
+        }
+        for (final var other : new String[]{"https://google.com.evil.example/maps/search/",
+                "https://google.com@evil.example/maps/search/", "https://google.com/maps/search/other",
+                "https://google.com/maps%2Fsearch/", "https://google.com/search"}) {
+            assertEquals(other, clean(other + "?api=1&query=X"));
+        }
     }
 
     @Test

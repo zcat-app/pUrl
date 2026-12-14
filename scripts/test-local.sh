@@ -1248,6 +1248,10 @@ else
     if [[ -n "$live_recovery_sdk" ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlLiveRecoveryProbe=true'
                     "-Pandroid.testInstrumentationRunnerArguments.purlLiveRecoveryExpectedSdk=$live_recovery_sdk")
+    elif [[ "$focused_class" == crypto.crab.app.purl.ui.addressbook.SavedMeasurementTest ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlSavedMeasurement=true')
+    elif [[ "$focused_class" == crypto.crab.app.purl.ui.addressbook.SavedNoteProfileTest ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlSavedNoteProfile=true')
     elif [[ "$i2p_names" != true && "$memory_receipt" != true && "$http_bounds" != true && "$terminal_proxy" != true && "$i2p_debugger" != true && "$prefetch_trial" != true && "$focused_class" != crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest && "$provider_admission" != true && "$privacy_notice_check" != true && "$network_layout_check" != true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
     fi

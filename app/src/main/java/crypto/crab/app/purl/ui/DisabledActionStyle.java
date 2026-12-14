@@ -20,10 +20,27 @@ public final class DisabledActionStyle {
 
     private DisabledActionStyle() { }
 
+    /**
+     * MaterialButton does not hand its inner shape drawable the view's enabled flag, so a state list restored through
+     * {@code setBackgroundTintList} resolves its "disabled" branch even for an enabled button (a grey Start/Load after a wait).
+     * The enabled fill is therefore captured and restored as the plain colour the style gives an enabled button.
+     */
+    public static ColorStateList enabledFill(ColorStateList tint) {
+        return tint == null ? null : ColorStateList.valueOf(
+                tint.getColorForState(new int[] {android.R.attr.state_enabled}, tint.getDefaultColor()));
+    }
+
     public static void apply(View view, boolean zorro, Kind kind) {
         if (!(view instanceof MaterialButton button)) return;
+        // Start (also Refresh/Add) and Load share the I2P names button styles. Replacing
+        // their background permanently detaches MaterialButton's shape management.
+        // Keep the fill on that shape and draw the disabled dashes in the foreground.
+        if (zorro && (button.getId() == R.id.i2p_visit_start || button.getId() == R.id.i2p_visit_load)) {
+            I2pNamesButtons.state(button, true, button.isEnabled(), kind);
+            return;
+        }
         if (button.getTag(R.id.disabled_action_original) == null) button.setTag(R.id.disabled_action_original, new Object[] {
-                button.getBackground(), button.getStrokeWidth(), button.getIcon(), button.getBackgroundTintList(),
+                button.getBackground(), button.getStrokeWidth(), button.getIcon(), enabledFill(button.getBackgroundTintList()),
                 button.getTextColors(), button.getStrokeColor(), button.getIconTint()});
         final Object[] original = (Object[]) button.getTag(R.id.disabled_action_original);
         final var context = button.getContext();

@@ -4,12 +4,39 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.model.BookmarkTransferCodec;
 
 /** The approved transfer scenes. This class never performs I/O or decides transaction admission. */
 final class SavedTransferScene {
     private final BookmarkTransferActivity activity;
     private String shownKey;
     SavedTransferScene(BookmarkTransferActivity activity){this.activity=activity;}
+    private String exportMessage(BookmarkTransferCoordinator.ExportIssue issue) {
+        if (issue.reason() == BookmarkTransferCodec.ExportReason.ROW_COUNT)
+            return activity.getString(R.string.saved_export_rows, BookmarkTransferCodec.MAX_ROWS);
+        if (issue.reason() == BookmarkTransferCodec.ExportReason.DOCUMENT_BYTES)
+            return activity.getString(R.string.saved_export_size, BookmarkTransferCodec.MAX_BYTES / (1024 * 1024));
+        if (issue.field() == null || issue.ordinal() < 1)
+            return activity.getString(R.string.saved_ui_export_format_body);
+        final int label;
+        final int limit;
+        switch (issue.field()) {
+            case URL -> {
+                label = SavedUi.z(activity) ? R.string.editor_url_zorro : R.string.editor_link_clear;
+                limit = BookmarkTransferCodec.MAX_URL;
+            }
+            case NAME -> { label = R.string.editor_name; limit = BookmarkTransferCodec.MAX_NAME; }
+            case TOPIC -> { label = R.string.editor_topic; limit = BookmarkTransferCodec.MAX_TOPIC; }
+            case DESCRIPTION -> { label = R.string.editor_description_clear; limit = BookmarkTransferCodec.MAX_DESCRIPTION; }
+            default -> { return activity.getString(R.string.saved_ui_export_format_body); }
+        }
+        final String field = activity.getString(label);
+        final String bookmarkName = issue.label().isEmpty() ? activity.getString(R.string.saved_export_unnamed) : issue.label();
+        return issue.reason() == BookmarkTransferCodec.ExportReason.MALFORMED_UNICODE
+                ? activity.getString(R.string.saved_export_unicode, bookmarkName, field)
+                : activity.getString(R.string.saved_export_field, bookmarkName, field, limit);
+    }
+
     void render(BookmarkTransferCoordinator.Snapshot s,boolean lost,int picker,boolean exportOperation){
         var state=s.state;
         boolean settled=state==BookmarkTransferCoordinator.State.IDLE||state==BookmarkTransferCoordinator.State.COMPLETE||state==BookmarkTransferCoordinator.State.FAILED||state==BookmarkTransferCoordinator.State.CANCELLED;
@@ -27,7 +54,8 @@ final class SavedTransferScene {
         activity.findViewById(R.id.transfer_bar).setVisibility(active||complete?View.VISIBLE:View.GONE);
         boolean working=state==BookmarkTransferCoordinator.State.READING||state==BookmarkTransferCoordinator.State.WRITING||state==BookmarkTransferCoordinator.State.EXPORTING||state==BookmarkTransferCoordinator.State.APPLY_PENDING||state==BookmarkTransferCoordinator.State.APPLYING;
         activity.findViewById(R.id.transfer_progress).setVisibility(working?View.VISIBLE:View.GONE);
-        String key=state+"/"+s.failure+"/"+lost+"/"+(working&&s.slow)+"/"+s.legacyInvalid+"/"+s.added+"/"+exportOperation;
+        String key=state+"/"+s.failure+"/"+lost+"/"+(working&&s.slow)+"/"+s.legacyInvalid+"/"+s.added+"/"+exportOperation
+                +"/"+s.exportIssue+"/"+s.stageFailed;
         if(key.equals(shownKey))return;shownKey=key;
         var column=activity.findViewById(R.id.saved_transfer_content);var params=(androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)column.getLayoutParams();params.verticalBias=active&&!ready||complete?.5f:0;column.setLayoutParams(params);
         ((android.widget.ScrollView)activity.findViewById(R.id.transfer_scroll)).scrollTo(0,0);
@@ -37,7 +65,11 @@ final class SavedTransferScene {
         if(lost){title=R.string.saved_ui_lost;body=exportOperation?R.string.saved_ui_export_lost_body:R.string.saved_ui_lost_body;warning=true;}
         else if(s.failure!=BookmarkTransferCoordinator.Failure.NONE){
             switch(s.failure){
-                case STORAGE:title=R.string.saved_ui_storage;body=exportOperation?R.string.saved_ui_export_storage_body:R.string.saved_ui_storage_body;break;
+                case STORAGE:
+                    title=R.string.saved_ui_storage;
+                    body=!exportOperation ? R.string.saved_ui_storage_body
+                            : s.stageFailed ? R.string.saved_export_stage : R.string.saved_ui_export_storage_body;
+                    break;
                 case FORMAT:title=exportOperation?R.string.saved_ui_export_format:R.string.saved_ui_format;body=exportOperation?R.string.saved_ui_export_format_body:R.string.saved_ui_format_body;break;
                 case BUSY:title=R.string.saved_ui_busy;body=R.string.saved_ui_busy_body;warning=true;break;
                 default:title=exportOperation?R.string.saved_ui_provider_error:R.string.saved_ui_import_provider_error;body=exportOperation?R.string.saved_ui_provider_error_body:R.string.saved_ui_import_provider_error_body;
@@ -57,8 +89,21 @@ final class SavedTransferScene {
         if(working&&s.slow&&state!=BookmarkTransferCoordinator.State.APPLYING){title=R.string.saved_ui_slow;body=state==BookmarkTransferCoordinator.State.WRITING?R.string.saved_ui_slow_writing_body:R.string.saved_ui_slow_body;warning=true;portrait=R.drawable.e_saved_alert_warning;}
         ((TextView)activity.findViewById(R.id.transfer_title_text)).setText(heading);
         CharSequence copy=activity.getString(body);
+        if (!lost && exportOperation && s.failure == BookmarkTransferCoordinator.Failure.FORMAT
+                && s.exportIssue != null) copy = exportMessage(s.exportIssue);
+        if (complete && s.candidate != null) {
+            copy = activity.getString(R.string.saved_export_counts, s.candidate.included(),
+                    s.candidate.omissions().size()) + "\n" + copy;
+        }
         if(complete&&s.preview!=null)copy=activity.getResources().getQuantityString(R.plurals.transfer_imported_bookmarks,s.added,s.added);
-        var host=(LinearLayout)activity.findViewById(R.id.saved_transfer_message);host.removeAllViews();SavedUi.MessageKind kind = warning ? SavedUi.MessageKind.WARNING
+        var host=(LinearLayout)activity.findViewById(R.id.saved_transfer_message);host.removeAllViews();
+        final boolean blockedExport = exportOperation && state == BookmarkTransferCoordinator.State.FAILED
+                && switch (s.failure) {
+                    case STORAGE, FORMAT, PROVIDER -> true;
+                    case BUSY, NONE -> false;
+                };
+        SavedUi.MessageKind kind = warning ? SavedUi.MessageKind.WARNING
+                : blockedExport ? SavedUi.MessageKind.EXPORT_ERROR
                 : s.failure != BookmarkTransferCoordinator.Failure.NONE || state == BookmarkTransferCoordinator.State.CANCELLED
                     || state == BookmarkTransferCoordinator.State.IDLE ? SavedUi.MessageKind.STATUS
                 : SavedUi.MessageKind.NEUTRAL;
@@ -71,6 +116,11 @@ final class SavedTransferScene {
         LinearLayout warningSlot = activity.findViewById(R.id.saved_transfer_provider_warning);
         if (warningSlot != null) warningSlot.removeAllViews();
         if(ready){
+            final TextView contents = activity.findViewById(R.id.saved_export_scope);
+            contents.setText(s.candidate == null || s.candidate.omissions().isEmpty()
+                    ? activity.getString(R.string.saved_ui_all_links)
+                    : activity.getString(R.string.saved_export_counts, s.candidate.included(),
+                            s.candidate.omissions().size()));
             var warningText = SavedUi.message(activity, 0, activity.getString(R.string.saved_ui_provider),
                     R.drawable.e_saved_alert_warning,
                     warningSlot == null ? SavedUi.MessageKind.WARNING : SavedUi.MessageKind.LIMIT);

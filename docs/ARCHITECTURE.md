@@ -124,9 +124,18 @@ describe proposed changes. Existing defects described here do not override that 
 `ParseURLUtils.parseURLWithParams(url)` separates the base, ordered parameter
 occurrences, and an opaque fragment suffix. `rebuildURL` is the shared reverse step.
 Each `Parameter` retains raw key/value text, whether it came from the fragment, and
-its own `shouldBeAdded` flag. Parameters default to dropped; `FastCleanEnum` keeps
-the first matching essential parameter for an explicit HTTP(S) host rule (YouTube
-`v`, search `q`, etc.). `FastCleanEnum.forUrl` parses the authority with `URI`,
+its own `shouldBeAdded` flag. Parameters default to dropped. `ParseURLUtils` uses
+`FastCleanEnum` to identify essential keys (YouTube `v`, search `q`, etc.).
+For duplicate keys it prefers the first nonempty value. On Google
+`/maps/search` and `/maps/search/` it also selects the first literal `api=1`
+and first nonempty `query` only when both exist. YouTube `v` remains opaque
+and must be nonempty. On YouTube `/watch` with a video ID, `/playlist` with
+a playlist ID, and `youtu.be/<id>`, the first valid `list` and `t` can also
+be selected. Playlist and short-path IDs use ASCII letters, digits, hyphens
+and underscores. Times use decimal seconds or ordered h/m/s components.
+These new checks decode values once for validation only. Selection marks
+original rows without rewriting their order, spelling or fragment.
+`FastCleanEnum.forUrl` parses the authority with `URI`,
 normalizes host case and a trailing DNS dot, and matches listed domains or their
 dot-delimited subdomains. Country variants are bundled offline, never inferred
 from a provider label or public suffix. Malformed/partial/non-HTTP input does not
@@ -146,7 +155,7 @@ reapplying defaults. Source changes/reset create fresh defaults; saved Activity 
 preserves selection, source, output edits, explanation provenance and detail visibility.
 `CleaningSession` owns immutable ordered editing states and bounded Undo predecessors
 on the UI thread. Default explanations follow the parser's actual first selected
-occurrence; explicit Keep/Drop stays manual even when returning to a default value.
+occurrence for each key; explicit Keep/Drop stays manual even when returning to a default value.
 Direct output edits carry a warning until source editing, Keep/Drop or Reset rebuilds.
 The session has no View/Activity references and is retained through custom
 nonconfiguration state. Only the current draft enters saved state: fresh process
@@ -154,7 +163,13 @@ restoration has empty history. Field changes group until focus/control/recreatio
 Undo restores complete prior state and never calls outgoing actions. Deterministic
 UTF-16/scalar snapshot payload is limited to 20 predecessors/256 KiB, including
 active groups; whole-step eviction and visible oversized interruption retain the
-current input without truncation. See [P-040](plan/tickets/P-040-cleaning-explanations-undo.md).
+current input without truncation. `CleaningDraftState` stores the current source,
+an output delta using common UTF-16 prefix and suffix lengths, two bits per
+occurrence and the current selections. The input fields do not save redundant
+framework text snapshots. The decoder accepts earlier full-string and array
+drafts. This reduces parcel size without imposing a size limit. Arbitrary
+unrelated large source and output edits can still exceed Android transaction
+budgets. See [P-040](plan/tickets/P-040-cleaning-explanations-undo.md).
 
 `CleaningRowsLayout` keeps the existing editor ScrollView, header and skin-specific
 row layouts while constructing parameter rows near the viewport or as keyboard and
@@ -180,7 +195,7 @@ acceptance, and do not resolve the separate long-URL native text-layout cost.
 | Launcher | `ui.MainActivity` | Shared Home draft. Clean opens `PurlActivity`. Visit opens `VisitActivity` with the populated draft and its initial route. The Home Menu and navigation open their existing Activity owners. |
 | Text selection ("pURL - cut") | `ui.preprocess.ClipboardActivity` | silent clean, result straight to clipboard + toast, no UI |
 | Text selection ("pURL - edit") | `ui.preprocess.ContextActivity` | forwards to `PurlActivity` for manual editing |
-| Share sheet (`ACTION_SEND`) | `ui.ShareActivity` | forwards to `PurlActivity` |
+| Share sheet (`ACTION_SEND`) | `ui.ShareActivity` | forwards the exact text and share action to `PurlActivity` |
 | `ACTION_VIEW` http/https | `ui.preprocess.OpenLinkActivity` | always forwards the exact input to `PurlActivity`; no automatic visit |
 
 The hostless VIEW/DEFAULT/BROWSABLE HTTP(S) filter declares generic browser handling
@@ -194,7 +209,23 @@ The preprocess/share activities are UI-less routers: they read the intent, put t
 and `finish()`. Intent extra keys are public constants — `ViewUtils.URL_TO_PROCESS`,
 `WebActivity.URL_TO_LOAD_IN_WEBVIEW`, `AddressBookDetailActivity.EDIT_URL_DETAIL` / `EDIT_URL_NAME`.
 
-`PurlActivity` is the editor screen: it re-parses on every keystroke and renders one row per
+Only the share router forwards `ACTION_SEND`. The current editor retains the
+original message with its ordered `RawSharedLinks` candidates across rotation.
+A fresh owner derives candidates from the original Intent without replaying a
+choice. A caption or multiple links start as literal text. Choose link opens
+a transient sheet, with the original message below the links. A different
+selection is one source edit. Copy and Share use the exact output, including
+a whole message. The whole message cannot be saved as a link or visited.
+The editor stays open when launching the chooser. Home and Cleaning reject
+blank whole-draft pastes without trimming nonblank text. After shared-message
+extraction, Cleaning validates one address locally with BookmarkUrlValidator.
+Only its unpadded core goes to the parser. Defaults, toggles and Reset restore
+the exact outer whitespace. This does not relax opening or Quick Clean admission.
+Other text stays literal and editable with a localized explanation. Legacy draft
+arrays retain their original automatic and manual choices across compact re-save
+until Reset or a new source applies current defaults.
+
+`PurlActivity` re-parses edited source text and renders one row per
 parameter into a `LinearLayout` (`R.id.dynamicLayout`), green = kept, red = dropped, toggled by
 one stable keep/drop icon per occurrence. That control updates its icon and localized
 next-effect/current-state semantics without replacing the view or reparsing selections.
@@ -229,9 +260,9 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | "Bookmark transfer": Import / Export all, counts, selected new rows and Apply | `BookmarkTransferActivity` |
 | "Private library": import/selection/review, Keep/Delete, explicit Send live/Receive live, code/offer/Cancel and opaque warned Save | `PrivateLibraryActivity` |
 | "Sharing servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
-| "I2P trusted names": local names, Add / Replace / Delete and exact confirmations | `I2pNamesActivity` |
+| "I2P trusted names": local names, Add / Replace / Delete / Clear address list and exact confirmations | `I2pNamesActivity` |
 | "Mixnet Settings": saved Entry and Exit choices | `NymMixnetSettingsActivity` |
-| Nym viewer: explicit Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
+| Nym viewer: eligible Connect and open or separate Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
 | "Settings": Connection/App landing; focused Browsing, Appearance and Screen protection pages; Language and Help menu sheets; Sharing servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation` |
 
 The Home Menu’s offline-page command opens `WebActivity` in import mode, showing an
@@ -303,7 +334,26 @@ establish DNS/Safe Browsing containment.
   completion uses the provider's scoped observation, not adapter response proof.
   Not loaded/Loading/Loaded/Page failed is not an all-resource or byte-identity
   guarantee. Cancellation retires the existing pending page work without replay
-  or engine shutdown. All new rows/actions are resource-backed in en/cs/es/ru,
+  or engine shutdown. On Tor and I2P the original cancel action stays outside
+  collapsible notices and reads Stop loading during page work. ViewerPageState
+  tracks foreground wait time for each navigation. The initial request adopts
+  the prepared wait, redirects retain it and a replacement starts a new wait.
+  After 25 seconds of uninterrupted eligible waiting the same row changes its
+  wording. Debugger and consent waits are excluded. This display grants no
+  network authority and says nothing about bytes transferred or time remaining.
+  `hasFinishedDocument()` permits revealing a finished current document even
+  with an HTTP failure such as 503. The failure label survives reveal. The Tor
+  dock labels a fresh page reload Reload, independently of connection retry.
+  `ViewerWait` maps observed route stages to the initial `VisitProgressPanel`.
+  Its elapsed clock is silent. The I2P one-minute notice retains cancellation.
+  At two minutes a plain connection continues with manual Load guidance.
+  For Connect and open the original confirmation deadline controls expiry.
+  Only the automatic-to-manual transition makes the Load guidance a polite
+  live update. Neither a timer nor the panel can dispatch a request.
+  The Nym pre-Start shell (`nym_preparing_viewer`) has no connection panel.
+  A starting worker and a ready worker awaiting a viewer lease
+  (`nym_preparing`) can both show progress before page work.
+  All new rows/actions are resource-backed in en/cs/es/ru,
   wrap vertically, and announce changed summaries politely without moving focus.
 - **Entry and renderer routing (P-049).** `ViewerDestination` validates the raw
   destination before external dispatch or in-app navigation. Public valid v3 onion
@@ -326,12 +376,39 @@ establish DNS/Safe Browsing containment.
   host exceptions for the Nym SDK's directory certificate-revocation lookups.
   These public exceptions exclude subdomains and leave the default Android policy
   in effect for other public hosts.
+- **First connection (B-1).** `ViewerStartChoice` defaults to Connect and open
+  only for eligible new I2P and Nym visits. Confirmation authorizes one initial
+  GET for the exact address after readiness and before expiry, tied to that
+  foreground attempt and its first admitted renderer. Advanced offers an
+  unchecked, per-dialog choice that changes the action to Connect only.
+  Plain Start, Connect only, shared joins and recovery all require explicit Load.
+  Recreating or leaving the viewer never restores an unspent grant.
+  A new I2P viewer checks local names even when another viewer owns a live
+  preparation. A busy timeout leaves Refresh, and joining requires fresh
+  confirmation. For a new generation `observeIdentity` checks local evidence
+  before the dialog. `requirePublicEnrollment` checks the saved record and
+  file shapes. Ambiguity blocks Start. First creation requires an unchecked
+  consent box and Start rechecks authority. For either choice, PendingStart
+  captures elapsed realtime and the original parent network token and revocable
+  fence at confirmation. The local identity/address read shows elapsed time and
+  Cancel. Its 60/120-second notices and ten-minute limit use the same origin
+  as generation startup and the forty-minute ceiling. The thirty-minute session
+  still begins at first full readiness. Losing the interval permanently denies
+  handoff, even after restoration. Cancel, pause and timeout invalidate the
+  pending action without pretending the physical reader has closed.
+  After Stop, reconnect guidance separates Start from Load. A recreated viewer
+  with deferredNames can use one explicit RecoveryStart after verified retirement
+  to recheck the local list read-only and reach plain confirmation. Stale or busy
+  observations require Refresh. Admission failures surface their own reason
+  and require explicit retry. No callback joins another generation. `I2pStopDelivery` can retry a
+  failed STOP transaction once against the same target. Successful delivery
+  never establishes worker retirement or proxy clearing.
 - **Nym viewer (P-063).** An explicit Visit or viewer route choice opens
   `NymVisitActivity` with one fixed Nym route. `NymVisitController` owns one
   confirmed Start and watches its original default network. A private
   `NymWorkerService` owns the embedded SDK and its proved listener and broker.
-  An unarmed renderer holds no destination authority. The separate explicit
-  Load activates the original route and matching renderer lease after the
+  An unarmed renderer holds no destination authority. Explicit Load or the
+  confirmed one-use initial action activates the original route and matching renderer lease after the
   worker acknowledgement. A transient pause drops an interrupted navigation
   while the session remains Ready. Actual Stop, backgrounding, configuration
   recreation and network loss revoke admission and retire the original worker
@@ -884,10 +961,27 @@ Details discloses possible overshoot and counter snapshots remain observations.
 app-owned storage with exclusive writer ownership. The local trusted-name screen
 is `I2pNamesActivity`, reached explicitly from Settings and non-exported. Its shared
 `I2pNamingSession`/Android adapter owns one worker/editor, immutable exact
-Add/Replace/Delete confirmations, and explicit empty first-use generation 1 only
-for positively uninitialized storage. The editor retains ownership through an
-accepted write and actual worker close; idle publication and close ownership use
-one atomic handoff. Mapping changes revoke old route authority before mutation;
+Add/Replace/Delete/Clear-all confirmations (`Action.CLEAR_ALL` commits an atomic
+empty list at `generation + 1` for non-empty `PRESENT` storage and respects
+`ROUTE_BLOCKED`), and explicit empty first-use generation 1 only
+for positively uninitialized storage. Visit checks local storage before offering
+Start. Only a fresh explicit visit to a supported full b32 address may automatically
+commit empty generation 1 through the same editor. A surviving or ambiguous router
+namespace with no list blocks both automatic and manual first use, including
+the first Add. The worker checks before offering setup and again before committing.
+Both screens explain the missing list and possible router data. Refresh only
+rechecks storage and never resets it. Manual setup requires exact acceptance.
+Visit waits up to three seconds for writer release and never retries a write.
+Refresh only reads. Setup grants no identity, trust, Start or Load permission.
+The non-exported editor can receive the exact readable host as an untrusted Add
+draft. Confirmation still requires current naming and route admission, with only
+the B-1 first eligible one-use exception to separate Load.
+The editor retains ownership through an
+accepted write, active draft, and actual worker close, while releasing an idle
+overview editor on Back/`onStop` (reopening on `onStart`) so immediate I2P Start
+acquires the naming snapshot cleanly via atomic `tryOpenOrRetiring()`; idle
+publication and close ownership use one atomic handoff. Mapping changes revoke
+old route authority before mutation;
 router callers still owe their separate authenticated retirement/admission gates.
 The naming UI itself starts no router. Editor Preview and bookmark Visit dispatch
 I2P to its fixed viewer, which requires a fresh confirmed Start and separate Load.
@@ -970,8 +1064,16 @@ production Start/Visit and earlier intermittent data stress failures remain open
   transaction. An edit supplies its original key: same-key saves update it; a rename
   inserts the edited destination and removes the source atomically. Collision and
   missing-source results remain distinct from storage failure. Schema stays at 1.
+  Manual notes admit whole replacements up to 2,048 UTF-8 bytes before mutation.
+  Longer stored notes can remain unchanged or shrink over successive draft edits.
+  A changed note must fit before Save. Transfer retains the 65,536-byte limit.
   Detail retains its original identity/mode, all draft fields and localized feedback
-  across Activity recreation. List launches mark existing edits explicitly; viewer
+  across Activity recreation. The editor saves each field once, with selection,
+  and packs larger snapshots losslessly within a bounded Binder budget. Values
+  too large to transfer remain with the in-memory editor owner across rotation.
+  No unsaved draft file is written. A stale export fingerprint keeps the editor
+  locked with its changed-link explanation, independently of storage availability.
+  List launches mark existing edits explicitly; viewer
   bookmark launches can intentionally prefill an add draft when the URL is absent.
   Copy/Visit remain edit-only and validate the visible URL without saving; Delete
   targets the original identity. `BookmarkUrlValidator` checks HTTP(S), host syntax
@@ -995,7 +1097,10 @@ production Start/Visit and earlier intermittent data stress failures remain open
   transaction admission; an already admitted explicit import may finish afterwards.
   `BookmarkTransferCodec` strictly streams JSON v1 and `BookmarkTransferPreview`
   classifies every row. DAO export traverses unfiltered native-sorted managed results
-  inside one worker read version; occupancy analysis retains equality/conflict markers
+  inside one worker read version. Oversized URLs alone can enter a review state.
+  The coordinator gates the exact closed stage on one-time approval. Editing cancels
+  the stage and resolves a bounded fingerprint against the current saved row.
+  Import occupancy analysis retains equality/conflict markers
   for incoming identities rather than copying the book. Create-only batch import
   validates and checks every selected identity before inserting within one transaction.
   Schema remains 1 and manual edit timestamp behavior is unchanged. See

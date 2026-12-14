@@ -26,7 +26,7 @@
   <string name="step3_d">Sdílejte ho, zkopírujte, uložte nebo otevřete v prohlížeči. Zpět lze vrátit až 20 kroků.</string>
   <string name="home_clean_link">Vyčistit</string>
   <string name="home_zorro_title">Čištění odkazu</string>
-  <string name="home_too_long">Limit: %1$s znaků. Nic se nevložilo. Váš text se nezměnil.</string>
+  <string name="home_too_long">Příliš dlouhé. Max. %1$s.</string>
   <string name="home_clip_empty">Ve schránce není text. Váš text se nezměnil.</string>
   <string name="home_about">O aplikaci</string>
 </resources>

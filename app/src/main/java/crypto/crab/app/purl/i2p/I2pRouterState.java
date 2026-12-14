@@ -142,6 +142,24 @@ final class I2pRouterState {
             throw new IOException("Corrupt private identity; recovery blocked", invalid);
         }
     }
+    /** Display evidence only. Private key and signed descriptor validation stay in RUN. */
+    static void requirePublicEnrollment(Path root) throws IOException {
+        record(root, intent(root));
+        requireFileShape(root.resolve("router.keys.dat"), 1024);
+        requireFileShape(root.resolve("router.info"), 8192);
+        requireFileShape(root.resolve("router.config"), I2pRouterPolicy.MAX_CONFIG);
+        for (String name : new String[]{"router.keys", "router.config.tmp", "enrollment-v1.new"})
+            if (!Files.notExists(root.resolve(name), LinkOption.NOFOLLOW_LINKS))
+                throw new IOException("Ambiguous enrollment");
+    }
+
+    private static void requireFileShape(Path path, int bound) throws IOException {
+        final var file = attrs(path);
+        if (!file.isRegularFile() || file.size() <= 0 || file.size() > bound
+                || !(Files.getAttribute(path, "unix:nlink", LinkOption.NOFOLLOW_LINKS) instanceof Number links)
+                || links.longValue() != 1) throw new IOException("Incomplete enrollment");
+    }
+
     private RouterInfo descriptor(Keys keys) throws IOException {
         byte[] bytes = read(root.resolve("router.info"), 8192);
         try {

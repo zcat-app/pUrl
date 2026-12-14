@@ -49,7 +49,7 @@ public class AddressTopicRecycleAdapter extends RecyclerView.Adapter<AddressTopi
         final int adapterPosition = holder.getAdapterPosition();
         final String topic = items.get(adapterPosition);
 
-        holder.topic.setText(getTopic(context, topic));
+        holder.topic.setText(MetadataEditText.preview(getTopic(context, topic), 60));
         // The Chip owns touch, keyboard and accessibility activation. Its wrapper is spacing only.
         holder.itemView.setOnClickListener(null);
         holder.itemView.setClickable(false);

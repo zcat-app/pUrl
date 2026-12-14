@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="i2p_address_add">Přidat tuto adresu</string>
+    <string name="i2p_address_missing">Tento název nemá důvěryhodnou adresu. Zadejte úplnou adresu z důvěryhodného zdroje a před přijetím ji zkontrolujte.</string>
+    <string name="i2p_addresses_busy">Místní seznam adres je zaneprázdněný. Dokončete úpravy a seznam obnovte.</string>
+    <string name="i2p_addresses_refresh">Před dalším pokusem obnovte místní seznam adres.</string>
+    <string name="i2p_check_local">Kontrola uložené identity a adres</string>
+    <string name="i2p_check_before_network">Připojování k síti ještě nezačalo.</string>
+    <string name="i2p_not_connected">I2P se nespustilo. Připojte se tlačítkem „Spustit“.</string>
+    <string name="i2p_first_use_blocked">Seznam I2P adres chybí. Data směrovače mohou stále existovat, proto pURL nemůže vytvořit nový seznam.</string>
+    <string name="i2p_check_network_changed">Síť se změnila nebo není dostupná. I2P se nespustilo. Zkuste to znovu v neměřené síti.</string>
+    <string name="i2p_check_timeout">Místní kontrola dosáhla limitu deseti minut. I2P se nespustilo.</string>
+    <string name="i2p_check_preparing">Příprava I2P</string>
+    <string name="i2p_check_still">Příprava I2P pokračuje</string>
+    <string name="i2p_check_running">Místní kontrola stále probíhá. Můžete ji kdykoli zrušit.</string>
+    <string name="i2p_check_expired">Čas pro automatické otevření vypršel. Kontrola pokračuje, dokud ji nezrušíte nebo neskončí.</string>
+    <string name="i2p_check_long">Kontrola trvá déle. Stále ji můžete zrušit.</string>
+</resources>

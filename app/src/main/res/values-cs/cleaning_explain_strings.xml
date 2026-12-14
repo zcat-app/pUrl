@@ -6,7 +6,7 @@
     <string name="design_explain_fragment_title">Parametry za #</string>
     <string name="design_explain_fragment_body">Na %1$s pURL čte i parametry za #. Na ostatních webech zůstává vše za # beze změny.</string>
     <string name="design_explain_rules_title">Pravidla webů</string>
-    <string name="design_explain_rules_body">YouTube ponechává v (video). Vyhledávače jako Google, Bing a DuckDuckGo ponechávají hledaný výraz, například q. Ponechán je jen první odpovídající výskyt.</string>
+    <string name="design_explain_rules_body">YouTube může ponechat video (v), čas (t) a seznam videí (list). Vyhledávání v Mapách Google ponechá api=1 a query společně. Vyhledávače mohou ponechat hledaný výraz (q).</string>
     <string name="design_explain_choice_title">Vaše volba</string>
     <string name="design_explain_choice_note">Volba platí jen pro tento odkaz. Zpět obnoví předchozí volby.</string>
     <string name="design_explain_done">Hotovo</string>

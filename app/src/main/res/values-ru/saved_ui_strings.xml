@@ -6,6 +6,7 @@
   <string name="saved_ui_settings">Настройки</string>
   <string name="saved_ui_topics">Темы</string>
   <string name="saved_ui_all">Все</string>
+  <string name="saved_ui_none_selected">Ничего не выбрано</string>
   <string name="saved_ui_sort_topics">Темы</string>
   <string name="saved_ui_sort_az">А–Я</string>
   <string name="saved_ui_sort_za">Я–А</string>
@@ -52,7 +53,7 @@
   <string name="saved_ui_help_ignored">Неизвестные поля пропускаются и не сохраняются. Допустимую ссылку можно импортировать.</string>
   <string name="saved_ui_entry_notice">Выберите файл сохранённых ссылок. Загрузка из облака может использовать интернет.</string>
   <string name="saved_ui_import_body">Из файла JSON. Проверьте новые ссылки перед сохранением.</string>
-  <string name="saved_ui_export_body">Все сохранённые ссылки в файле JSON.</string>
+  <string name="saved_ui_export_body">По умолчанию все сохранённые ссылки экспортируются в один файл JSON.</string>
   <string name="saved_ui_ready">Файл готов</string>
   <string name="saved_ui_ready_body">Выберите место для сохранения. Файл ещё не сохранён.</string>
   <string name="saved_ui_provider">Облако может использовать интернет. После отмены или ошибки может остаться неполный файл.</string>

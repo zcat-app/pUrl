@@ -1,0 +1,6 @@
+<resources>
+    <color name="vp_edge">#C9CDD7</color>
+    <color name="vp_tint">#E7EDFF</color>
+    <color name="vp_address_edge">#788397</color>
+    <color name="vp_zorro_address_edge">#967F61</color>
+</resources>

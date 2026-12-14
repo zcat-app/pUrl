@@ -57,6 +57,12 @@ Parsing, selecting, rebuilding, copying, and preparing a URL for sharing must no
 fetch the destination. Opening a link is a separate action; external recipients
 of a shared URL are outside pURL's control.
 
+Clean processes one valid HTTP(S) URL. For plain text, multiple URLs, unsupported schemes or malformed addresses, show the detected problem and keep the draft editable without cleaning it. Preserve surrounding whitespace exactly, keep nested URLs intact and keep Choose link for shared messages. Explicit Copy and Share of raw text remain unchanged.
+
+Sharing leaves the editor open, whether you cancel or choose a recipient. On return, keep the exact draft, text selections, parameter choices and any Undo history still available under C‑4. Back from the editor returns to the previous screen or app. Paste and Clean must not replace a draft with empty or whitespace-only text. Keep every character of nonblank input, including surrounding whitespace.
+
+When text shared to pURL via ACTION_SEND contains an HTTP or HTTPS link with a caption, or two or more such links, offer Choose link. Show each link exactly as written, including repeats, in message order. Keep the original message available with this draft. Cancel or Back leaves the draft unchanged. Choosing a different link replaces the source as one edit under C‑2 and C‑4. Never fetch, open, copy or share a link automatically.
+
 ### C-2 Selection policy
 
 Parameters default to dropped. Known-site rules retain parameters needed for the
@@ -68,6 +74,8 @@ an empty selection—survive output updates and Activity recreation. Changing th
 original URL resets choices to defaults for the new input; it never reuses old
 parameter values. An explicitly selected Undo action instead restores an earlier
 complete editing state as defined in C-4.
+
+For Google Maps search links keep api=1 and the nonempty query together. For YouTube video and playlist links keep the valid video ID, timestamp and playlist ID when present. For duplicate known keys prefer the first valid nonempty value. Leave other occurrences available for manual selection and preserve raw encoding and order.
 
 ### C-3 Consistent output
 
@@ -272,18 +280,28 @@ eligible first attempt may instead use the explicitly confirmed Connect and
 open choice defined below, before any destination lookup or request. Recovery
 requires separate Start and Load.
 
-**Connect and open.** For the first Start confirmation of a new, ordinary
-in-app I2P or Nym viewer, offer a separately labelled **Connect and open** choice
-in the existing Start confirmation. Show the exact destination, the fixed route
-and the existing route-specific conditions and disclosures before confirmation.
-Explain that this choice connects and opens the destination once if the route
-becomes ready. Plain **Start** prepares an empty route. Keep **Cancel**
+**Connect and open.** For an eligible first Start confirmation of a new,
+ordinary I2P or Nym viewer, show **Connect and open** as the default primary
+action and **Cancel**. Show the exact destination, fixed route and all required
+conditions and disclosures outside **Advanced**. Explain that only explicitly
+confirming **Connect and open** authorizes one initial request after readiness
+and before expiry. Both actions require separate, initially unchecked consent
+outside **Advanced** before creating a first persistent I2P identity.
+
+A single **Advanced** disclosure contains optional technical explanations and
+an initially unchecked **Connect without opening the website** choice. Explain
+that it lets the user check the connection before contacting the website.
+Selecting it changes the primary action to **Connect only**, with the existing
+plain **Start** semantics. It prepares an empty route and requires a separate
+explicit **Load** to visit the website. Closing the disclosure does not change
+the selection. Never remember the choice across confirmations. Toggling either
+control grants no permission by itself. Keep **Cancel**
 available during preparation. The combined choice is unavailable when joining
 an existing I2P generation, after the viewer has accepted its first Start
 confirmation, and on recreated or recovery entries, Archive Links or Raw Links
 children, or Nym entries from the credential-link decision.
 
-Confirmation grants one initial GET of that exact address for the same
+Only explicitly confirming **Connect and open** grants one initial GET of that exact address for the same
 foreground viewer, route attempt and first admitted renderer. Dispatch it at
 most once and only after full current route readiness, including the matching
 native lease and applicable worker authorization. Destination connections and
@@ -1031,6 +1049,8 @@ Use accessible state names, distinct icons, adequate contrast and non-color cues
 
 **Bounds.** **Responsive startup and deadlines.** Start returns control immediately. Show the current observed stage and elapsed attempt time, with Cancel always available. After 60 seconds without usable viewer readiness, add “I2P is still connecting. You can cancel at any time.” For an eligible confirmed I2P Connect and open action under B-1, the initial GET may dispatch only before 120 seconds have elapsed from accepting that confirmation and once this viewer has reached full current readiness. At 120 seconds discard any undelivered initial authorization. For either Start choice, after 120 seconds without usable readiness, explain “Connecting is taking longer. We’ll keep trying; when ready, choose Load to open the page.” The same authorized route attempt may continue preparing an empty route under its existing startup ceiling. A later successful preparation offers a separate explicit Load. Ten minutes from confirmed Start is the provisional hard startup ceiling, not an expected duration or ETA. Earlier definitive failure ends the attempt immediately. At the ceiling, close admission and show the timeout reason while retiring the generation. Cancel follows the same retirement barriers. Retry is available only after verified retirement and applicable proxy clearing; it prepares an empty route. A separate explicit Load authorizes a fresh GET. No timer, retry, return to the app or connectivity change resends a page or form.
 
+While checking local identity and addresses before network startup, show Preparing I2P. At 60 seconds show Still preparing I2P and say the check is still running and can be cancelled. At 120 seconds explain that automatic opening has expired if applicable and that Load will be needed. Show connecting messages only once network startup begins. All deadlines still run from confirmation.
+
 Display only observed stages, such as verifying bootstrap, connecting the client, establishing tunnels, or preparing this viewer's route. Use indeterminate activity when no measurable progress is available. Do not invent percentages, speed estimates or time remaining to readiness. The hard deadline may be shown explicitly as an attempt limit in details. Startup expiry covers the combined preparation needed for this viewer; independent stage deadlines must fit within it rather than accumulate beyond it.
 
 The initial usable-session ceiling is thirty minutes from the first full viewer-route readiness, with a separate absolute generation ceiling of forty minutes from confirmed Start. Neither timer resets on loads, additional owners, readiness loss, or reconnect attempts. The earlier byte/resource/lifetime refusal still applies. Show the earlier applicable remaining session time, a notice five minutes before expiry and a final one-minute notice. At expiry close admission and retire; never restart or replay automatically. Stop remains available throughout.
@@ -1086,7 +1106,7 @@ lookup and requires equality with the locally decoded hash before connect.
 Readable names require an app-owned explicitly accepted mapping to a full public
 Destination; no ordinary DNS, jump service, address-helper or subscription trust.
 
-When local naming storage is positively observed as NEVER_INITIALIZED, the user may explicitly choose first-use setup with no trusted readable names. Show that this creates an empty local trusted-name list, accepts no readable-name mapping, and makes no network connection. Only acceptance of the exact empty candidate may atomically establish naming generation 1. This action is unavailable for PRESENT, corrupt, ambiguous, unavailable or uncertain authority; it must not reset, replace or delete existing or damaged state. Setup grants no router or destination permission. Discard any earlier Visit/Start authorization; successful setup requires a fresh explicit confirmed Visit/Start under the existing owner, network, naming-generation and native-lease admission rules and clocks. Existing Load rules remain unchanged. Until durable commit or an explicit authoritative refresh establishes the result and writer ownership is actually released, setup cannot authorize subsequent routing. Any old I2P ownership must satisfy the existing authenticated retirement barriers before mutation. Cancel before acceptance writes no accepted generation; after acceptance, closing the screen does not undo or repeat the single accepted write. Recreation or process restart never accepts setup or starts/replays a visit automatically. Readable names still require their individually accepted trusted mappings.
+On an explicit visit to a supported full .b32.i2p address, before the first Start confirmation, pURL automatically establishes empty naming generation 1 only when storage is positively NEVER_INITIALIZED. Only the still-current explicit visit may admit this automatic write. Manual setup in I2P addresses explains that the empty local list trusts no name and makes no connection, and requires explicit acceptance of that exact empty candidate. Cancellation or loss of the initiating owner before admission commits nothing. Both paths require authenticated retirement of any old I2P ownership before mutation. Under the exclusive writer, recheck NEVER_INITIALIZED and atomically commit only empty generation 1 once. Never reset, replace or delete existing or damaged state. Do not retry or rebase a stale or uncertain write automatically. Continue only after actual writer release and either durable commit or an explicit authoritative refresh proving current PRESENT state. Setup grants no identity, trust, connection or routing permission. Discard prior authorization and require fresh explicit confirmation under B-1, preserving all identity, network, timing, eligibility and Load rules. Recreation, process restart, background return and recovery never initiate setup or replay a visit. Closing after admission does not undo or repeat the write. Readable names still require individually accepted mappings.
 
 Provide a local Add mapping screen showing exact ASCII name, full Destination,
 derived standard b32/fingerprint and user-entered provenance. A pasted mapping is
@@ -1212,7 +1232,10 @@ requester and resolution authority, a foreground viewer on a validated,
 unmetered and unsuspended default network, and an available worker and proxy
 reservation. Report Ready only after verifying the current worker and listener,
 successful proxy application, and the viewer’s matching renderer lease.
-Require explicit Load before destination queries or traffic. On failure, close
+Before destination queries or traffic, require either explicit Load or B-1’s
+still-current, explicitly confirmed one-use Connect and open grant. Both
+require the original worker’s Load acknowledgement and activation on the
+matching renderer. On failure, close
 admission without fallback or replay and explain the reason.
 
 Gate native Forms and script networking by runtime capability while preserving
@@ -1264,6 +1287,10 @@ Save is activated. Validation, URL identity, atomic storage, draft retention and
 route ownership are unchanged. Save updates the existing last-save timestamp only
 on success.
 
+New or changed Saved URLs are limited to 2,048 UTF-8 bytes on Save only. At the limit, indicate the URL still fits. Above it, explain why Save is refused and retain the full draft. Preserve existing links, Copy, Visit and backup compatibility. Warn about a blocked backup only above D-3’s 16,384-byte URL limit.
+
+Require a nonblank name on creation or name change. Limit new or changed names to 200 characters and topics to 60 characters, counting Unicode code points. Preserve longer saved names and topics behind bounded previews until explicitly replaced. Limit new or changed notes to 2,048 UTF‑8 bytes. Reject an edit or paste that would exceed the limit before replacing the current text. Explain the limit without truncating the draft. Preserve existing longer notes and allow shortening them in steps. Keep D‑3 backup and import compatibility unchanged. Refuse an invalid save without losing the draft. Preserve unchanged legacy fields and identify any that prevent full export.
+
 Derive hidden-network Visit routing from the visible validated URL host without
 changing its saved identity. Saving/importing/copying bookmark URLs remains local
 and does not start a router. Preserve schema, transfer version, exact fields,
@@ -1287,11 +1314,17 @@ network requests, opens no bookmarked destinations, and adds no synchronization
 service for these actions. A selected document provider remains outside pURL's
 network control; this is not an all-process offline guarantee.
 
-Export produces version-1 `purl-address-book` UTF-8 JSON containing every saved
+By default, export produces version-1 `purl-address-book` UTF-8 JSON containing every saved
 record's exact URL, name, optional topic and description, and signed 64-bit
 millisecond timestamp. It preserves Unicode, null versus empty optional values,
 URL identity and timestamps without cleaning, normalization or silent truncation.
-An unsupported or oversized full export fails before destination writing.
+If any saved URLs exceed 16,384 UTF-8 bytes, identify those links and show
+included and omitted counts before destination selection. Allow cancellation
+without writing, or abandon export to edit an individually rechecked link.
+Only explicit consent for this snapshot may omit those whole records, and only
+when at least one record remains. Preserve originals, never remember consent,
+and report included and omitted counts on success. Other unsupported or
+oversized exports still fail before destination writing.
 Legacy-invalid URL/name values may be exported unchanged with an explanation
 that they cannot be admitted as new bookmarks. The export is readable JSON.
 

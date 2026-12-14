@@ -330,8 +330,13 @@ public final class I2pArchiveDeviceTest {
                         assertEquals("The child makes no requests before explicit Start", 0, childRequests.get());
                         assertTrue(child.findViewById(R.id.i2p_visit_start).isEnabled());
                         assertTrue(child.findViewById(R.id.i2p_visit_start).performClick());
+                        return null;
+                    });
+                    await(() -> I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(child, "confirmation") != null),
+                            5000, "Child identity observation");
+                    I2pLifetimeDeviceTest.main(() -> {
                         final var confirmation = (AlertDialog) I2pBrowsingDeviceTest.field(child, "confirmation"); assertNotNull(confirmation);
-                        ((CheckBox) confirmation.findViewById(R.id.i2p_first_identity_consent)).setChecked(firstIdentity);
+                        I2pBrowsingDeviceTest.consent(confirmation, firstIdentity);
                         assertTrue(confirmation.getButton(AlertDialog.BUTTON_POSITIVE).performClick()); return null;
                     });
                     await(() -> I2pLifetimeDeviceTest.main(() -> {

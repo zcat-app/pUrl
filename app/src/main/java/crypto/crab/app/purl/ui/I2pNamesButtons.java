@@ -10,7 +10,7 @@ import com.google.android.material.button.MaterialButton;
 import crypto.crab.app.purl.R;
 
 /**
- * Button looks of the I2P trusted-names screen only. Every look is expressed through MaterialButton's own tint, stroke, text and icon
+ * Button looks for I2P trusted names and the matching Zorro Visit actions. Every look is expressed through MaterialButton's own tint, stroke, text and icon
  * properties and (Zorro's dashed disabled boundary) the view foreground; {@code setBackground*} is never called, so MaterialButton keeps
  * managing its background and an enabled button always paints its own style colours. The enabled flag, id and click listener stay with
  * the Activity (which calls these after every {@code setEnabled}); this is appearance only.

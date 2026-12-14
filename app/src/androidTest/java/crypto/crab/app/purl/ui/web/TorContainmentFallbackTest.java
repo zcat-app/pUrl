@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.webkit.WebView;
 import android.widget.TextView;
@@ -26,6 +27,7 @@ import org.junit.runner.RunWith;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -52,7 +54,11 @@ public class TorContainmentFallbackTest {
     private static final String URL = "https://purl.invalid/tor-page";
     private static final InetSocketAddress ENDPOINT = new InetSocketAddress("127.0.0.1", 19050);
     private static final String HTML = "<!doctype html><html><head><title>tor-page</title>"
-            + "<link rel='icon' href='data:,'></head><body>Tor page</body></html>";
+            // WebView 83 requested /favicon.ico with an empty data URI. Use a valid
+            // transparent 16x16 PNG to keep the network receipt assertions exact.
+            + "<link rel='icon' type='image/png' sizes='16x16' href='data:image/png;base64,"
+            + "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAEklEQVR4nGNgGAWjYBSMAggAAAQQAAFVN1rQAAAAAElFTkSuQmCC"
+            + "'></head><body>Tor page</body></html>";
 
     private Context context;
     private boolean oldTor, oldJs;
@@ -63,6 +69,7 @@ public class TorContainmentFallbackTest {
     private WebView competingOwner;
     private final AtomicBoolean cleanupRechecked = new AtomicBoolean();
     private final AtomicInteger requests = new AtomicInteger();
+    private volatile CountDownLatch heldPage;
     private final AtomicInteger mainRequests = new AtomicInteger();
     private final java.util.concurrent.ConcurrentLinkedQueue<String> observedRequests = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
@@ -75,7 +82,18 @@ public class TorContainmentFallbackTest {
         final OkHttpClient client = new OkHttpClient.Builder().addInterceptor(chain -> {
             observedRequests.add(chain.request().method() + " " + chain.request().url().encodedPath());
             requests.incrementAndGet();
-            if ("GET".equals(chain.request().method()) && URL.equals(chain.request().url().toString())) mainRequests.incrementAndGet();
+            if ("GET".equals(chain.request().method()) && URL.equals(chain.request().url().toString())) {
+                final var gate = heldPage;
+                mainRequests.incrementAndGet();
+                if (gate != null) {
+                    try {
+                        if (!gate.await(50, TimeUnit.SECONDS)) throw new java.io.IOException("Held page deadline");
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new java.io.IOException(interrupted);
+                    }
+                }
+            }
             return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                     .header("Content-Type", "text/html; charset=UTF-8").header("Cache-Control", "no-store")
                     .body(ResponseBody.create(MediaType.parse("text/html"), HTML)).build();
@@ -255,6 +273,144 @@ public class TorContainmentFallbackTest {
         throw new AssertionError(what + " did not happen within10000ms; state=" + actual.get());
     }
 
+    @Test public void tappedTorLinkAndRedirectKeepTheOriginalRendererAndWaitAction() throws Exception {
+        // Use the owned TLS origin so the response passes through the production redirect adapter.
+        tor.close();
+        tor = null;
+        final var release = new CountDownLatch(1);
+        final var held = new AtomicBoolean();
+        final var trace = new TorRedirectTrace();
+        try (var origin = new ArchivePolicyFixture(trace);
+             var socks = new ViewerOwnedSocksFixture(origin.url("/"),
+                     (host, port) -> trace.event("refused non-owned target port=" + port), trace)) {
+            origin.html("/tor-page", HTML.replace("Tor page", "<a href='/linked' "
+                    + "style='display:block;height:100vh'>Tor page</a>"));
+            origin.html("/linked", "");
+            origin.html("/landed", HTML.replace("tor-page", "landed"));
+            tor = new TorFixtureController(socks.endpoint(), endpoint -> origin.client.newBuilder()
+                    .proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).followRedirects(true)
+                    .callTimeout(20, TimeUnit.SECONDS).addNetworkInterceptor(chain -> {
+                        final var path = chain.request().url().encodedPath();
+                        trace.event("adapter " + path + " client=" + chain.connection().socket().getLocalPort()
+                                + " proxy=" + chain.connection().route().proxy().type());
+                        final var response = chain.proceed(chain.request());
+                        if (path.equals("/linked"))
+                            return response.newBuilder().code(302).message("Found").header("Location", "/landed").build();
+                        if (path.equals("/landed")) {
+                            held.set(true);
+                            try {
+                                if (!release.await(15, TimeUnit.SECONDS)) throw new java.io.IOException("Held redirect");
+                            } catch (InterruptedException interrupted) {
+                                Thread.currentThread().interrupt();
+                                throw new java.io.IOException(interrupted);
+                            }
+                        }
+                        return response;
+                    }).build());
+            try (var scenario = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
+                    .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, origin.url("/tor-page")));
+                 var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+                await(scenario, a -> web(a) != null && web(a).isShown() && web(a).getContentHeight() > 0
+                        && "tor-page".equals(web(a).getTitle()) && !a.viewerPageLoading(), "Initial linked Tor page");
+                final var original = new AtomicReference<WebView>();
+                final var bounds = new android.graphics.Rect();
+                try {
+                    BoundedActivityAction.onActivity(scenario, a -> {
+                        original.set(web(a));
+                        assertTrue(web(a).getGlobalVisibleRect(bounds));
+                    });
+                    trace.event("tap");
+                    final long down = SystemClock.uptimeMillis();
+                    for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                        final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                                bounds.centerX(), bounds.centerY(), 0);
+                        event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                        try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event); }
+                        finally { event.recycle(); }
+                        SystemClock.sleep(60);
+                    }
+                    await(scenario, a -> held.get() && pageWaitShown(a, R.string.viewer_opening, "127.0.0.1")
+                            && web(a) == original.get(), "Redirect held with original page visible");
+                } finally {
+                    trace.event("release redirect");
+                    release.countDown();
+                }
+                await(scenario, a -> web(a) == original.get() && origin.url("/landed").equals(web(a).getUrl())
+                        && "landed".equals(web(a).getTitle()) && !a.viewerPageLoading()
+                        && !a.findViewById(R.id.viewer_slow_load).isShown(), "Redirect target completed");
+                trace.event("landed complete");
+                final var expected = java.util.List.of("GET /tor-page", "GET /linked", "GET /landed");
+                try {
+                    assertEquals(expected, origin.receipts());
+                    assertEquals(3, socks.connects.get());
+                    trace.assertRelayed(expected);
+                    origin.healthy();
+                    socks.healthy();
+                } catch (AssertionError mismatch) {
+                    // Preserve the original failure. Allow one TLS read timeout for late request diagnostics.
+                    trace.event("assertion failed");
+                    throw new AssertionError(mismatch.getMessage() + " " + trace.describeAfterDrain(), mismatch);
+                }
+            }
+        }
+    }
+
+    @Test public void heldTorPageKeepsOneStopActionThroughSlowWaitAndCancellation() throws Exception {
+        try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> mainRequests.get() == 1 && web(a) != null && web(a).isShown()
+                    && "tor-page".equals(web(a).getTitle()) && !a.viewerPageLoading()
+                    && a.getString(R.string.reload).contentEquals(((TextView) a.findViewById(R.id.action_reload_label)).getText()),
+                    "Initial Tor page");
+            final var release = new CountDownLatch(1);
+            heldPage = release;
+            try {
+                BoundedActivityAction.onActivity(scenario, a -> a.restCalls(true));
+                await(scenario, a -> mainRequests.get() == 2 && pageWaitShown(a, R.string.viewer_opening),
+                        "The replacement load keeps the page and its Stop action visible");
+                final var original = new AtomicReference<View>();
+                BoundedActivityAction.onActivity(scenario, a -> original.set(a.findViewById(R.id.viewer_cancel_loading)));
+                await(scenario, a -> pageWaitShown(a, R.string.viewer_slow_load),
+                        "A long wait changes the sentence on the current page", 35000);
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    assertSame(original.get(), a.findViewById(R.id.viewer_cancel_loading));
+                    assertTrue(original.get().performClick());
+                });
+            } finally {
+                heldPage = null;
+                release.countDown();
+            }
+            await(scenario, a -> !a.viewerPageLoading() && !a.findViewById(R.id.viewer_slow_load).isShown()
+                    && a.findViewById(R.id.tor_load_page).isEnabled() && a.findViewById(R.id.tor_load_page).isShown(),
+                    "Page cancellation returns to explicit Load on the same route");
+            BoundedActivityAction.onActivity(scenario, a -> assertTrue(reloadDockNamed(a)));
+            assertEquals("Cancellation does not replay", 2, mainRequests.get());
+        }
+    }
+
+    private static boolean reloadDockNamed(WebActivity activity) {
+        final TextView label = activity.findViewById(R.id.action_reload_label);
+        final View dock = activity.findViewById(R.id.action_reload);
+        return activity.getString(R.string.nym_viewer_reload).contentEquals(label.getText())
+                && activity.getString(R.string.nym_viewer_reload_description).contentEquals(dock.getContentDescription());
+    }
+
+    private static boolean pageWaitShown(WebActivity activity, int message) {
+        return pageWaitShown(activity, message, "purl.invalid");
+    }
+
+    private static boolean pageWaitShown(WebActivity activity, int message, String host) {
+        final TextView note = activity.findViewById(R.id.viewer_slow_load_note);
+        final TextView stop = activity.findViewById(R.id.viewer_cancel_loading);
+        return activity.viewerPageLoading() && web(activity).isShown() && reloadDockNamed(activity)
+                && activity.findViewById(R.id.activity_web_view_loading).isShown()
+                && note.isShown() && host.contentEquals(note.getText())
+                && activity.getString(message).contentEquals(((TextView) activity.findViewById(R.id.viewer_wait_phase)).getText())
+                && activity.findViewById(R.id.viewer_wait_elapsed).isShown()
+                && stop.isShown() && activity.getString(R.string.viewer_stop_loading).contentEquals(stop.getText())
+                && stop.getGlobalVisibleRect(new android.graphics.Rect())
+                && !activity.findViewById(R.id.tor_load_page).isShown();
+    }
+
     /** An explicit Load waiting for the route must clear on pause without replay after resume. */
     @Test public void explicitLoadWaitingForTheRouteIsCancelledByPause() throws Exception {
         try (final var scenario = launch(); final var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
@@ -309,6 +465,7 @@ public class TorContainmentFallbackTest {
 
     @Test public void retryWhileBrokerRetiresRechecksLateStopReceiptWithoutReplay() throws Exception {
         final var releaseFirstReceipt = new java.util.concurrent.CountDownLatch(1);
+        final var stopPending = new AtomicBoolean();
         final var firstStopEntered = new java.util.concurrent.CountDownLatch(1);
         final var attempts = new AtomicInteger();
         final var factories = new AtomicInteger();
@@ -331,10 +488,15 @@ public class TorContainmentFallbackTest {
                         @Override public void close() { broker.close(); }
                         @Override public boolean awaitStopped(long timeoutMs) throws InterruptedException {
                             if (attempts.incrementAndGet() != 1) return broker.awaitStopped(timeoutMs);
-                            firstStopEntered.countDown();
-                            if (!releaseFirstReceipt.await(8, java.util.concurrent.TimeUnit.SECONDS))
-                                throw new IllegalStateException("Timed out waiting for the actual Retry click");
-                            return false;
+                            stopPending.set(true);
+                            try {
+                                firstStopEntered.countDown();
+                                if (!releaseFirstReceipt.await(8, java.util.concurrent.TimeUnit.SECONDS))
+                                    throw new IllegalStateException("Timed out waiting for the actual Retry click");
+                                return false;
+                            } finally {
+                                stopPending.set(false);
+                            }
                         }
                     };
                 }, 250);
@@ -347,12 +509,15 @@ public class TorContainmentFallbackTest {
                 assertEquals(java.util.List.of("GET /tor-page"), java.util.List.copyOf(observedRequests));
                 tor.markUnavailable();
                 assertTrue("Original broker stop check is held", firstStopEntered.await(5, java.util.concurrent.TimeUnit.SECONDS));
+                tor.awaitProbeRetirementForBrokerRetry();
+                assertTrue("Original stop still pending before recovery", stopPending.get());
                 tor.recover();
                 await(scenario, a -> !a.hasRendererForTests() && a.findViewById(R.id.tor_retry).isShown()
                         && coordinator.availability() == NativeFormProxyCoordinator.Availability.RETIRING,
                         "Retry offered while the exact stop receipt remains pending");
                 BoundedActivityAction.onActivity(scenario, a -> {
                     assertEquals(NativeFormProxyCoordinator.Availability.RETIRING, coordinator.availability());
+                    assertTrue("Original stop still pending at Retry", stopPending.get());
                     assertTrue(a.findViewById(R.id.tor_retry).performClick());
                     assertEquals(1, factories.get());
                     assertFalse(a.hasRendererForTests());

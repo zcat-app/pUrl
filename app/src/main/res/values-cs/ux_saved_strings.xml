@@ -10,6 +10,6 @@
     <string name="ux_saved_copy">Kopírovat</string>
     <string name="ux_saved_edit_existing">Upravit uložený</string>
     <string name="ux_saved_edit_existing_description">Upravit uložený odkaz s touto URL</string>
-    <string name="ux_saved_transfer_notice">Čitelný JSON se všemi uloženými odkazy. pURL žádá místní úložiště; poskytovatel souborů může využít internet. Žádný uložený web se neotevře.</string>
+    <string name="ux_saved_transfer_notice">Čitelný JSON s uloženými odkazy. pURL žádá místní úložiště; poskytovatel souborů může využít internet. Žádný uložený web se neotevře.</string>
     <string name="ux_saved_field_requirements">Název a URL jsou povinné. Téma je nepovinné.</string>
 </resources>

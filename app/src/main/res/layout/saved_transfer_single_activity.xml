@@ -25,7 +25,7 @@
             <TextView style="@style/B.Text.TitleSmall" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/saved_ui_file" />
             <ImageButton android:id="@id/saved_transfer_help" android:layout_width="48dp" android:layout_height="48dp" android:contentDescription="@string/saved_ui_file" android:src="@drawable/debugger_help" android:padding="15dp" android:background="@drawable/b_clean_help_background" app:tint="?attr/purlPrimary" />
           </LinearLayout>
-          <TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/saved_ui_all_links" android:layout_marginTop="8dp" android:layout_marginBottom="12dp" />
+          <TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/saved_export_scope" android:text="@string/saved_ui_all_links" android:layout_marginTop="8dp" android:layout_marginBottom="12dp" />
           <TextView style="@style/B.Text.Body" android:id="@+id/transfer_destination_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="purl-bookmarks.json" android:textDirection="ltr" />
           <com.google.android.material.button.MaterialButton style="@style/B.Btn.Filled" android:id="@+id/transfer_destination" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="12dp" android:gravity="center" android:text="@string/saved_ui_save" app:icon="@null" />
         </LinearLayout>

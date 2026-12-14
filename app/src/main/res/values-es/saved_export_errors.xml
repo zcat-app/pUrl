@@ -1,0 +1,22 @@
+<resources>
+    <string name="saved_export_error_heading">Error. %1$s</string>
+    <string name="saved_export_field">«%1$s». Acorta «%2$s» a un máximo de %3$,d bytes en UTF-8. No se exportó ningún archivo.</string>
+    <string name="saved_export_unicode">«%1$s». Corrige el texto no válido de «%2$s». No se exportó ningún archivo.</string>
+    <string name="saved_export_rows">El límite de exportación es de %1$d enlaces. No se exportó ningún archivo.</string>
+    <string name="saved_export_size">La exportación completa supera los %1$d MiB. No se exportó ningún archivo.</string>
+    <string name="saved_export_stage">Comprueba el espacio libre del dispositivo y vuelve a intentarlo. No se exportó ningún archivo.</string>
+    <string name="saved_export_long_one">Enlace demasiado largo</string>
+    <string name="saved_export_long">Enlaces demasiado largos</string>
+    <string name="saved_export_review_one">Esta URL supera el límite de exportación de %1$,d bytes. Omítela solo en este archivo o edítala y vuelve a exportar. La exportación no cambia los enlaces guardados.</string>
+    <string name="saved_export_review">Estas URL superan el límite de exportación de %1$,d bytes. Omítelas solo en este archivo o edita un enlace y vuelve a exportar. La exportación no cambia los enlaces guardados.</string>
+    <string name="saved_export_empty_one">La única URL guardada supera el límite de %1$,d bytes. No hay nada que exportar. Edita el enlace e inténtalo de nuevo.</string>
+    <string name="saved_export_empty">Todas las URL superan el límite de %1$,d bytes. No hay nada que exportar. Edita un enlace e inténtalo de nuevo.</string>
+    <string name="saved_export_counts">Incluidos: %1$d · Omitidos: %2$d</string>
+    <string name="saved_export_edit">Editar enlace</string>
+    <string name="saved_export_unnamed">Enlace sin título</string>
+    <string name="saved_export_contents">El archivo conserva la URL, el nombre, el tema, la descripción y la fecha de cada enlace incluido.</string>
+    <plurals name="saved_export_without">
+        <item quantity="one">Exportar sin %1$d enlace</item>
+        <item quantity="other">Exportar sin %1$d enlaces</item>
+    </plurals>
+</resources>

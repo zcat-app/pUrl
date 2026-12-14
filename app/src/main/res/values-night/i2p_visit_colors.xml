@@ -3,4 +3,8 @@
     <color name="i2p_visit_off">#FFB4AB</color>
     <color name="i2p_visit_pending">#F3BC66</color>
     <color name="i2p_visit_ready">#9BD1A7</color>
+    <color name="i2p_zorro_off">#FFAE90</color>
+    <color name="i2p_zorro_pending">#F2C866</color>
+    <color name="i2p_zorro_ready">#8AD9B3</color>
+    <color name="i2p_zorro_neutral">#D0C2AA</color>
 </resources>

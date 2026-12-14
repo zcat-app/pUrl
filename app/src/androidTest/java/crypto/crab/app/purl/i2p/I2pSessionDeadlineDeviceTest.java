@@ -146,6 +146,9 @@ public final class I2pSessionDeadlineDeviceTest {
                 // A new Start still requires its own confirmation; Cancel does
                 // not create a replacement generation or replay any request.
                 a.findViewById(R.id.i2p_visit_start).performClick();
+            });
+            I2pBrowsingDeviceTest.awaitConfirmation(scenario);
+            BoundedActivityAction.onActivity(scenario, a -> {
                 final var dialog = (AlertDialog) I2pBrowsingDeviceTest.field(a, "confirmation"); assertNotNull(dialog);
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
                 assertSame(p, I2pBrowsingDeviceTest.preparation(a)); empty(a);

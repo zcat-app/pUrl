@@ -2468,8 +2468,9 @@ public class WebActivity extends WebViewExportActivity {
                             if (ticket == null) return failedRequest(R.string.web_redirect_unsupported);
                             retained = true;
                             queueRedirectHandoff(view, ticket, saved);
-                            // Destination bytes must never render beneath the original URL.
-                            return new WebResourceResponse("text/plain", "UTF-8", 200, "OK",
+                            // Keep the current document until the handoff. An empty 200 can commit
+                            // the initiating URL to history and trigger a favicon request.
+                            return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content",
                                     Map.of("Cache-Control", "no-store"), new ByteArrayInputStream(new byte[0]));
                         }
                         final var result = new WebResourceResponse(contentType.mimeType, contentType.charset, response.code(),

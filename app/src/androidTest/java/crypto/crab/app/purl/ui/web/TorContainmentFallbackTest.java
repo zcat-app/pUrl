@@ -348,6 +348,13 @@ public class TorContainmentFallbackTest {
                     assertEquals(expected, origin.receipts());
                     assertEquals(3, socks.connects.get());
                     trace.assertRelayed(expected);
+                    BoundedActivityAction.onActivity(scenario, a -> {
+                        final var history = web(a).copyBackForwardList();
+                        assertEquals(2, history.getSize());
+                        assertEquals(1, history.getCurrentIndex());
+                        assertEquals(origin.url("/tor-page"), history.getItemAtIndex(0).getUrl());
+                        assertEquals(origin.url("/landed"), history.getCurrentItem().getUrl());
+                    });
                     origin.healthy();
                     socks.healthy();
                 } catch (AssertionError mismatch) {

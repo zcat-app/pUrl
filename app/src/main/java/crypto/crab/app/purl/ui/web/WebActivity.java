@@ -60,6 +60,9 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.lang.ref.WeakReference;
 import java.util.function.Consumer;
 
@@ -228,9 +231,11 @@ public class WebActivity extends WebViewExportActivity {
             return route.client();
         }
         if (tor) return requireRendererTransport(owner).client();
-        if (owner == null || owner.directClient == null || owner.lease == null || !owner.lease.isCurrent())
+        final var client = owner == null ? null : owner.directClient;
+        if (client == null || owner.retired || owner.lease == null || !owner.lease.isCurrent()
+                || client != owner.directClient)
             throw new IOException("Direct renderer unavailable");
-        return owner.directClient;
+        return client;
     }
     private static final String DEFAULT_URL = "https://check.torproject.org";
     private View addAddress;
@@ -539,6 +544,15 @@ public class WebActivity extends WebViewExportActivity {
     private static final String STATE_ARCHIVE_SUSPENDED = "archive.rendererSuspended";
     private static final String STATE_ARCHIVE_FORM_BLOCKED = "archive.formBlocked";
 
+    // TLS close_notify can write to the network. Only idle-pool cleanup is asynchronous.
+    // On saturation, detached pools retain OkHttp's own idle expiry. Never run on the caller.
+    private static final ThreadPoolExecutor DIRECT_POOL_CLEANUP = new ThreadPoolExecutor(
+            0, 1, 15, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16), action -> {
+                final var thread = new Thread(action, "purl-direct-pool-cleanup");
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.DiscardPolicy());
+
     /** No Activity escapes through snapshot retention. Each actual WebView owns fresh request state. */
     private final class Renderer {
         final long generation = ++rendererGeneration;
@@ -560,6 +574,13 @@ public class WebActivity extends WebViewExportActivity {
             this.view = view;
             refreshCapabilities();
             matcher = new AppRequestMatcher(() -> { if (renderer == this && !retired) onCaptureUnavailable(); });
+        }
+
+        void detachDirectClient() {
+            final var detached = directClient;
+            directClient = null;
+            // DirectDnsVisit gives each client a private pool but the dispatcher can be shared.
+            if (detached != null) DIRECT_POOL_CLEANUP.execute(detached.connectionPool()::evictAll);
         }
 
         boolean refreshCapabilities() {
@@ -689,10 +710,7 @@ public class WebActivity extends WebViewExportActivity {
         nativeFormsProxy.cancelPending(expected.view);
         expected.matcher.clear(); captureEpoch.incrementAndGet();
         expected.handoffs.close(); expected.scope.close(); expected.cookies.destroy();
-        if (expected.directClient != null) {
-            expected.directClient.connectionPool().evictAll();
-            expected.directClient = null;
-        }
+        expected.detachDirectClient();
         if (isNymViewer() && renderer == expected) {
             expected.page.reset();
             if (nymViewerLayout != null) nymViewerLayout.showScriptsWithoutRenderer();
@@ -3052,7 +3070,7 @@ public class WebActivity extends WebViewExportActivity {
                         owner.transport = ready;
                     }
                     if (identity.policy() == NativeRouteIdentity.Policy.DIRECT_HTTP) {
-                        if (owner.directClient != null) owner.directClient.connectionPool().evictAll();
+                        owner.detachDirectClient();
                         owner.directClient = directVisit.client(lease);
                     }
                     owner.lease = lease; nativeFormsEndpoint = lease.endpoint(); nativeFormsReady = true;

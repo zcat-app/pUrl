@@ -36,22 +36,36 @@ public final class RedirectTimingHandoffDeviceTest {
         final boolean oldTor=SharedPreferencesUtils.isAppUseTor(context), oldJs=SharedPreferencesUtils.isAppUseJavascript(context), oldSafe=SharedPreferencesUtils.isAppUseSafeBrowsing(context);
         final Field clientField=TorUtils.class.getDeclaredField("httpClientNoTor"); clientField.setAccessible(true);
         final var previous=(OkHttpClient)clientField.get(null);
-        final var bootstrap=new OkHttpClient.Builder().addInterceptor(chain -> new Response.Builder()
-                .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-                .header("Content-Type","text/html; charset=UTF-8").header("Cache-Control","no-store")
-                .body(ResponseBody.create("<!doctype html><title>timing-bootstrap</title><link rel='icon' href='data:,'>",MediaType.get("text/html"))).build()).build();
-        try {
+        try (final var fixture = new RedirectTimingFixture(replace)) {
             SharedPreferencesUtils.setAppUseTor(context,false); SharedPreferencesUtils.setAppUseJavascript(context,false); SharedPreferencesUtils.setAppUseSafeBrowsing(context,false);
-            clientField.set(null,bootstrap);
-            try (final var fixture=new RedirectTimingFixture(replace);
-                 final ActivityScenario<WebActivity> scenario=ActivityScenario.launch(new Intent(context,WebActivity.class)
+            // Direct snapshots the client at launch. Only the initial document is synthetic.
+            // OkHttp creates the listener before interceptors run, so identify that same Call here.
+            final var bootstrap = new AtomicReference<Call>();
+            final var client = fixture.client.newBuilder()
+                    .eventListenerFactory(call -> {
+                        if (bootstrap.compareAndSet(null, call)) {
+                            assertEquals("GET", call.request().method());
+                            assertEquals(RedirectTimingFixture.ORIGIN + "/start", call.request().url().toString());
+                            return EventListener.NONE;
+                        }
+                        return fixture.client.eventListenerFactory().create(call);
+                    })
+                    .addInterceptor(chain -> {
+                        if (chain.call() != bootstrap.get()) return chain.proceed(chain.request());
+                        return new Response.Builder()
+                                .request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                                .header("Content-Type","text/html; charset=UTF-8").header("Cache-Control","no-store")
+                                .body(ResponseBody.create("<!doctype html><title>timing-bootstrap</title><link rel='icon' href='data:,'>",MediaType.get("text/html"))).build();
+                    }).build();
+            clientField.set(null, client);
+            try (final ActivityScenario<WebActivity> scenario=ActivityScenario.launch(new Intent(context,WebActivity.class)
                          .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW,RedirectTimingFixture.ORIGIN+"/start"));
                  final var finish=BoundedActivityAction.finishBeforeClose(scenario)) {
                 await(scenario, a -> {
                     final WebView view = a.findViewById(R.id.activity_web_view);
                     return view != null && "timing-bootstrap".equals(view.getTitle());
                 }, "Initial controlled document");
-                clientField.set(null,fixture.client);
+                assertNull("Only explicit reload may start the timing fixture", fixture.original.get());
                 BoundedActivityAction.onActivity(scenario,a -> { if(a.findViewById(R.id.advanced_layout).getVisibility()!=View.VISIBLE)assertTrue(a.findViewById(R.id.advanced).performClick()); });
                 click(scenario,R.id.enable_debug_switch); click(scenario,R.id.action_reload_command);
                 final var requestId=new AtomicReference<Long>();
@@ -87,7 +101,7 @@ public final class RedirectTimingHandoffDeviceTest {
                         +",original_call=true,original_debugger_request=true,final_inspected=true,retained_no_refetch=true");
             }
         } finally {
-            clientField.set(null,previous); bootstrap.connectionPool().evictAll(); bootstrap.dispatcher().executorService().shutdownNow();
+            clientField.set(null,previous);
             SharedPreferencesUtils.setAppUseTor(context,oldTor); SharedPreferencesUtils.setAppUseJavascript(context,oldJs); SharedPreferencesUtils.setAppUseSafeBrowsing(context,oldSafe);
         }
     }

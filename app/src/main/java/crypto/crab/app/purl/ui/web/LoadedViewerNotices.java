@@ -55,7 +55,7 @@ final class LoadedViewerNotices {
         i2pWarning = route == ViewerRoute.I2P ? i2pWarning(root.getContext(), zorro, openI2pPrivacy) : null;
     }
 
-    void showLookupFailure(TextView action) {
+    void showLookupFailure(TextView action, int message) {
         if (lookupFailure == null) {
             var context = root.getContext();
             var card = new LinearLayout(context);
@@ -69,7 +69,7 @@ final class LoadedViewerNotices {
             text.setTextColor(context.getColor(zorro ? R.color.e_on_bubble : R.color.b_on_warn_container));
             text.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             text.setPadding(0, 0, 0, dp(8));
-            text.setText(R.string.web_dns_lookup_failed);
+            text.setText(message);
             action.setId(R.id.web_dns_failure_action);
             card.addView(text, MATCH_PARENT, WRAP_CONTENT);
             card.addView(action, MATCH_PARENT, WRAP_CONTENT);
@@ -77,6 +77,7 @@ final class LoadedViewerNotices {
             lookupFailure = new Notice(card, R.id.web_dns_failure_message, R.string.web_dns_title, true,
                     R.id.web_dns_failure_action);
         } else {
+            lookupFailure.view.<TextView>findViewById(R.id.web_dns_failure_message).setText(message);
             lookupFailure.view.setVisibility(View.VISIBLE);
         }
         lookupFailure.place(isCollapsed(), 0);

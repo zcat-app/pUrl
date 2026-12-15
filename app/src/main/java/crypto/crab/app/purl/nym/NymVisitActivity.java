@@ -258,7 +258,10 @@ public final class NymVisitActivity extends WebActivity {
         }
         network.addView(WebDnsPicker.action(this, WebDnsEditor.Scope.NYM, () -> null, () -> {
             if (pendingStart != pending || confirmation == null || !foreground || isFinishing()
-                    || !pending.destination().equals(viewerDestinationUrl())) return;
+                    || !pending.destination().equals(viewerDestinationUrl())) {
+                if (foreground && !isFinishing()) onWebDnsSaved();
+                return;
+            }
             var prior = confirmation;
             confirmation = null;
             prior.dismiss();
@@ -439,6 +442,8 @@ public final class NymVisitActivity extends WebActivity {
             switch (controller.state()) {
                 case WORKER_READY -> { if (foreground) prepareNymRenderer(); }
                 case STOPPING, STOPPED, RETIREMENT_UNPROVED -> {
+                    if (controller.state() == NymVisitController.State.STOPPED)
+                        dns = WebDnsPreferences.from(this).read();
                     clearLookupFailure();
                     initialOpen = null;
                     arming = false;
@@ -628,7 +633,7 @@ public final class NymVisitActivity extends WebActivity {
     @Override protected void onWebDnsSaved() {
         if (activeNymDns() != null || pendingStart != null) return;
         dns = WebDnsPreferences.from(this).read();
-        refreshNymStatus();
+        render();
     }
 
     @Override protected String nymResolverSummary() {

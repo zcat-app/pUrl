@@ -49,6 +49,8 @@
     <string name="web_dns_recovery">If a lookup fails, edit custom DNS or choose a preset for a new visit. The request won’t be repeated automatically.</string>
     <string name="web_dns_expanded">Expanded</string>
     <string name="web_dns_collapsed">Collapsed</string>
+    <string name="web_dns_proxy_destination">Android’s proxy settings prevent a direct connection to this site. Check the proxy settings before opening a new visit. The request won’t repeat automatically.</string>
+    <string name="web_dns_proxy_resolver">Android’s proxy settings prevent a direct connection to this DNS provider. Check the proxy settings or choose another provider for a new visit. The request won’t repeat automatically.</string>
     <string name="web_dns_lookup_failed">A name lookup failed during this visit. Edit custom DNS or choose a preset for a new visit. The request won’t be repeated automatically.</string>
     <string name="web_dns_https_error">Start the address with https:// and enter the provider’s public hostname.</string>
     <string name="web_dns_host_error">Enter the provider’s public hostname, without a final dot. Put the IP address in the next field.</string>

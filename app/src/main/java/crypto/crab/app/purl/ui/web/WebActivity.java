@@ -481,10 +481,12 @@ public class WebActivity extends WebViewExportActivity {
     private static final String STATE_DIRECT_ORIGINAL = "viewer.originalDirectDns";
     private DirectDnsVisit directVisit;
 
-    protected final void showLookupFailure() {
+    protected final void showLookupFailure() { showLookupFailure(R.string.web_dns_lookup_failed); }
+
+    final void showLookupFailure(int message) {
         if (loadedNotices == null || isImport) return;
         final var action = webDnsAction();
-        if (action != null) loadedNotices.showLookupFailure(action);
+        if (action != null) loadedNotices.showLookupFailure(action, message);
     }
 
     protected final void clearLookupFailure() {
@@ -1395,6 +1397,10 @@ public class WebActivity extends WebViewExportActivity {
     public void onResume() {
         super.onResume();
         resumed = true;
+        if (viewerRoute() == ViewerRoute.DIRECT && !isImport)
+            WebDnsPicker.resumeSave(this, WebDnsEditor.Scope.DIRECT, this::directDnsDescription, this::onWebDnsSaved);
+        else if (isNymViewer())
+            WebDnsPicker.resumeSave(this, WebDnsEditor.Scope.NYM, this::activeNymDns, this::onWebDnsSaved);
         routeAttemptAllowed = true;
         showOnionOverride();
         resumeViewerShell();
@@ -4070,7 +4076,9 @@ public class WebActivity extends WebViewExportActivity {
                         final boolean confirmed = initialLink != null && okHttpRequest.url().equals(hop.url());
                         if (!permitsViewerDestination(confirmed ? initialLink.original() : hop.url().toString(),
                                 confirmed ? initialLink : null)) throw new IOException("Destination refused");
-                        if (!withTor && !isI2pViewer() && !isNymViewer()) directVisit.checkHop(hop.url());
+                        if (!withTor && !isI2pViewer() && !isNymViewer())
+                            directVisit.checkHop(hop.url(), () -> currentRenderer(owner) && owner.lease == lease
+                                    && lease.isCurrent() && work.isCurrent());
                     },
                     () -> { checkRequestActive(work); if (!currentRenderer(owner) || owner.lease != lease || !lease.isCurrent()
                             || (ready != null && !ready.isCurrent()) || (isI2pViewer() && (i2p == null

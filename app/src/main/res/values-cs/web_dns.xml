@@ -34,6 +34,8 @@
     <string name="web_dns_recovery">Pokud překlad názvu selže, upravte vlastní DNS nebo zvolte předvolbu pro novou návštěvu. Požadavek se automaticky nezopakuje.</string>
     <string name="web_dns_expanded">Rozbaleno</string>
     <string name="web_dns_collapsed">Sbaleno</string>
+    <string name="web_dns_proxy_destination">Nastavení proxy v Androidu brání přímému připojení k tomuto webu. Před novou návštěvou zkontrolujte nastavení proxy. Požadavek se automaticky nezopakuje.</string>
+    <string name="web_dns_proxy_resolver">Nastavení proxy v Androidu brání přímému připojení k tomuto poskytovateli DNS. Zkontrolujte nastavení proxy nebo pro novou návštěvu zvolte jiného poskytovatele. Požadavek se automaticky nezopakuje.</string>
     <string name="web_dns_lookup_failed">Během návštěvy se nepodařilo přeložit název. Upravte vlastní DNS nebo zvolte předvolbu pro novou návštěvu. Požadavek se automaticky nezopakuje.</string>
     <string name="web_dns_https_error">Začněte adresu řetězcem https:// a zadejte veřejný název hostitele poskytovatele.</string>
     <string name="web_dns_host_error">Zadejte veřejný název hostitele poskytovatele bez tečky na konci. IP adresu vyplňte v dalším poli.</string>

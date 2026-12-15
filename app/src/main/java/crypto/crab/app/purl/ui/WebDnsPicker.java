@@ -29,6 +29,61 @@ public final class WebDnsPicker {
     private final AppearanceActivity host;
     private final SettingsSurfaces ui;
     private final WebDnsEditor editor;
+    private final Scope scope;
+
+    /** Only an explicit, in-flight Save survives recreation. No draft or result enters a Bundle. */
+    public static final class SaveState extends androidx.lifecycle.ViewModel {
+        private Pending pending;
+        @Override protected void onCleared() { pending = null; }
+    }
+
+    private static final class Pending {
+        final WebDnsEditor editor;
+        final Scope scope;
+        final Item item;
+        final String address, numeric;
+        Status result;
+        java.lang.ref.WeakReference<WebDnsPicker> owner;
+
+        Pending(WebDnsPicker picker, String address, String numeric) {
+            editor = picker.editor;
+            scope = picker.scope;
+            item = picker.selected;
+            this.address = address;
+            this.numeric = numeric;
+            owner = new java.lang.ref.WeakReference<>(picker);
+        }
+
+        void write(SaveState state) {
+            Status status;
+            try {
+                status = editor.save(item, address, numeric);
+            } catch (RuntimeException unavailable) {
+                status = Status.FAILED;
+            }
+            final var completed = status;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (state.pending != this) return;
+                result = completed;
+                var picker = owner.get();
+                if (picker != null) picker.deliver(state);
+            });
+        }
+    }
+
+    private static SaveState state(AppearanceActivity host) {
+        return new androidx.lifecycle.ViewModelProvider(host).get(SaveState.class);
+    }
+
+    /** Rebind only the local Save operation. Never restore a Start dialog or its callback. */
+    public static void resumeSave(AppearanceActivity host, Scope scope,
+                                  java.util.function.Supplier<String> active, Runnable saved) {
+        var pending = state(host).pending;
+        if (pending == null || pending.scope != scope || host.isFinishing()) return;
+        var current = pending.owner.get();
+        if (current != null && current.host == host && current.dialog.isShowing()) return;
+        new WebDnsPicker(host, scope, active.get(), saved, pending);
+    }
     private final Runnable saved;
     private final EnumMap<Item,RadioButton> options = new EnumMap<>(Item.class);
     private final Dialog dialog;
@@ -46,7 +101,12 @@ public final class WebDnsPicker {
     }
 
     public static Dialog show(AppearanceActivity host, Scope scope, String active, Runnable saved) {
-        return new WebDnsPicker(host, scope, active, saved).dialog;
+        var pending = state(host).pending;
+        if (pending != null) {
+            var current = pending.owner.get();
+            if (current != null && current.host == host && current.dialog.isShowing()) return current.dialog;
+        }
+        return new WebDnsPicker(host, scope, active, saved, pending).dialog;
     }
 
     static int title(Item item) {
@@ -73,13 +133,14 @@ public final class WebDnsPicker {
         };
     }
 
-    private WebDnsPicker(AppearanceActivity host, Scope scope, String active, Runnable saved) {
+    private WebDnsPicker(AppearanceActivity host, Scope scope, String active, Runnable saved, Pending pending) {
         this.host = host;
+        this.scope = scope;
         this.saved = saved;
-        ui = new SettingsSurfaces(host);
+        ui = new SettingsSurfaces(host, host.presentationPalette());
         errorInk = ui.dark ? android.graphics.Color.rgb(255, 171, 171) : android.graphics.Color.rgb(143, 12, 24);
-        editor = new WebDnsEditor(host, scope);
-        selected = editor.selected();
+        editor = pending == null ? new WebDnsEditor(host.getApplicationContext(), scope) : pending.editor;
+        selected = pending == null ? editor.selected() : pending.item;
         dialog = new Dialog(host);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setTitle(R.string.web_dns_title);
@@ -123,8 +184,8 @@ public final class WebDnsPicker {
         var custom = panel();
         option(custom, Item.CUSTOM, 0);
         paragraph(custom, R.string.web_dns_trust);
-        url = field(custom, R.string.web_dns_address, R.id.web_dns_address, editor.address());
-        ip = field(custom, R.string.web_dns_ip, R.id.web_dns_ip, editor.ip());
+        url = field(custom, R.string.web_dns_address, R.id.web_dns_address, pending == null ? editor.address() : pending.address);
+        ip = field(custom, R.string.web_dns_ip, R.id.web_dns_ip, pending == null ? editor.ip() : pending.numeric);
         paragraph(custom, R.string.web_dns_keep);
         section(body, custom, R.string.web_dns_advanced, R.id.web_dns_advanced, selected == Item.CUSTOM);
         error = ui.text("", 16, true, ui.ink);
@@ -164,13 +225,18 @@ public final class WebDnsPicker {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         window.setLayout(Math.min(host.getResources().getDisplayMetrics().widthPixels, ui.dp(720)), -1);
+        if (pending != null) {
+            pending.owner = new java.lang.ref.WeakReference<>(this);
+            lockForSave();
+        }
         var lifecycle = host.getLifecycle();
         var cleanup = new androidx.lifecycle.DefaultLifecycleObserver() {
+            @Override public void onResume(androidx.lifecycle.LifecycleOwner owner) { deliver(state(host)); }
             @Override public void onDestroy(androidx.lifecycle.LifecycleOwner owner) { dialog.dismiss(); }
         };
-        lifecycle.addObserver(cleanup);
         dialog.setOnDismissListener(d -> lifecycle.removeObserver(cleanup));
         ScreenCapturePolicy.showDialog(dialog, host);
+        lifecycle.addObserver(cleanup);
     }
 
     private void paragraph(LinearLayout parent, int text) {
@@ -365,37 +431,40 @@ public final class WebDnsPicker {
             return;
         }
         if (!editor.allowed(status)) { refuse(reason(status)); return; }
+        var state = state(host);
+        if (state.pending != null || !dialog.isShowing() || host.isDestroyed() || host.isFinishing()) return;
+        var pending = new Pending(this, address, numeric);
+        state.pending = pending;
+        lockForSave();
+        new Thread(() -> pending.write(state), "Web DNS preferences").start();
+    }
+
+    private void lockForSave() {
         dialog.setCancelable(false);
         scroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         disable(scroll);
         save.setEnabled(false);
         cancel.setEnabled(false);
-        new Thread(() -> {
-            var result = saveChoice(item, address, numeric);
-            host.runOnUiThread(() -> {
-                if (!dialog.isShowing() || host.isDestroyed() || host.isFinishing()) return;
-                if (result == Status.READY) {
-                    dialog.dismiss();
-                    saved.run();
-                    return;
-                }
-                dialog.setCancelable(true);
-                scroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
-                disabled.forEach(view -> view.setEnabled(true));
-                disabled.clear();
-                save.setEnabled(true);
-                cancel.setEnabled(true);
-                refuse(reason(result));
-            });
-        }, "Web DNS preferences").start();
     }
 
-    private Status saveChoice(Item item, String address, String numeric) {
-        try {
-            return editor.save(item, address, numeric);
-        } catch (RuntimeException unavailable) {
-            return Status.FAILED;
+    private void deliver(SaveState state) {
+        var pending = state.pending;
+        if (pending == null || pending.owner.get() != this || pending.result == null
+                || !dialog.isShowing() || host.isDestroyed() || host.isFinishing()
+                || !host.getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return;
+        state.pending = null;
+        if (pending.result == Status.READY) {
+            dialog.dismiss();
+            saved.run();
+            return;
         }
+        dialog.setCancelable(true);
+        scroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        disabled.forEach(view -> view.setEnabled(true));
+        disabled.clear();
+        save.setEnabled(true);
+        cancel.setEnabled(true);
+        refuse(reason(pending.result));
     }
 
     private final java.util.List<View> disabled = new java.util.ArrayList<>();

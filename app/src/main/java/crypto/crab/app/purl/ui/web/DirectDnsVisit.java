@@ -16,6 +16,7 @@ import java.net.UnknownHostException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
+import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.nym.WebDnsPreferences;
 import crypto.crab.app.purl.utils.TorUtils;
 import okhttp3.ConnectionPool;
@@ -25,21 +26,27 @@ import okhttp3.OkHttpClient;
 final class DirectDnsVisit {
     private final WebDnsPreferences.Direct snapshot;
     private final ConnectivityManager network;
-    // The visit can outlive configuration changes. Only the current viewer may receive this bit.
+    // The visit can outlive configuration changes. Only the current viewer receives the reason.
     private volatile java.lang.ref.WeakReference<WebActivity> observer = new java.lang.ref.WeakReference<>(null);
-    private final java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+    private final java.util.concurrent.atomic.AtomicInteger failure = new java.util.concurrent.atomic.AtomicInteger();
 
     void observe(WebActivity owner) {
         observer = new java.lang.ref.WeakReference<>(owner);
-        if (failed.get()) owner.showLookupFailure();
+        int message = failure.get();
+        if (message != 0) owner.showLookupFailure(message);
     }
 
-    private void lookupFailed() {
-        if (!failed.compareAndSet(false, true)) return;
+    private void lookupFailed() { report(R.string.web_dns_lookup_failed); }
+
+    private void report(int message) {
+        // A later generic lookup failure must not hide a specific proxy remedy.
+        int prior = failure.getAndUpdate(old -> old != 0 && message == R.string.web_dns_lookup_failed ? old : message);
+        if (prior == message || failure.get() != message) return;
         var target = observer;
         var owner = target.get();
         if (owner != null) owner.runOnUiThread(() -> {
-            if (observer == target && !owner.isDestroyed() && !owner.isFinishing()) owner.showLookupFailure();
+            if (observer == target && failure.get() == message && !owner.isDestroyed() && !owner.isFinishing())
+                owner.showLookupFailure(message);
         });
     }
 
@@ -60,7 +67,7 @@ final class DirectDnsVisit {
         if (original()) {
             var direct = NativeRouteConnector.direct();
             return new NativeRouteBroker(false, current, (host, port, owner) -> {
-                requireDirect(host, port);
+                requireDirect(host, port, R.string.web_dns_proxy_destination, owner::isCurrent);
                 try {
                     return direct.connect(host, port, owner);
                 } catch (UnknownHostException failure) {
@@ -73,19 +80,28 @@ final class DirectDnsVisit {
         var connector = NativeRouteConnector.directManaged(snapshot.bootstrap(), resolver,
                 this::numericSocket, 30_000);
         return NativeRouteBroker.directManaged(current, (host, port, owner) -> {
-            requireDirect(host, port);
-            if (crypto.crab.app.purl.nym.WebDnsNames.permits(host)) requireDirect(snapshot.host(), 443);
+            checkManaged(host, port, owner::isCurrent);
             return connector.connect(host, port, owner);
         }, closed);
     }
 
+    private void checkManaged(String host, int port, BooleanSupplier current) throws IOException {
+        requireDirect(host, port, R.string.web_dns_proxy_destination, current);
+        if (crypto.crab.app.purl.nym.WebDnsNames.permits(host))
+            requireDirect(snapshot.host(), 443, R.string.web_dns_proxy_resolver, current);
+    }
+
     /** Never query PAC or resolve a destination to determine policy. A proxy cannot be bypassed. */
-    private void requireDirect(String host, int port) throws IOException {
+    private void requireDirect(String host, int port, int message, BooleanSupplier current) throws IOException {
         try {
             if (network == null || network.getDefaultProxy() != null)
                 throw new ProtocolException("System proxy requires another transport");
             requireDirectSelector(ProxySelector.getDefault(), host, port);
+        } catch (IOException blocked) {
+            if (current.getAsBoolean()) report(message);
+            throw blocked;
         } catch (RuntimeException blocked) {
+            if (current.getAsBoolean()) report(message);
             throw new ProtocolException("System proxy policy unavailable");
         }
     }
@@ -108,8 +124,16 @@ final class DirectDnsVisit {
         return new Socket(Proxy.NO_PROXY) {
             @Override public void connect(SocketAddress address, int timeout) throws IOException {
                 if (!target.equals(address)) throw new ProtocolException("Unexpected numeric target");
-                if (network == null || network.getDefaultProxy() != null || !owner.isCurrent())
+                if (!owner.isCurrent()) throw new ProtocolException("Direct transport retired");
+                // A default proxy may have appeared since admission. It blocks the whole visit.
+                try {
+                    if (network == null || network.getDefaultProxy() != null)
+                        throw new ProtocolException("Direct transport unavailable");
+                } catch (ProtocolException | RuntimeException blocked) {
+                    if (owner.isCurrent()) report(R.string.web_dns_proxy_destination);
                     throw new ProtocolException("Direct transport unavailable");
+                }
+                if (!owner.isCurrent()) throw new ProtocolException("Direct transport retired");
                 long left = deadline - System.nanoTime();
                 if (left <= 0) throw new java.net.SocketTimeoutException("Direct deadline");
                 int remaining = (int) Math.max(1, TimeUnit.NANOSECONDS.toMillis(left));
@@ -148,6 +172,10 @@ final class DirectDnsVisit {
     }
 
     void checkHop(okhttp3.HttpUrl url) throws IOException {
-        if (!original()) requireDirect(url.host(), url.port());
+        checkHop(url, () -> true);
+    }
+
+    void checkHop(okhttp3.HttpUrl url, BooleanSupplier current) throws IOException {
+        if (!original()) checkManaged(url.host(), url.port(), current);
     }
 }

@@ -240,14 +240,23 @@ public final class DirectIceFeasibilityTest {
             scenario = ActivityScenario.launch(new Intent(context, WebActivity.class)
                     .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, url));
             try {
-                BoundedActivityAction.onActivity(scenario, a -> {
-                    activity = a; view = a.findViewById(R.id.activity_web_view);
-                    renderer = readField(RENDERER, a); generation = a.rendererGenerationForTests();
-                });
+                BoundedActivityAction.onActivity(scenario, a -> activity = a);
                 await("Owned numeric document/current real Direct lease", () -> {
                     final var ready = new AtomicInteger();
                     BoundedActivityAction.onActivity(scenario, a -> {
-                        if (a != activity || readField(RENDERER, a) != renderer || !a.hasRendererForTests()) return;
+                        if (a != activity || !a.hasRendererForTests()) return;
+                        // Cold provider startup can finish after launch. Pin the first live pair only.
+                        if (renderer == null) {
+                            final WebView candidate = a.findViewById(R.id.activity_web_view);
+                            final Object owner = readField(RENDERER, a);
+                            if (candidate == null || owner == null) return;
+                            assertSame(candidate, readField(field(owner.getClass(), "view"), owner));
+                            view = candidate;
+                            renderer = owner;
+                            generation = a.rendererGenerationForTests();
+                        }
+                        if (readField(RENDERER, a) != renderer || a.rendererGenerationForTests() != generation
+                                || a.findViewById(R.id.activity_web_view) != view) return;
                         final Object l = readField(field(renderer.getClass(), "lease"), renderer);
                         if (!(l instanceof NativeFormProxyCoordinator.RouteLease)) return;
                         lease = (NativeFormProxyCoordinator.RouteLease) l;

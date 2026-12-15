@@ -38,6 +38,14 @@ public final class RedirectTimingFixture implements AutoCloseable {
     private final Source timingSource = new Source();
 
     public RedirectTimingFixture(boolean replace) throws Exception {
+        this(replace, false);
+    }
+
+    public static RedirectTimingFixture forViewerReload(boolean replace) throws Exception {
+        return new RedirectTimingFixture(replace, true);
+    }
+
+    private RedirectTimingFixture(boolean replace, boolean deferPeer) throws Exception {
         final var loopback = InetAddress.getByAddress(new byte[]{127,0,0,1});
         final var root = new HeldCertificate.Builder().commonName("Owned redirect timing CA").certificateAuthority(0).build();
         final var leaf = new HeldCertificate.Builder().commonName("Owned redirect timing leaf")
@@ -103,8 +111,13 @@ public final class RedirectTimingFixture implements AutoCloseable {
                 if (!closed && !(cancellationExpected && (error instanceof EOFException || error instanceof SocketException)))
                     failure.compareAndSet(null,error);
             }
-        }, "p053-redirect-timing-peer"); peer.start();
+        }, "p053-redirect-timing-peer");
+        if (!deferPeer) startPeer();
     }
+
+    /** Start the original bounded accept once the viewer is ready for its explicit reload. */
+    public void startPeer() { peer.start(); }
+
     private Socket accept() throws IOException {
         final var socket = (SSLSocket)server.accept(); socket.setSoTimeout(8000); sockets.add(socket); accepted.incrementAndGet(); socket.startHandshake(); return socket;
     }

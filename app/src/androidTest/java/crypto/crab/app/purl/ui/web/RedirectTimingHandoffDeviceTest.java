@@ -36,7 +36,7 @@ public final class RedirectTimingHandoffDeviceTest {
         final boolean oldTor=SharedPreferencesUtils.isAppUseTor(context), oldJs=SharedPreferencesUtils.isAppUseJavascript(context), oldSafe=SharedPreferencesUtils.isAppUseSafeBrowsing(context);
         final Field clientField=TorUtils.class.getDeclaredField("httpClientNoTor"); clientField.setAccessible(true);
         final var previous=(OkHttpClient)clientField.get(null);
-        try (final var fixture = new RedirectTimingFixture(replace)) {
+        try (final var fixture = RedirectTimingFixture.forViewerReload(replace)) {
             SharedPreferencesUtils.setAppUseTor(context,false); SharedPreferencesUtils.setAppUseJavascript(context,false); SharedPreferencesUtils.setAppUseSafeBrowsing(context,false);
             // Direct snapshots the client at launch. Only the initial document is synthetic.
             // OkHttp creates the listener before interceptors run, so identify that same Call here.
@@ -67,7 +67,8 @@ public final class RedirectTimingHandoffDeviceTest {
                 }, "Initial controlled document");
                 assertNull("Only explicit reload may start the timing fixture", fixture.original.get());
                 BoundedActivityAction.onActivity(scenario,a -> { if(a.findViewById(R.id.advanced_layout).getVisibility()!=View.VISIBLE)assertTrue(a.findViewById(R.id.advanced).performClick()); });
-                click(scenario,R.id.enable_debug_switch); click(scenario,R.id.action_reload_command);
+                click(scenario,R.id.enable_debug_switch);
+                click(scenario, R.id.action_reload_command, fixture::startPeer);
                 final var requestId=new AtomicReference<Long>();
                 for(int i=0;i<2;i++) {
                     final var before=new AtomicReference<RequestDebugger.Pause>();
@@ -169,9 +170,17 @@ public final class RedirectTimingHandoffDeviceTest {
     }
     private static RequestDebugger debugger(WebActivity a){return (RequestDebugger)field(a,"debugger");}
     private static void click(ActivityScenario<WebActivity> scenario,int id) {
+        click(scenario, id, () -> {});
+    }
+    private static void click(ActivityScenario<WebActivity> scenario, int id, Runnable beforeClick) {
         await(scenario,a -> { final View v=a.findViewById(id); if(!v.isShown()||!v.isEnabled()||v.getWidth()==0||v.getHeight()==0||v.isLayoutRequested())return false;
             v.requestRectangleOnScreen(new Rect(0,0,v.getWidth(),v.getHeight()),true); return v.getGlobalVisibleRect(new Rect()); },"Reachable control "+id);
-        BoundedActivityAction.onActivity(scenario,a -> { final View v=a.findViewById(id); if(v instanceof CompoundButton)v.performClick(); else assertTrue(v.performClick()); });
+        BoundedActivityAction.onActivity(scenario, a -> {
+            final View v = a.findViewById(id);
+            beforeClick.run();
+            if (v instanceof CompoundButton) v.performClick();
+            else assertTrue(v.performClick());
+        });
     }
     private static <A extends WebActivity> void await(ActivityScenario<A> scenario,Predicate<A> condition,String message) {
         final long until=SystemClock.elapsedRealtime()+15000;

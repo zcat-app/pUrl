@@ -264,8 +264,14 @@ public final class ShareScrollViewDeviceTest {
                 var action = new TextView(activity);
                 action.setText(R.string.web_dns_change);
                 action.setOnClickListener(v -> actions.incrementAndGet());
-                notices.showLookupFailure(action);
+                notices.showLookupFailure(action, R.string.web_dns_lookup_failed);
                 notices.update(true, false, false);
+                for (int reason : new int[]{R.string.web_dns_proxy_destination, R.string.web_dns_proxy_resolver}) {
+                    notices.showLookupFailure(action, reason);
+                    TextView message = root.findViewById(R.id.web_dns_failure_message);
+                    assertEquals(activity.getString(reason), message.getText().toString());
+                    assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, message.getAccessibilityLiveRegion());
+                }
                 assertEquals(0, actions.get());
                 assertEquals(action, root.findViewById(R.id.web_dns_failure_action));
                 notices.update(false, false, false);

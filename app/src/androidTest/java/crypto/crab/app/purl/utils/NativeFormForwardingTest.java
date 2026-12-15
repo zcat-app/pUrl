@@ -2042,7 +2042,11 @@ public class NativeFormForwardingTest {
                 assertNotNull(member);
                 final var lease = (NativeFormProxyCoordinator.RouteLease) readField(member, "lease");
                 assertNotNull(lease);
-                assertEquals(NativeRouteIdentity.direct(), lease.identity());
+                final var visit = readField(activity, "directVisit");
+                assertNotNull(visit);
+                assertEquals(NativeRouteIdentity.Policy.DIRECT_HTTP, lease.identity().policy());
+                assertEquals(Boolean.FALSE, readField(lease.identity(), "legacy"));
+                assertSame(visit, readField(lease.identity(), "ownerEpoch"));
                 assertTrue(value.isRouteReady(view, lease));
                 final var token = readField(value, "runtimeToken");
                 assertNotNull(token);

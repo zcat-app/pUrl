@@ -133,6 +133,23 @@ public class NymDnsPreferencesTest {
         assertFalse(store.read().matchesConfirmation(production, displayed));
     }
 
+    @Test public void firstSaveAfterUpgradeKeepsLegacyExitAndCannotRewriteActiveConfirmation() {
+        var production = NymRequesterPolicy.PRODUCTION;
+        var exit = production.select(Resolver.QUAD9_SECURE).requester();
+        var store = new WebDnsPreferences(file(), () -> exit, production);
+        var editor = new WebDnsEditor(store, Scope.NYM);
+        var confirmed = store.read().confirm(production);
+        assertEquals(Item.DEFAULTS, editor.selected());
+        assertEquals(Resolver.QUAD9_SECURE, confirmed.profile().resolver());
+        assertFalse(Files.exists(file()));
+        assertEquals(Status.READY, editor.save(Item.GOOGLE, "", ""));
+        var reopened = new WebDnsPreferences(file(), () -> { throw new AssertionError("Read legacy again"); }, production);
+        assertEquals(exit, reopened.read().requester());
+        assertEquals(Resolver.GOOGLE_PUBLIC, reopened.read().confirm(production).profile().resolver());
+        assertFalse(reopened.read().matchesConfirmation(production, confirmed));
+        assertEquals(Resolver.QUAD9_SECURE, confirmed.profile().resolver());
+    }
+
     @Test public void freshAndLegacyChoicesHaveNoReadSideEffectsOrManualFallback() {
         assertEquals(automatic, new WebDnsPreferences(file(), () -> null, policy).read());
         assertEquals(Choice.defaults("west"), new WebDnsPreferences(file(), () -> "west", policy).read());

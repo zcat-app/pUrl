@@ -229,7 +229,11 @@ public class LocalPlaintextFindDiagnosticTest {
         require(renderer != null && !Boolean.TRUE.equals(field(renderer, renderer.getClass(), "retired"))
                 && field(renderer, renderer.getClass(), "view") == web);
         final var lease = (NativeFormProxyCoordinator.RouteLease) field(renderer, renderer.getClass(), "lease");
-        require(lease != null && lease.isCurrent() && lease.identity().equals(NativeRouteIdentity.direct())
+        final var visit = field(activity, WebActivity.class, "directVisit");
+        require(visit != null && lease != null && lease.isCurrent()
+                && lease.identity().policy() == NativeRouteIdentity.Policy.DIRECT_HTTP
+                && Boolean.FALSE.equals(field(lease.identity(), NativeRouteIdentity.class, "legacy"))
+                && field(lease.identity(), NativeRouteIdentity.class, "ownerEpoch") == visit
                 && NativeFormProxyCoordinator.getInstance(activity).isRouteReady(web, lease));
     }
     private static void geometry(WebView web, int[] values, int at) {

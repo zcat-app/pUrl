@@ -418,6 +418,37 @@ public class ArchiveTransferDeviceTest {
         } finally { instrumentation.removeMonitor(picker); }
     }
 
+    @Test public void refusedImportLaunchRetainsPageAndDoesNotRetry() throws Exception {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        final var refusal = new android.app.Instrumentation.ActivityMonitor() {
+            @Override public android.app.Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction())) return null;
+                attempts.incrementAndGet();
+                throw new SecurityException("synthetic picker refusal");
+            }
+        };
+        try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitTitle(scenario);
+            instrumentation.addMonitor(refusal);
+            try {
+                BoundedActivityAction.onActivity(scenario, activity -> {
+                    WebView original = web(activity);
+                    activity.onImportArchive();
+                    assertEquals(1, attempts.get());
+                    assertTrue(dialog(activity).isShowing());
+                    assertEquals(activity.getString(R.string.archive_picker_failed),
+                            dialog(activity).<TextView>findViewById(R.id.info_label).getText().toString());
+                    assertNull(currentJob(activity));
+                    assertSame(original, web(activity));
+                    assertEquals("archive-probe", original.getTitle());
+                });
+                assertEquals(1, requests.get());
+                assertEquals(0, call("status").getInt("opened"));
+            } finally { instrumentation.removeMonitor(refusal); }
+        }
+    }
+
     @Test public void destinationOpenFailureShowsFailureAndRemovesNewStage() throws Exception {
         try (var scenario = launchOnline();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {

@@ -195,8 +195,7 @@ public final class I2pNamesDeviceTest {
 
     @Test public void existingOverviewAcceptsOnlyPrefilledHostAndReturnsToFreshOneUseStart() throws Exception {
         assertNull("Offline guest only", context.getSystemService(ConnectivityManager.class).getActiveNetwork());
-        final var preferences = SharedPreferencesUtils.getSharedPreferences(context);
-        final boolean hadScriptsPreference = preferences.contains("APP_USE_JS");
+        final var legacy = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
         final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(context);
         final var parent = launch(SettingsActivity.class);
         final Activity settings = read(parent, a -> a);
@@ -290,8 +289,9 @@ public final class I2pNamesDeviceTest {
                         if (activity.getTaskId() == task && (activity instanceof I2pNamesActivity
                                 || activity instanceof I2pVisitActivity)) activity.finish();
             });
-            assertTrue(hadScriptsPreference ? SharedPreferencesUtils.setAppUseJavascript(context, previousScripts)
-                    : preferences.edit().remove("APP_USE_JS").commit());
+            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, previousScripts));
+            assertEquals(previousScripts, SharedPreferencesUtils.isAppUseJavascript(context));
+            assertEquals(legacy, SharedPreferencesUtils.getSharedPreferences(context).getAll());
             await(() -> onUi(() -> settings.hasWindowFocus()
                     && ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(settings) == Stage.RESUMED),
                     "Exact Settings parent resumed before scenario cleanup");
@@ -317,8 +317,7 @@ public final class I2pNamesDeviceTest {
         }
         assertArrayEquals(accepted, Files.readAllBytes(current.toPath()));
 
-        final var preferences = SharedPreferencesUtils.getSharedPreferences(context);
-        final boolean hadScriptsPreference = preferences.contains("APP_USE_JS");
+        final var legacy = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
         final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(context);
         assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
         int fixtureTask = -1;
@@ -415,8 +414,9 @@ public final class I2pNamesDeviceTest {
         } finally {
             final var watcher = watcherRef.get();
             if (watcher != null) ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(watcher);
-            assertTrue(hadScriptsPreference ? SharedPreferencesUtils.setAppUseJavascript(context, previousScripts)
-                    : preferences.edit().remove("APP_USE_JS").commit());
+            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, previousScripts));
+            assertEquals(previousScripts, SharedPreferencesUtils.isAppUseJavascript(context));
+            assertEquals(legacy, SharedPreferencesUtils.getSharedPreferences(context).getAll());
             final int ownedTask = fixtureTask;
             onMain(() -> {
                 final var monitor = ActivityLifecycleMonitorRegistry.getInstance();

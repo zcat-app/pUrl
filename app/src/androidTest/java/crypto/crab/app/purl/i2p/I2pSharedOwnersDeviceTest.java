@@ -297,9 +297,8 @@ public final class I2pSharedOwnersDeviceTest {
                 }
             }
             finally {
-                SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
-                if (!preferences.containsKey("APP_USE_JS"))
-                    assertTrue(SharedPreferencesUtils.getSharedPreferences(context).edit().remove("APP_USE_JS").commit());
+                assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, oldJs));
+                assertEquals(oldJs, SharedPreferencesUtils.isAppUseJavascript(context));
                 assertEquals(preferences, SharedPreferencesUtils.getSharedPreferences(context).getAll());
             }
         }

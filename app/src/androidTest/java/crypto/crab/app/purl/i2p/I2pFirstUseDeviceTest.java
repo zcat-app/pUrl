@@ -129,11 +129,8 @@ public final class I2pFirstUseDeviceTest {
             namesUnchanged(context, acceptedNames);
         } finally {
             I2pLifetimeDeviceTest.awaitControllerRetirement(null);
-            SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
-            // Restore exact original key membership as well as values in this disposable package.
-            final var editor = SharedPreferencesUtils.getSharedPreferences(context).edit();
-            if (!preferences.containsKey("APP_USE_JS")) editor.remove("APP_USE_JS");
-            assertTrue(editor.commit());
+            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, oldJs));
+            assertEquals(oldJs, SharedPreferencesUtils.isAppUseJavascript(context));
         }
         assertEquals(preferences, SharedPreferencesUtils.getSharedPreferences(context).getAll());
     }

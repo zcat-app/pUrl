@@ -101,8 +101,7 @@ public final class I2pPresentationDeviceTest {
         } finally { parcel.recycle(); }
         assertNull(connectivity.getNetworkCapabilities(token));
         assertNoNamingProbeWorker(app);
-        final var preferences = SharedPreferencesUtils.getSharedPreferences(app);
-        final boolean hadScriptsPreference = preferences.contains("APP_USE_JS");
+        final var legacy = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(app).getAll());
         final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(app);
         try {
             SharedPreferencesUtils.setAppUseJavascript(app, false);
@@ -181,8 +180,9 @@ public final class I2pPresentationDeviceTest {
                     Files.delete(namingRoot);
                 }
             } finally {
-                if (hadScriptsPreference) SharedPreferencesUtils.setAppUseJavascript(app, previousScripts);
-                else assertTrue(preferences.edit().remove("APP_USE_JS").commit());
+                assertTrue(SharedPreferencesUtils.setAppUseJavascript(app, previousScripts));
+                assertEquals(previousScripts, SharedPreferencesUtils.isAppUseJavascript(app));
+                assertEquals(legacy, SharedPreferencesUtils.getSharedPreferences(app).getAll());
             }
         }
     }

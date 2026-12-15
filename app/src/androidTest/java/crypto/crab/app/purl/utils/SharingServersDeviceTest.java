@@ -782,6 +782,18 @@ public class SharingServersDeviceTest {
         try { final var field = SharingServersActivity.class.getDeclaredField("files"); field.setAccessible(true); return (java.util.concurrent.ExecutorService) field.get(activity); }
         catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
     }
+    @Test public void backProtectsChangedServerAfterRotationWithoutWriting() throws Exception {
+        final var scenario = launch(SharingServersActivity.class);
+        ready(scenario);
+        draft(scenario, "wss://draft.example/v1", "draft.example", "5001");
+        scenario.recreate();
+        ready(scenario);
+        BoundedActivityAction.onActivity(scenario, a -> a.findViewById(R.id.sharing_back).performClick());
+        onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+        assertEquals("draft.example", read(scenario, a -> a.<EditText>findViewById(R.id.sharing_host).getText().toString()));
+        assertFalse(authority.exists());
+    }
+
     private static void ready(ActivityScenario<Activity> scenario) throws Exception {
         await(() -> read(scenario, activity -> activity.findViewById(R.id.sharing_restore).isEnabled()), "Settings load settled");
     }

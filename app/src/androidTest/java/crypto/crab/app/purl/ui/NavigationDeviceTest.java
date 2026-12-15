@@ -1,0 +1,207 @@
+package crypto.crab.app.purl.ui;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static org.junit.Assert.*;
+
+import android.app.Instrumentation;
+import android.content.ClipData;
+import android.content.Intent;
+import android.net.Uri;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import androidx.core.view.ContentInfoCompat;
+import androidx.core.view.ViewCompat;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
+import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+
+@RunWith(AndroidJUnit4.class)
+public final class NavigationDeviceTest {
+    @Test public void disabledVisitAndGoRefuseSameInputsAndPreserveValidControls() {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var opens = new AtomicInteger();
+        final var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!intent.hasExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW)) return null;
+                opens.incrementAndGet();
+                return new Instrumentation.ActivityResult(0, null);
+            }
+        };
+        instrumentation.addMonitor(monitor);
+        try (var scenario = ActivityScenario.launch(VisitActivity.class)) {
+            scenario.onActivity(activity -> {
+                EditText input = activity.findViewById(R.id.visit_url);
+                TextView reason = activity.findViewById(R.id.visit_route_desc);
+                var open = activity.findViewById(R.id.visit_open);
+                for (String exact : new String[]{"https://example.org:0", "http://example.i2p:8080",
+                        "http://Example.i2p/", "http://abc.b32.i2p/", "http://example.onion/", "https://example.org/ "}) {
+                    input.setText(exact);
+                    assertFalse(exact, open.isEnabled());
+                    assertTrue(exact, reason.isShown());
+                    assertEquals(activity.getString(OpeningPresentation.correction(exact)), reason.getText().toString());
+                    open.performClick();
+                    input.onEditorAction(EditorInfo.IME_ACTION_GO);
+                    assertEquals(exact, input.getText().toString());
+                    assertEquals(0, opens.get());
+                }
+                for (String valid : new String[]{"https://example.org:443", "http://example.i2p/"}) {
+                    input.setText(valid);
+                    assertTrue(valid, open.isEnabled());
+                    assertEquals(0, opens.get());
+                }
+            });
+        } finally { instrumentation.removeMonitor(monitor); }
+    }
+
+    @Test public void unsupportedPasteKeepsSelectionAndValidationThroughDismissal() {
+        try (var home = ActivityScenario.launch(MainActivity.class)) {
+            home.onActivity(activity -> {
+                final EditText field = activity.findViewById(R.id.home_field);
+                final TextView error = activity.findViewById(R.id.home_route_error);
+                final String original = "https://example.org:0";
+                field.setText(original);
+                field.setSelection(4, 8);
+                final var clip = ClipData.newRawUri("fixture", Uri.parse("content://example.invalid/no-open"));
+                assertNull(ViewCompat.performReceiveContent(field,
+                        new ContentInfoCompat.Builder(clip, ContentInfoCompat.SOURCE_CLIPBOARD).build()));
+                assertEquals(original, field.getText().toString());
+                assertEquals(4, field.getSelectionStart());
+                assertEquals(8, field.getSelectionEnd());
+                assertTrue(activity.findViewById(R.id.url_edit_refusal).isShown());
+                assertTrue(activity.findViewById(R.id.url_edit_dismiss).performClick());
+                assertFalse(activity.findViewById(R.id.url_edit_refusal).isShown());
+                assertEquals(activity.getString(R.string.visit_fix_port), error.getText().toString());
+                assertTrue(error.isShown());
+                field.setText("x".repeat(65537));
+                assertTrue(activity.findViewById(R.id.url_edit_refusal).isShown());
+                field.getText().append("1");
+                assertFalse(activity.findViewById(R.id.url_edit_refusal).isShown());
+                assertFalse(error.isShown());
+            });
+        }
+    }
+
+    @Test public void bookmarkKeepEditingThenRevertBackWithoutSaving() {
+        try (var scenario = ActivityScenario.launch(AddressBookDetailActivity.class)) {
+            scenario.onActivity(activity -> activity.<EditText>findViewById(R.id.add_name).setText("draft"));
+            scenario.recreate();
+            scenario.onActivity(activity -> activity.findViewById(R.id.back_arrow).performClick());
+            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
+            scenario.onActivity(activity -> {
+                EditText field = activity.findViewById(R.id.add_name);
+                assertEquals("draft", field.getText().toString());
+                field.setText("");
+                activity.getOnBackPressedDispatcher().onBackPressed();
+                assertTrue(activity.isFinishing());
+            });
+        }
+    }
+
+    @Test public void sameHomeResumesEditedDraftAndChangedInputCreatesAnother() {
+        exerciseReentry(VisitActivity.class, R.id.home_visit, R.id.visit_url);
+        exerciseReentry(PurlActivity.class, R.id.manual, R.id.base_url);
+    }
+
+    private static void exerciseReentry(Class<? extends AppearanceActivity> target, int button, int field) {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final String original = "https://example.invalid/original";
+        final String edited = "https://example.invalid/edited";
+        final String replacement = "https://example.invalid/replacement";
+        try (var home = ActivityScenario.launch(MainActivity.class)) {
+            final var children = new java.util.ArrayList<AppearanceActivity>();
+            try {
+                home.onActivity(activity -> {
+                    activity.<EditText>findViewById(R.id.home_field).setText(original);
+                    assertTrue(activity.findViewById(button).performClick());
+                });
+                final var first = resumed(target);
+                children.add(first);
+                instrumentation.runOnMainSync(() -> {
+                    first.<EditText>findViewById(field).setText(edited);
+                    first.startActivity(new Intent(first, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                });
+                resumed(MainActivity.class);
+                home.onActivity(activity -> assertTrue(activity.findViewById(button).performClick()));
+                final var second = resumed(target);
+                children.add(second);
+                assertSame(first, second);
+                instrumentation.runOnMainSync(() -> {
+                    assertEquals(edited, second.<EditText>findViewById(field).getText().toString());
+                    second.startActivity(new Intent(second, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                });
+                resumed(MainActivity.class);
+                home.onActivity(activity -> {
+                    activity.<EditText>findViewById(R.id.home_field).setText(replacement);
+                    assertTrue(activity.findViewById(button).performClick());
+                });
+                final var fresh = resumed(target);
+                children.add(fresh);
+                assertNotSame(first, fresh);
+                instrumentation.runOnMainSync(() ->
+                        assertEquals(replacement, fresh.<EditText>findViewById(field).getText().toString()));
+            } finally {
+                instrumentation.runOnMainSync(() -> {
+                    for (var child : children) if (!child.isFinishing() && !child.isDestroyed()) child.finish();
+                });
+            }
+        }
+    }
+
+    private static AppearanceActivity resumed(Class<? extends AppearanceActivity> type) {
+        final var active = new java.util.concurrent.atomic.AtomicReference<AppearanceActivity>();
+        final long deadline = android.os.SystemClock.elapsedRealtime() + 5000;
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                for (var owner : androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)) {
+                    if (type.isInstance(owner) && owner.hasWindowFocus()) active.set(type.cast(owner));
+                }
+            });
+            if (active.get() != null) return active.get();
+            android.os.SystemClock.sleep(30);
+        }
+        throw new AssertionError("No resumed " + type.getSimpleName());
+    }
+
+    @Test public void confirmedLanguageChangeRefreshesRetainedEditorWithSelection() {
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        final String original = SharedPreferencesUtils.getAppLanguage(context);
+        final String next = original.equals("cs") ? "es" : "cs";
+        final String url = "https://example.invalid/local";
+        final Intent intent = new Intent(context, PurlActivity.class)
+                .putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, url);
+        try (var scenario = ActivityScenario.<PurlActivity>launch(intent)) {
+            scenario.onActivity(activity -> {
+                EditText field = activity.findViewById(R.id.base_url);
+                field.setText(url + "?edited");
+                field.setSelection(4, 8);
+            });
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+            assertTrue(SharedPreferencesUtils.setAppLanguage(context, next));
+            scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                assertEquals(next, activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                EditText field = activity.findViewById(R.id.base_url);
+                assertEquals(url + "?edited", field.getText().toString());
+                assertEquals(4, field.getSelectionStart());
+                assertEquals(8, field.getSelectionEnd());
+            });
+        } finally { assertTrue(SharedPreferencesUtils.setAppLanguage(context, original)); }
+    }
+}

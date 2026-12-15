@@ -300,11 +300,7 @@ public class AddressRecycleAdapter extends RecyclerView.Adapter<AddressRecycleAd
             android.widget.Toast.makeText(context, R.string.error_add_not_valid_url, android.widget.Toast.LENGTH_LONG).show();
             return;
         }
-        final var clipboard = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("text", url));
-        android.widget.Toast.makeText(context, crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppProtectScreenContent(context)
-                ? context.getString(R.string.url_copied_private) : context.getString(R.string.copied_clipboard, url),
-                android.widget.Toast.LENGTH_SHORT).show();
+        crypto.crab.app.purl.utils.LinkCopy.copy(context, url);
     }
 
     private String groupHeader(int position) {

@@ -768,7 +768,7 @@ sear
     <string name="archive_import_not_opened">Снимок не открыт</string>
     <string name="archive_progress_a11y_export">Архивирование веб-сайта, время не оценивается</string>
     <string name="archive_progress_a11y_import">Открытие сохранённого снимка, время не оценивается</string>
-    <string name="js_compact_recommend">Лучше без него.</string>
+    <string name="js_compact_recommend">Лучше без него. На сайтах JavaScript также включает автозагрузку изображений и веб-хранилище.</string>
     <string name="js_compact_risk_tor">IP может утечь.</string>
     <string name="js_compact_risk_i2p">Вас могут узнать.</string>
     <string name="js_compact_native_tor">IP может утечь.</string>

@@ -1,0 +1,18 @@
+<resources>
+    <string name="preference_save_failed">No se pudo guardar el cambio. Se mantiene el ajuste anterior.</string>
+    <string name="preference_load_failed">No se pueden leer los ajustes. Por ahora, Tor es la ruta predeterminada. Navegación segura está activada y JavaScript está desactivado. La aplicación usa el idioma del sistema o el inglés. Estos ajustes están bloqueados.</string>
+    <string name="discard_draft_title">¿Descartar los cambios?</string>
+    <string name="draft_keep_editing">Seguir editando</string>
+    <string name="draft_discard">Descartar</string>
+    <string name="link_copy_unavailable">Portapapeles no disponible. No se copió el enlace.</string>
+    <string name="link_copy_uncertain">No se pudo confirmar la copia. Revisa el portapapeles.</string>
+    <string name="archive_picker_failed">No se puede abrir el selector de archivos. Comprueba que haya un gestor de archivos disponible.</string>
+    <string name="url_edit_unsupported">Usa texto sin formato o un enlace web.</string>
+    <string name="url_edit_unavailable">No se puede leer el portapapeles.</string>
+    <string name="url_edit_dismiss_label">Cerrar</string>
+    <string name="visit_fix_port">Usa un puerto del 1 al 65535 u omite el puerto.</string>
+    <string name="visit_fix_i2p">Usa un nombre .i2p en minúsculas y el puerto 80 para HTTP o 443 para HTTPS.</string>
+    <string name="visit_fix_b32">Revisa la dirección .b32.i2p completa. Debe haber 52 caracteres Base32 en minúsculas antes de .b32.i2p.</string>
+    <string name="visit_fix_onion">Revisa la dirección onion v3 completa. El nombre del servicio tiene 56 caracteres antes de .onion.</string>
+    <string name="visit_fix_spaces">Quita los espacios y saltos de línea del enlace.</string>
+</resources>

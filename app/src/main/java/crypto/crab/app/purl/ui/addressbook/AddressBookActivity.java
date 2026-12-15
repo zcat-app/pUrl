@@ -145,6 +145,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
     @Override
     protected void onResume() {
         super.onResume();
+        if (refreshLanguage()) return;
         final var selection = new androidx.lifecycle.ViewModelProvider(this).get(TopicSelection.class);
         pendingScroll = selection.scroll;
         selection.scroll = null;

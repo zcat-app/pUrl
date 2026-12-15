@@ -768,7 +768,7 @@
     <string name="archive_import_not_opened">Snapshot not opened</string>
     <string name="archive_progress_a11y_export">Archiving the website, no time estimate</string>
     <string name="archive_progress_a11y_import">Opening saved snapshot, no time estimate</string>
-    <string name="js_compact_recommend">Best disabled.</string>
+    <string name="js_compact_recommend">Best disabled. Online, JavaScript also enables automatic image loading and site storage.</string>
     <string name="js_compact_risk_tor">May reveal your IP.</string>
     <string name="js_compact_risk_i2p">May identify you.</string>
     <string name="js_compact_native_tor">May reveal your IP.</string>

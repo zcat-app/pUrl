@@ -48,7 +48,7 @@
     <string name="guide_e2_s3_t">Znejte omezení</string>
     <string name="guide_e2_s3_d">Tor, I2P ani Nym nezaručují anonymitu. DNS návrhy stránky mohou využít překladač Androidu mimo trasu.</string>
     <string name="guide_e2_s4_t">Skripty jsou na vás</string>
-    <string name="guide_e2_s4_d">Tor, I2P a Nym se před spuštěním JavaScriptu stále zeptají. Tlačítko „^1“ je bezpečnější volba. Souhlas nezaručuje anonymitu.</string>
+    <string name="guide_e2_s4_d">Tor, I2P a Nym se před spuštěním JavaScriptu stále zeptají. Tlačítko „^1“ je bezpečnější volba. Souhlas nezaručuje anonymitu. Na webu JavaScript zapíná i automatické načítání obrázků a úložiště webů.</string>
     <string name="guide_e3_intro">Uchování stránek a příspěvků offline a soukromě.</string>
     <string name="guide_e3_s1_t">Uložte stránku</string>
     <string name="guide_e3_s1_d">Přidejte ji do adresáře nebo stáhněte archiv MHT.</string>

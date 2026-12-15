@@ -66,6 +66,11 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     private TextInputLayout[] boxes;
     private View[] errorRows;
     private TextView[] errorTexts, fieldLabels;
+    private record Fields(boolean custom, String mailbox, String host, String port) { }
+    private Fields baseline;
+    private Fields draftFields() {
+        return new Fields(customMode, mailbox.getText().toString(), host.getText().toString(), port.getText().toString());
+    }
     private boolean zorro, savedView;
     private SharingServersPresentation sections;
     private FileLimitEditor fileLimitEditor;
@@ -95,7 +100,8 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
                 ? R.layout.e_sharing_servers_activity : R.layout.sharing_servers_activity, null, false);
         sections = new SharingServersPresentation(this, legacy);
         setContentView(sections.ui.withWideRail(sections.root));
-        findViewById(R.id.sharing_back).setOnClickListener(view -> finish());
+        findViewById(R.id.sharing_back).setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
+        new DraftBack(this, () -> !saving && baseline != null && !baseline.equals(draftFields()));
         official = findViewById(R.id.sharing_official); custom = findViewById(R.id.sharing_custom);
         officialCard = findViewById(R.id.sharing_official_card); customCard = findViewById(R.id.sharing_custom_card);
         officialAddresses = findViewById(R.id.sharing_official_addresses);
@@ -129,6 +135,11 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         findViewById(R.id.sharing_save).setOnClickListener(view -> save(false));
         findViewById(R.id.sharing_restore).setOnClickListener(view -> save(true));
         final boolean restored = savedInstanceState != null && savedInstanceState.getBoolean(DRAFT);
+        if (restored && savedInstanceState.containsKey("sharing.base.host")) {
+            baseline = new Fields(savedInstanceState.getBoolean("sharing.base.custom"),
+                    savedInstanceState.getString("sharing.base.mailbox"), savedInstanceState.getString("sharing.base.host"),
+                    savedInstanceState.getString("sharing.base.port"));
+        }
         if (restored) {
             rendering = true;
             checkMode(savedInstanceState.getBoolean(CUSTOM));
@@ -158,12 +169,18 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
                     if (result != null) setDraft(result);
                     else { rendering = true; checkMode(true); rendering = false; draftReady = true; }
                 }
+                if (baseline == null) baseline = draftFields();
+                if (restored && savedInstanceState.getBoolean("sharing.wasSaving") && result != null) {
+                    baseline = new Fields(result.mode() == SharingServerConfig.Mode.CUSTOM, result.mailboxUrl(),
+                            result.fileRelay().host(), Integer.toString(result.fileRelay().port()));
+                }
                 updateDraft(); pendingFeedback = SharingServerSaveGate.isBusy();
                 setStatus(pendingFeedback ? R.string.sharing_save_pending : savedView ? R.string.sharing_saved
                         : result == null ? R.string.sharing_load_failed : R.string.sharing_local_notice);
                 sections.loadSettled();
             });
         }); } catch (RuntimeException refused) {
+            if (baseline == null) baseline = draftFields();
             loading = false; draftReady = true; loadFailed = true; setStatus(R.string.sharing_load_failed); updateDraft();
         }
         sections.restore(savedInstanceState);
@@ -173,6 +190,13 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     @Override protected void attachBaseContext(Context context) { super.attachBaseContext(updateBaseContextLocale(context)); }
     @Override protected void onSaveInstanceState(Bundle state) {
         if (draftReady) {
+            state.putBoolean("sharing.wasSaving", saving);
+            if (baseline != null) {
+                state.putBoolean("sharing.base.custom", baseline.custom());
+                state.putString("sharing.base.mailbox", baseline.mailbox());
+                state.putString("sharing.base.host", baseline.host());
+                state.putString("sharing.base.port", baseline.port());
+            }
             state.putBoolean(DRAFT, true); state.putBoolean(CUSTOM, customMode); state.putBoolean(SAVED_VIEW, savedView);
             state.putString(MAILBOX, mailbox.getText().toString()); state.putString(HOST, host.getText().toString());
             state.putString(PORT, port.getText().toString());
@@ -437,7 +461,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
                     runOnUiThread(() -> {
                         if (!isSafeContext(this)) return;
                         saving = false;
-                        if (result) { loadFailed = false; setDraft(captured); showSaved(true); } else controls();
+                        if (result) { loadFailed = false; setDraft(captured); baseline = draftFields(); showSaved(true); } else controls();
                         pendingFeedback = false;
                         setStatus(result ? R.string.sharing_saved : R.string.sharing_save_failed);
                     });

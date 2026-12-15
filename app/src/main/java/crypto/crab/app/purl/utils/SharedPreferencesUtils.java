@@ -17,43 +17,56 @@ public final class SharedPreferencesUtils {
         return context.getSharedPreferences(SHARED_PREF_NAME, Context.MODE_PRIVATE);
     }
 
-    private static final String APP_USE_TOR= "APP_USE_TOR";
-    public static boolean setAppUseTor(final Context context, final boolean useTor) {
-        SharedPreferences.Editor editor = getSharedPreferences(context).edit();
-        editor.putBoolean(APP_USE_TOR, useTor);
-        return editor.commit();
+    private static BrowsingStore browsing;
+
+    private static synchronized BrowsingStore browsing(Context context) {
+        if (browsing == null) {
+            final String system = java.util.Locale.getDefault().getLanguage();
+            final String fallback = java.util.Set.of("cs", "en", "es", "ru").contains(system) ? system : "en";
+            final var file = new File(context.getApplicationContext().getFilesDir(), "browsing-v1");
+            browsing = new BrowsingStore(file, () -> {
+                final var legacy = getSharedPreferences(context);
+                return new BrowsingStore.Choices(legacy.getBoolean("APP_USE_TOR", false),
+                        legacy.getBoolean("APP_USE_JS", true), legacy.getBoolean("APP_USE_SAFE_BROWSING", true),
+                        legacy.getString("APP_LANGUAGE", fallback));
+            }, fallback);
+        }
+        return browsing;
     }
 
-    public static boolean isAppUseTor(final Context context) {
-        SharedPreferences pref = getSharedPreferences(context);
-        return pref.getBoolean(APP_USE_TOR, false);
+    public static void initializeBrowsing(Context context) {
+        final var store = browsing(context);
+        // Migration and subsequent user writes share the same lock. Never re-install a stale snapshot.
+        new Thread(() -> store.update(current -> current), "browsing-migrate").start();
     }
 
-    private static final String APP_USE_JS = "APP_USE_JS";
-    public static boolean setAppUseJavascript(final Context context, final boolean useJs) {
-        SharedPreferences.Editor editor = getSharedPreferences(context).edit();
-        editor.putBoolean(APP_USE_JS, useJs);
-        return editor.commit();
+    public static boolean didBrowsingLoadFail(Context context) {
+        return browsing(context).unreadable();
     }
 
-    public static boolean isAppUseJavascript(final Context context) {
-        SharedPreferences pref = getSharedPreferences(context);
-        return pref.getBoolean(APP_USE_JS, true);
+    public static boolean setAppUseTor(Context context, boolean enabled) {
+        return browsing(context).update(c -> new BrowsingStore.Choices(enabled, c.scripts(), c.safe(), c.language()));
     }
 
-    private static final String APP_USE_SAFE_BROWSING = "APP_USE_SAFE_BROWSING";
-    public static boolean setAppUseSafeBrowsing(final Context context, final boolean useSafeBrowsing) {
-        SharedPreferences.Editor editor = getSharedPreferences(context).edit();
-        editor.putBoolean(APP_USE_SAFE_BROWSING, useSafeBrowsing);
-        return editor.commit();
+    public static boolean isAppUseTor(Context context) {
+        return browsing(context).get().tor();
     }
 
-    public static boolean isAppUseSafeBrowsing(final Context context) {
-        SharedPreferences pref = getSharedPreferences(context);
-        return pref.getBoolean(APP_USE_SAFE_BROWSING, true);
+    public static boolean setAppUseJavascript(Context context, boolean enabled) {
+        return browsing(context).update(c -> new BrowsingStore.Choices(c.tor(), enabled, c.safe(), c.language()));
     }
 
-    private static final String APP_LANGUAGE = "APP_LANGUAGE";
+    public static boolean isAppUseJavascript(Context context) {
+        return browsing(context).get().scripts();
+    }
+
+    public static boolean setAppUseSafeBrowsing(Context context, boolean enabled) {
+        return browsing(context).update(c -> new BrowsingStore.Choices(c.tor(), c.scripts(), enabled, c.language()));
+    }
+
+    public static boolean isAppUseSafeBrowsing(Context context) {
+        return browsing(context).get().safe();
+    }
 
     // Atomic durable authority, as for screen protection: a failed SharedPreferences
     // commit may already change its memory cache. Never publish a rejected choice.
@@ -81,14 +94,11 @@ public final class SharedPreferencesUtils {
         return new File(context.getApplicationContext().getFilesDir(), "appearance-v1");
     }
     public static boolean setAppLanguage(final Context context, final String language) {
-        SharedPreferences.Editor editor = getSharedPreferences(context).edit();
-        editor.putString(APP_LANGUAGE, language);
-        return editor.commit();
+        return browsing(context).update(c -> new BrowsingStore.Choices(c.tor(), c.scripts(), c.safe(), language));
     }
 
     public static String getAppLanguage(final Context context) {
-        SharedPreferences pref = getSharedPreferences(context);
-        return pref.getString(APP_LANGUAGE, null);
+        return browsing(context).get().language();
     }
 
     // This setting has its own atomic durable authority: failed SharedPreferences commits

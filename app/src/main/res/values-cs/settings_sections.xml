@@ -18,7 +18,7 @@
   <string name="settings_section_mode_help">Každý styl si pamatuje vlastní režim.</string>
   <string name="settings_section_web_checks">Kontrola webů</string>
   <string name="settings_section_web_checks_short">Varuje před nebezpečnými weby. Trasa dotazů Google není ověřená.</string>
-  <string name="settings_section_js_short">Web může spouštět kód. Tor, I2P a Nym vyžádají souhlas.</string>
+  <string name="settings_section_js_short">Web může spouštět kód. Tor, I2P a Nym vyžádají souhlas. Na webu JavaScript zapíná i automatické načítání obrázků a úložiště webů.</string>
   <string name="settings_section_js_consent">Tor, I2P a Nym vyžadují samostatný souhlas před spuštěním skriptů.</string>
   <string name="settings_section_js_safety">Nechat skripty vypnuté je bezpečnější.</string>
   <string name="settings_section_fixed_route">Otevřená stránka si ponechá svou trasu. Onion používá Tor. I2P používá I2P. Nym vybíráte pro konkrétní návštěvu.</string>

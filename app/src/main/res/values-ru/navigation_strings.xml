@@ -1,0 +1,18 @@
+<resources>
+    <string name="preference_save_failed">Не удалось сохранить изменение. Действует прежняя настройка.</string>
+    <string name="preference_load_failed">Не удалось прочитать настройки. Временно выбран маршрут Tor по умолчанию. Безопасный просмотр включён, а JavaScript отключён. Язык приложения — системный или английский. Эти настройки заблокированы.</string>
+    <string name="discard_draft_title">Отменить изменения?</string>
+    <string name="draft_keep_editing">Продолжить правку</string>
+    <string name="draft_discard">Отменить изменения</string>
+    <string name="link_copy_unavailable">Буфер обмена недоступен. Ссылка не скопирована.</string>
+    <string name="link_copy_uncertain">Не удалось подтвердить копирование. Проверьте буфер обмена.</string>
+    <string name="archive_picker_failed">Не удалось открыть окно выбора файла. Проверьте, доступен ли файловый менеджер.</string>
+    <string name="url_edit_unsupported">Используйте обычный текст или веб-ссылку.</string>
+    <string name="url_edit_unavailable">Не удалось прочитать буфер обмена.</string>
+    <string name="url_edit_dismiss_label">Скрыть</string>
+    <string name="visit_fix_port">Укажите порт от 1 до 65535 или уберите его.</string>
+    <string name="visit_fix_i2p">Введите имя .i2p строчными буквами. Для HTTP используйте порт 80, для HTTPS — 443.</string>
+    <string name="visit_fix_b32">Проверьте полный адрес .b32.i2p. Перед .b32.i2p должно быть 52 символа Base32 в нижнем регистре.</string>
+    <string name="visit_fix_onion">Проверьте полный onion-адрес версии 3. Имя сервиса перед .onion состоит из 56 символов.</string>
+    <string name="visit_fix_spaces">Уберите из ссылки пробелы и переносы строк.</string>
+</resources>

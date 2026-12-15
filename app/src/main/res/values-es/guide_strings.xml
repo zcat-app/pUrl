@@ -48,7 +48,7 @@
     <string name="guide_e2_s3_t">Conoce los límites</string>
     <string name="guide_e2_s3_d">Tor, I2P y Nym no garantizan el anonimato. Las sugerencias DNS pueden usar el sistema Android fuera de la ruta.</string>
     <string name="guide_e2_s4_t">Los scripts los decides tú</string>
-    <string name="guide_e2_s4_d">Tor, I2P y Nym piden permiso antes de ejecutar JavaScript. «^1» es la opción más segura. El permiso no garantiza el anonimato.</string>
+    <string name="guide_e2_s4_d">Tor, I2P y Nym piden permiso antes de ejecutar JavaScript. «^1» es la opción más segura. El permiso no garantiza el anonimato. En línea, JavaScript también activa la carga automática de imágenes y el almacenamiento de los sitios.</string>
     <string name="guide_e3_intro">Guardar páginas y publicaciones, sin conexión y en privado.</string>
     <string name="guide_e3_s1_t">Guarda una página</string>
     <string name="guide_e3_s1_d">Añádela a la libreta de direcciones o descarga un archivo MHT.</string>

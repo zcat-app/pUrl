@@ -1,0 +1,18 @@
+<resources>
+    <string name="preference_save_failed">Změnu se nepodařilo uložit. Platí původní nastavení.</string>
+    <string name="preference_load_failed">Nastavení nelze načíst. Výchozí trasou je dočasně Tor. Bezpečné prohlížení je zapnuté, JavaScript je vypnutý. Aplikace používá jazyk systému nebo angličtinu. Tato nastavení nelze měnit.</string>
+    <string name="discard_draft_title">Zahodit změny?</string>
+    <string name="draft_keep_editing">Pokračovat v úpravách</string>
+    <string name="draft_discard">Zahodit</string>
+    <string name="link_copy_unavailable">Schránka není dostupná. Odkaz se nezkopíroval.</string>
+    <string name="link_copy_uncertain">Kopírování nelze potvrdit. Zkontrolujte schránku.</string>
+    <string name="archive_picker_failed">Výběr souboru nelze otevřít. Zkontrolujte, zda máte správce souborů.</string>
+    <string name="url_edit_unsupported">Použijte prostý text nebo webový odkaz.</string>
+    <string name="url_edit_unavailable">Schránku nelze přečíst.</string>
+    <string name="url_edit_dismiss_label">Skrýt</string>
+    <string name="visit_fix_port">Zadejte port od 1 do 65535 nebo ho vynechte.</string>
+    <string name="visit_fix_i2p">Zadejte název .i2p malými písmeny. Pro HTTP použijte port 80, pro HTTPS port 443.</string>
+    <string name="visit_fix_b32">Zkontrolujte celou adresu .b32.i2p. Před .b32.i2p musí být 52 znaků Base32 s malými písmeny.</string>
+    <string name="visit_fix_onion">Zkontrolujte celou adresu onion verze 3. Název služby má před .onion 56 znaků.</string>
+    <string name="visit_fix_spaces">Odstraňte z odkazu mezery a konce řádků.</string>
+</resources>

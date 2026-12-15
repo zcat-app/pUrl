@@ -24,7 +24,7 @@ import crypto.crab.app.purl.utils.ViewerDestination;
 
 /** Local navigation destination; only the explicit Open action enters the existing viewer flow. */
 public final class VisitActivity extends AppearanceActivity {
-    private static final String HOME_ADDRESS = "visit.homeAddress";
+    static final String HOME_ADDRESS = "visit.homeAddress";
     private static final String HOME_ROUTE = "visit.homeRoute";
 
     static android.content.Intent intentForHomeDraft(Context context, String exact, int route) {
@@ -39,7 +39,6 @@ public final class VisitActivity extends AppearanceActivity {
     private MaterialButtonToggleGroup routes;
     private boolean zorro;
     private boolean urlErrorShown;
-    private String originalLanguage;
     private android.app.Dialog presentationDialog;
     private boolean resumed;
     private int hintBasis; // the edit-area width the current link label was chosen for
@@ -52,7 +51,6 @@ public final class VisitActivity extends AppearanceActivity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         ScreenCapturePolicy.attachActivity(this);
-        originalLanguage = SharedPreferencesUtils.getAppLanguage(this);
         zorro = presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO;
         setContentView(R.layout.visit_activity);
         if (zorro) arrangeZorroGuide();
@@ -142,7 +140,7 @@ public final class VisitActivity extends AppearanceActivity {
         super.onPostCreate(state);
         renderRoute(); // after a restored selection
         // The restored text is the text the reason judged; a reason is only shown again while that text is still invalid.
-        if (state != null && state.getBoolean(STATE_URL_ERROR) && !BookmarkUrlValidator.isValid(input.getText().toString())) renderUrlError(true);
+        if (state != null && state.getBoolean(STATE_URL_ERROR) && !OpeningPresentation.forInput(input.getText().toString(), false).supported()) renderUrlError(true);
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
@@ -159,10 +157,7 @@ public final class VisitActivity extends AppearanceActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (!originalLanguage.equals(SharedPreferencesUtils.getAppLanguage(this))) {
-            recreate(); // saved state retains the draft, route and validation state
-            return;
-        }
+        if (refreshLanguage()) return;
         resumed = true;
         renderRoute(); // refresh the saved default without changing this visit's selected route
     }
@@ -353,7 +348,7 @@ public final class VisitActivity extends AppearanceActivity {
         final TextView description = findViewById(R.id.visit_route_desc);
         final int explanation = exact.isEmpty() ? R.string.visit_route_empty
                 : nym ? nymEligible ? R.string.nym_route_choice_description : R.string.nym_destination_unavailable
-                : !shown.supported() ? R.string.visit_route_invalid
+                : !shown.supported() ? OpeningPresentation.correction(exact)
                 : i2p ? R.string.visit_i2p_next
                 : shown.fixedByDestination() ? R.string.visit_onion_next
                 : shown.route() == OpeningPresentation.Route.TOR
@@ -369,13 +364,15 @@ public final class VisitActivity extends AppearanceActivity {
         open.setText(R.string.visit_open_action);
         open.setContentDescription(getString(label));
         open.setIcon(null);
-        open.setEnabled(!nym || nymEligible);
+        open.setEnabled((exact.isEmpty() || shown.supported()) && (!nym || nymEligible));
     }
 
     /** Validates the literal text locally, then enters the existing viewer flow; no clipboard, connection or load before this. */
     private void open() {
         final String url = input.getText().toString();
-        if (!BookmarkUrlValidator.isValid(url)) {
+        final int selected = routes.getCheckedButtonId();
+        final var destination = OpeningPresentation.forInput(url, selected == R.id.visit_route_tor);
+        if (!destination.supported()) {
             renderUrlError(true);
             input.requestFocus();
             if (input instanceof VisitLinkEditText edit) edit.prioritizeValidationFeedback(true);
@@ -385,9 +382,8 @@ public final class VisitActivity extends AppearanceActivity {
             return;
         }
         renderUrlError(false);
-        final int selected = routes.getCheckedButtonId();
-        final var kind = ViewerDestination.classifyUrl(url).kind();
-        if (kind == ViewerDestination.Kind.ORDINARY && selected == R.id.visit_route_nym) {
+        if (destination.kind() == ViewerDestination.Kind.ORDINARY && selected == R.id.visit_route_nym) {
+            if (!NymDestinationPolicy.permitsExplicitVisit(url)) { renderDestination(); return; }
             nymOpen.open(url, zorro, () -> routes.getCheckedButtonId() == R.id.visit_route_nym
                     && url.contentEquals(input.getText()) && !isFinishing());
         } else {
@@ -399,7 +395,8 @@ public final class VisitActivity extends AppearanceActivity {
         urlErrorShown = error;
         if (!error && input instanceof VisitLinkEditText edit) edit.prioritizeValidationFeedback(false);
         final TextView reason = findViewById(R.id.visit_url_error);
-        reason.setText(error ? getString(R.string.error_add_not_valid_url) : "");
+        reason.setText(error ? getString(BookmarkUrlValidator.isValid(input.getText().toString())
+                ? OpeningPresentation.correction(input.getText().toString()) : R.string.error_add_not_valid_url) : "");
         final TextInputLayout layout = findViewById(R.id.visit_url_layout);
         final float density = getResources().getDisplayMetrics().density;
         final int errorColor = getColor(zorro ? R.color.e_cut_text : R.color.b_error);

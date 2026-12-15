@@ -1167,9 +1167,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         bindCommand(R.id.action_copy, R.id.action_copy_round, view -> {
             session.closeField();
             if (!hasOutputForAction(true)) return;
-            final var manager = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            manager.setPrimaryClip(android.content.ClipData.newPlainText("text", resultUrl));
-            Toast.makeText(this, R.string.url_copied_private, Toast.LENGTH_SHORT).show();
+            crypto.crab.app.purl.utils.LinkCopy.copy(this, resultUrl);
         });
         bindCommand(R.id.action_save, R.id.action_save_round, view -> {
             session.closeField();
@@ -1628,6 +1626,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (refreshLanguage()) return;
         updateRoute();
     }
 

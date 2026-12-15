@@ -1071,7 +1071,7 @@ production Start/Visit and earlier intermittent data stress failures remain open
   Longer stored notes can remain unchanged or shrink over successive draft edits.
   A changed note must fit before Save. Transfer retains the 65,536-byte limit.
   Detail retains its original identity/mode, all draft fields and localized feedback
-  across Activity recreation. The editor saves each field once, with selection,
+  across Activity recreation. The editor saves its draft, selection and initial field values,
   and packs larger snapshots losslessly within a bounded Binder budget. Values
   too large to transfer remain with the in-memory editor owner across rotation.
   No unsaved draft file is written. A stale export fingerprint keeps the editor
@@ -1110,8 +1110,13 @@ production Start/Visit and earlier intermittent data stress failures remain open
   [D-3](SPEC.md#d-3-local-bookmark-export-and-import),
   [format/bounds/provider limits](bookmark-transfer-format.md) and
   [P-039](plan/tickets/P-039-bookmark-transfer.md).
-- **SharedPreferences** via `utils.SharedPreferencesUtils` only (Tor on/off, JavaScript, Safe
-  Browsing, language). Add new settings as a constant + getter/setter pair there.
+- **Browsing and language** use one private `browsing-v1` record through
+  `SharedPreferencesUtils`. On first use, migrate the legacy SharedPreferences values.
+  A serial worker writes changes. Readers see the confirmed snapshot until the synced
+  pending file is atomically installed. A failed write leaves the previous choices
+  active. An unreadable record is left untouched, with changes disabled and an
+  explanation in Settings. Temporary choices are Tor as the default route, scripts off,
+  Safe Browsing on and a supported system language or English. Loading settings starts no visit.
   The screen-content setting uses the same access utility but a separate four-byte
   app-private file, `screen-capture-v1`, as its sole authority. A missing record
   defaults to protection enabled; an unreadable record keeps protection enabled and
@@ -1439,8 +1444,16 @@ wraps the context and user-facing Activities use or inherit `attachBaseContext` 
 Activities must preserve that behavior or they render in the system language. `App.onCreate()` seeds the
 preference from the device locale, falling back to `en`. Shipped languages are `cs`, `en`, `es`, `ru`
 (`values-*/strings.xml`); adding one means a new `values-XX`, a button in `SettingsActivity`
-(`onCreate` + the `onResume` switch), and the `Set.of(...)` in `App.onCreate()`. Language changes are
-applied by relaunching the activity (`recreate()` / restart intent).
+and matching admission in `SharedPreferencesUtils` and `BrowsingStore`. After a confirmed
+language change, Settings, Home, Visit, Cleaning and Saved refresh stale screens on
+return through their original recreation handoffs. This path never recreates a viewer.
+
+Populated Home actions can resume the foremost live editor of that type in the same
+task when its Home identity, original link and initial route still match. The edited
+draft is retained and opening remains explicit. Empty navigation keeps the existing
+task reorder. External entry supplies no Home identity. Bookmark and sharing-server
+editors compare the editable values with their baseline on Back. Only changed drafts
+ask for confirmation. No draft file or new save authority is created.
 
 ## Product background
 

@@ -1,0 +1,4 @@
+<resources>
+    <color name="home_clear_error">@color/b_error</color>
+    <color name="home_zorro_error">@color/e_error</color>
+</resources>

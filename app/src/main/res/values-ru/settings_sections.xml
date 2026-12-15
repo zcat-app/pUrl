@@ -18,7 +18,7 @@
   <string name="settings_section_mode_help">Каждый стиль запоминает свой режим.</string>
   <string name="settings_section_web_checks">Проверка сайтов</string>
   <string name="settings_section_web_checks_short">Предупреждает об опасных сайтах. Маршрут запросов к Google не проверен.</string>
-  <string name="settings_section_js_short">Сайты могут запускать код. Tor, I2P и Nym запросят согласие.</string>
+  <string name="settings_section_js_short">Сайты могут запускать код. Tor, I2P и Nym запросят согласие. На сайтах JavaScript также включает автозагрузку изображений и веб-хранилище.</string>
   <string name="settings_section_js_consent">Tor, I2P и Nym требуют отдельного согласия перед запуском скриптов.</string>
   <string name="settings_section_js_safety">Безопаснее оставить скрипты выключенными.</string>
   <string name="settings_section_fixed_route">Открытая страница сохраняет маршрут. Onion использует Tor. I2P использует I2P. Nym выбирается для конкретного посещения.</string>

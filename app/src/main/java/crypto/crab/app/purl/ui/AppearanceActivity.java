@@ -42,6 +42,49 @@ public abstract class AppearanceActivity extends AppCompatActivity {
     private static AppearanceChange applying;
     private Appearance.Effective presentation;
     private String appearanceOwner;
+    private String attachedLanguage;
+    private boolean changingLanguage;
+
+    protected final boolean languageChanged() {
+        return !attachedLanguage.equals(SharedPreferencesUtils.getAppLanguage(this));
+    }
+
+    /** Opt in only on screens with a complete draft handoff. Never recreate a live renderer. */
+    protected final boolean refreshLanguage() {
+        if (!changingLanguage && languageChanged() && !isFinishing() && !isDestroyed()) {
+            changingLanguage = true;
+            recreate();
+        }
+        return changingLanguage;
+    }
+
+    // A user may leave Settings before its worker publishes the new language.
+    static void refreshVisibleDraftLanguages() {
+        for (var window : new java.util.ArrayList<>(WINDOWS)) {
+            if (window.resumed && (window instanceof MainActivity || window instanceof VisitActivity
+                    || window instanceof PurlActivity
+                    || window instanceof crypto.crab.app.purl.ui.addressbook.AddressBookActivity
+                    || window instanceof crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity)) {
+                window.refreshLanguage();
+            }
+        }
+    }
+
+    // REORDER_TO_FRONT selects the foremost instance of the component. Never reach through
+    // a newer (possibly external) editor to an older matching draft.
+    private static long foregroundSequence;
+    private long foregroundOrder;
+
+    final Intent foremostDraft(Class<? extends AppearanceActivity> target) {
+        AppearanceActivity latest = null;
+        for (var window : WINDOWS) {
+            if (window.getClass() != target || window.getTaskId() != getTaskId()) continue;
+            if (window.isFinishing() || window.isDestroyed() || window.foregroundOrder == 0) return null;
+            if (latest == null || latest.foregroundOrder < window.foregroundOrder) latest = window;
+        }
+        return latest == null ? null : latest.getIntent();
+    }
+
     private boolean stopped;
     private boolean postCreated;
     private boolean resumed;
@@ -64,6 +107,7 @@ public abstract class AppearanceActivity extends AppCompatActivity {
     }
 
     @Override protected void attachBaseContext(Context base) {
+        attachedLanguage = base.getResources().getConfiguration().getLocales().get(0).getLanguage();
         observeSystemAppearance(base);
         systemDark = (base.getApplicationContext().getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -331,6 +375,7 @@ public abstract class AppearanceActivity extends AppCompatActivity {
     }
     @Override protected void onResume() {
         super.onResume();
+        foregroundOrder = ++foregroundSequence;
         resumed = true;
         holdNavigationSelection(navigation);
         refreshAppearanceNotice();

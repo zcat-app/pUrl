@@ -48,7 +48,7 @@
     <string name="guide_e2_s3_t">Знайте ограничения</string>
     <string name="guide_e2_s3_d">Tor, I2P и Nym не гарантируют анонимность. Подсказки DNS могут уйти за пределы маршрута через Android.</string>
     <string name="guide_e2_s4_t">Скрипты — на ваше усмотрение</string>
-    <string name="guide_e2_s4_d">Tor, I2P и Nym запрашивают согласие перед запуском JavaScript. Кнопка «^1» безопаснее. Согласие не гарантирует анонимность.</string>
+    <string name="guide_e2_s4_d">Tor, I2P и Nym запрашивают согласие перед запуском JavaScript. Кнопка «^1» безопаснее. Согласие не гарантирует анонимность. На сайтах JavaScript также включает автозагрузку изображений и веб-хранилище.</string>
     <string name="guide_e3_intro">Хранение страниц и публикаций: офлайн и приватно.</string>
     <string name="guide_e3_s1_t">Сохраните страницу</string>
     <string name="guide_e3_s1_d">Добавьте её в адресную книгу или скачайте архив MHT.</string>

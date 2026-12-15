@@ -10,7 +10,7 @@ import android.text.SpannableStringBuilder;
 import android.text.TextWatcher;
 import android.util.AttributeSet;
 import android.view.DragEvent;
-import android.widget.Toast;
+import android.widget.TextView;
 
 import androidx.core.view.ContentInfoCompat;
 import androidx.core.view.ViewCompat;
@@ -24,6 +24,7 @@ public class UrlDraftEditText extends TextInputEditText {
     private static final int WRAP_UNITS = 4096;
     private boolean installed;
     private boolean replay;
+    private int refusal;
     private int dragStart, dragEnd;
 
     public UrlDraftEditText(Context context, AttributeSet attrs) {
@@ -50,7 +51,7 @@ public class UrlDraftEditText extends TextInputEditText {
                 setHorizontallyScrolling(text.length() - count + after > WRAP_UNITS);
             }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
-            @Override public void afterTextChanged(Editable text) { }
+            @Override public void afterTextChanged(Editable text) { if (refusal != 0) showRefusal(0); }
         });
         ViewCompat.setOnReceiveContentListener(this, new String[]{"text/*"}, (view, payload) -> {
             if (payload.getSource() == ContentInfoCompat.SOURCE_INPUT_METHOD) return payload;
@@ -64,7 +65,7 @@ public class UrlDraftEditText extends TextInputEditText {
 
     private boolean admit(int retained, int inserted) {
         if (replay || HomeDraftLimit.fits(retained, inserted)) return true;
-        HomeDraftLimit.showRefusal(getContext());
+        showRefusal(R.string.home_too_long);
         return false;
     }
 
@@ -97,8 +98,7 @@ public class UrlDraftEditText extends TextInputEditText {
 
     @Override public boolean onTextContextMenuItem(int id) {
         if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) {
-            final var clipboard = getContext().getSystemService(ClipboardManager.class);
-            if (clipboard != null) paste(clipboard.getPrimaryClip(), id == android.R.id.pasteAsPlainText, false);
+            pasteFromClipboard(id == android.R.id.pasteAsPlainText, false);
             return true;
         }
         if (id != android.R.id.undo && id != android.R.id.redo) return super.onTextContextMenuItem(id);
@@ -112,18 +112,27 @@ public class UrlDraftEditText extends TextInputEditText {
         }
     }
 
-    /** Home's dedicated button replaces the whole draft and accepts literal text and web links. */
-    void pasteDraft(ClipData clip) {
-        paste(clip, false, true);
+    /** Only explicit Paste may read the clipboard. The Home button replaces the whole draft. */
+    void pasteFromClipboard(boolean plain, boolean whole) {
+        final ClipData clip;
+        try {
+            final var clipboard = getContext().getSystemService(ClipboardManager.class);
+            clip = clipboard == null ? null : clipboard.getPrimaryClip();
+        } catch (RuntimeException unavailable) {
+            showRefusal(R.string.url_edit_unavailable);
+            return;
+        }
+        if (clip == null) showRefusal(R.string.home_clip_empty);
+        else paste(clip, plain, whole);
     }
 
     private void paste(ClipData clip, boolean plain, boolean whole) {
         final int first = whole ? 0 : Math.max(0, Math.min(getSelectionStart(), getSelectionEnd()));
         final int last = whole ? length() : Math.max(0, Math.max(getSelectionStart(), getSelectionEnd()));
-        final var joined = readClip(clip, plain, length() - (last - first), whole);
+        final var joined = readClip(clip, plain, length() - (last - first));
         if (joined == null) return;
         if (getId() == R.id.home_field && first == 0 && last == length() && CleaningInput.blank(joined)) {
-            showEmptyClipboard();
+            showRefusal(R.string.home_clip_empty);
             return;
         }
         if (whole) {
@@ -145,14 +154,14 @@ public class UrlDraftEditText extends TextInputEditText {
                 ? uri.toString() : null;
     }
 
-    private CharSequence readClip(ClipData clip, boolean plain, int retained, boolean notifyEmpty) {
+    private CharSequence readClip(ClipData clip, boolean plain, int retained) {
         final var joined = new SpannableStringBuilder();
         final int count = clip == null ? 0 : clip.getItemCount();
         boolean hasContent = false;
         for (int i = 0; i < count; i++) {
             final CharSequence part = literal(clip.getItemAt(i));
             if (part == null) {
-                if (notifyEmpty) showEmptyClipboard();
+                showRefusal(R.string.url_edit_unsupported);
                 return null;
             }
             if (i != 0) {
@@ -164,12 +173,24 @@ public class UrlDraftEditText extends TextInputEditText {
             joined.append(plain ? part.toString() : part);
         }
         if (hasContent) return joined;
-        if (notifyEmpty) showEmptyClipboard();
+        showRefusal(R.string.url_edit_unsupported);
         return null;
     }
 
-    private void showEmptyClipboard() {
-        Toast.makeText(getContext(), R.string.home_clip_empty, Toast.LENGTH_SHORT).show();
+    void showRefusal(int reason) {
+        final android.view.View row = getRootView().findViewById(R.id.url_edit_message);
+        if (row == null || refusal == reason) return;
+        refusal = reason;
+        if (reason == 0) { row.setVisibility(GONE); return; }
+        final TextView label = row.findViewById(R.id.url_edit_refusal);
+        label.setText(reason == R.string.home_too_long
+                ? getResources().getString(reason, String.format(java.util.Locale.getDefault(), "%,d", HomeDraftLimit.MAX_UNITS))
+                : getResources().getString(reason));
+        row.findViewById(R.id.url_edit_dismiss).setOnClickListener(v -> showRefusal(0));
+        row.setVisibility(VISIBLE);
+        row.post(() -> {
+            if (row.isShown()) row.requestRectangleOnScreen(new android.graphics.Rect(0,0,row.getWidth(),row.getHeight()));
+        });
     }
 
     @Override public boolean onDragEvent(DragEvent event) {
@@ -183,8 +204,10 @@ public class UrlDraftEditText extends TextInputEditText {
             final var text = clip != null && clip.getItemCount() == 1 ? clip.getItemAt(0).getText() : null;
             // External drops insert at the pointer. Reject the entire clip before the
             // framework moves the caret or requests permissions for a provider URI.
+            if (event.getLocalState() != null && (text == null || text.length() == 0))
+                showRefusal(R.string.url_edit_unsupported);
             final boolean refused = event.getLocalState() == null
-                    ? readClip(clip, true, length(), false) == null
+                    ? readClip(clip, true, length()) == null
                     : text == null || text.length() == 0 || !admit(length(), text.length());
             if (refused) {
                 if (dragStart >= 0 && dragEnd >= 0 && Math.max(dragStart, dragEnd) <= length())
@@ -196,6 +219,7 @@ public class UrlDraftEditText extends TextInputEditText {
     }
 
     public void saveDraft(Bundle state, String key) {
+        state.putInt(key + ".refusal", refusal);
         state.putString(key, getText().toString());
         state.putInt(key + ".start", getSelectionStart());
         state.putInt(key + ".end", getSelectionEnd());
@@ -204,6 +228,7 @@ public class UrlDraftEditText extends TextInputEditText {
     public void restoreDraft(Bundle state, String key) {
         if (state == null || !state.containsKey(key)) return;
         loadBookmark(state.getString(key, ""));
+        showRefusal(state.getInt(key + ".refusal"));
         final int start = state.getInt(key + ".start", -1);
         final int end = state.getInt(key + ".end", -1);
         if (start >= 0 && end >= 0 && Math.max(start, end) <= length()) setSelection(start, end);

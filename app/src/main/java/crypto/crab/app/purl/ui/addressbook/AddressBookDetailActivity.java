@@ -1,6 +1,5 @@
 package crypto.crab.app.purl.ui.addressbook;
 
-import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 import static crypto.crab.app.purl.ui.web.WebActivity.URL_TO_LOAD_IN_WEBVIEW;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
@@ -8,8 +7,6 @@ import static crypto.crab.app.purl.utils.TextUtils.DD_MM_YY_HH_MM_DATE_FORMAT;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 
 import android.app.Dialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -30,7 +27,6 @@ import android.widget.LinearLayout;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -87,6 +83,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
     // Retain a detached comparison source across rotation without putting another long note in Binder.
     public static final class EditorSource extends androidx.lifecycle.ViewModel {
         private UrlRecord record;
+        private Fields baseline;
         private final EditorDraft draft = new EditorDraft();
         private boolean nameBlocks, topicBlocks, noteBlocks;
 
@@ -97,6 +94,12 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
             noteBlocks = value != null && BookmarkSavePolicy.description(value.description, value) == Status.BLOCKS_BACKUP;
         }
     }
+    private record Fields(String name, String url, String topic, String note, boolean keepName, boolean keepTopic) { }
+    private Fields fields() {
+        return new Fields(addressName.getText().toString(), addressUrl.getText().toString(),
+                addressTopic.getText().toString(), addressDescription.getText().toString(), keepName, keepTopic);
+    }
+
     private EditorSource source;
     private int topicError, noteError;
     private int nameError;
@@ -125,6 +128,19 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
 
         source = new androidx.lifecycle.ViewModelProvider(this).get(EditorSource.class);
         commonLayout();
+        initializeDraft(savedInstanceState);
+        if (isFinishing()) return;
+        if (source.baseline == null) {
+            source.baseline = restoredDraft != null && restoredDraft.containsKey("bookmark.baselineName")
+                    ? new Fields(restoredDraft.getString("bookmark.baselineName"), restoredDraft.getString("bookmark.baselineUrl"),
+                    restoredDraft.getString("bookmark.baselineTopic"), restoredDraft.getString("bookmark.baselineNote"),
+                    restoredDraft.getBoolean("bookmark.baselineKeepName"), restoredDraft.getBoolean("bookmark.baselineKeepTopic"))
+                    : fields();
+        }
+        new crypto.crab.app.purl.ui.DraftBack(this, () -> !source.baseline.equals(fields()));
+    }
+
+    private void initializeDraft(Bundle savedInstanceState) {
 
         if (savedInstanceState != null && savedInstanceState.containsKey("bookmark.edit")) {
             restoredDraft = source.draft.restore(savedInstanceState);
@@ -497,12 +513,7 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         findViewById(R.id.add_clipboard).setOnClickListener(v -> {
             if (isSafeContext(context) && validateUrl()) {
                 final var visibleUrl = addressUrl.getText().toString();
-                final var clipboardManager = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                clipboardManager.setPrimaryClip(ClipData.newPlainText("text", visibleUrl));
-                Toast.makeText(context, SharedPreferencesUtils.isAppProtectScreenContent(context)
-                        ? context.getString(R.string.url_copied_private)
-                        : context.getString(R.string.copied_clipboard, visibleUrl),
-                        Toast.LENGTH_SHORT).show();
+                crypto.crab.app.purl.utils.LinkCopy.copy(context, visibleUrl);
             }
         });
     }
@@ -537,6 +548,15 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         state.putInt("bookmark.noteStart", addressDescription.getSelectionStart());
         state.putInt("bookmark.noteEnd", addressDescription.getSelectionEnd());
         state.putInt("bookmark.urlError", urlError);
+        final var baseline = source.baseline;
+        if (baseline != null) {
+            state.putString("bookmark.baselineName", baseline.name());
+            state.putString("bookmark.baselineUrl", baseline.url());
+            state.putString("bookmark.baselineTopic", baseline.topic());
+            state.putString("bookmark.baselineNote", baseline.note());
+            state.putBoolean("bookmark.baselineKeepName", baseline.keepName());
+            state.putBoolean("bookmark.baselineKeepTopic", baseline.keepTopic());
+        }
         source.draft.save(out, state);
     }
 
@@ -589,6 +609,11 @@ public class AddressBookDetailActivity extends crypto.crab.app.purl.ui.Appearanc
         super.onPause();
         resetDeleteDialog();
         if(savedChoice!=null){savedChoice.dismiss();savedChoice=null;}
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refreshLanguage();
     }
 
     // to enforce reloading of language after change

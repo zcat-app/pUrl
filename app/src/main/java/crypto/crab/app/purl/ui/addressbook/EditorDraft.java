@@ -16,6 +16,7 @@ import java.util.zip.InflaterInputStream;
  * and never send a large parcel or persist a private draft to the filesystem. */
 final class EditorDraft {
     private static final String[] FIELDS = {"bookmark.originalUrl", "bookmark.originalName", "bookmark.legacyTopic",
+            "bookmark.baselineName", "bookmark.baselineUrl", "bookmark.baselineTopic", "bookmark.baselineNote",
             "bookmark.name", "bookmark.topic", "bookmark.url", "bookmark.description", "bookmark.conflictUrl"};
     private static final int MAX_BYTES = 256 * 1024;
     private static final int MAX_PACK_UNITS = 1024 * 1024;

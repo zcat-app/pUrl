@@ -18,7 +18,7 @@
   <string name="settings_section_mode_help">Cada estilo recuerda su propio modo.</string>
   <string name="settings_section_web_checks">Seguridad web</string>
   <string name="settings_section_web_checks_short">Advierte de sitios peligrosos. La ruta de las consultas a Google no está verificada.</string>
-  <string name="settings_section_js_short">Los sitios pueden ejecutar código. Tor, I2P y Nym piden permiso.</string>
+  <string name="settings_section_js_short">Los sitios pueden ejecutar código. Tor, I2P y Nym piden permiso. En línea, JavaScript también activa la carga automática de imágenes y el almacenamiento de los sitios.</string>
   <string name="settings_section_js_consent">Tor, I2P y Nym requieren permiso por separado antes de ejecutar scripts.</string>
   <string name="settings_section_js_safety">Es más seguro dejar los scripts desactivados.</string>
   <string name="settings_section_fixed_route">Una página abierta conserva su ruta. Onion usa Tor. I2P usa I2P. Nym se elige para cada visita.</string>

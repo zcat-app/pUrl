@@ -48,7 +48,7 @@
     <string name="guide_e2_s3_t">Know the limits</string>
     <string name="guide_e2_s3_d">Tor, I2P and Nym cannot guarantee anonymity. Page DNS hints can use Android’s resolver outside the route.</string>
     <string name="guide_e2_s4_t">Scripts are your call</string>
-    <string name="guide_e2_s4_d">Tor, I2P and Nym still ask before running JavaScript. The “^1” button is the safer choice. Consent does not make browsing anonymous.</string>
+    <string name="guide_e2_s4_d">Tor, I2P and Nym still ask before running JavaScript. The “^1” button is the safer choice. Consent does not make browsing anonymous. Online, JavaScript also enables automatic image loading and site storage.</string>
     <string name="guide_e3_intro">Keeping pages and posts, offline and private.</string>
     <string name="guide_e3_s1_t">Save a page</string>
     <string name="guide_e3_s1_d">Add it to the address book, or download an MHT archive.</string>

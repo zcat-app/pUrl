@@ -23,6 +23,7 @@ final class SettingsPresentation {
     final Map<Page,ScrollView> screens=new LinkedHashMap<>();
     final RadioGroup languages;
     final LinearLayout languageHome;
+    TextView languageError, browsingError;
     Page page=Page.HOME;
     // Reading positions restored from the saved state, each applied when its page is next laid out: a hidden page has no
     // scroll range yet, so a position posted while it is hidden would be clamped away. A position stays here, and is saved as
@@ -43,6 +44,8 @@ final class SettingsPresentation {
         }
         home(body(Page.HOME));browsing(body(Page.BROWSING));protection(body(Page.PROTECTION));appearance(body(Page.APPEARANCE));
         languageHome=ui.column();languageHome.setVisibility(View.GONE);languages=new RadioGroup(activity);languages.setOrientation(LinearLayout.VERTICAL);ui.add(languageHome,languages);ui.add(root,languageHome);
+        languages.setSaveFromParentEnabled(false);
+        languageError=preferenceMessage(languages,R.id.settings_language_error);
         ui.choice(languages,R.id.czech,ui.str(R.string.language_endonym_cs),0);
         ui.choice(languages,R.id.english,ui.str(R.string.language_endonym_en),1);
         ui.choice(languages,R.id.spanish,ui.str(R.string.language_endonym_es),2);
@@ -89,7 +92,18 @@ final class SettingsPresentation {
         var chevron=new ImageView(activity);chevron.setImageResource(R.drawable.b_ic_chevron_right);chevron.setImageTintList(android.content.res.ColorStateList.valueOf(ui.muted));chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(chevron,new LinearLayout.LayoutParams(ui.dp(20),ui.dp(20)));
         row.setOnClickListener(action);androidx.core.view.ViewCompat.setScreenReaderFocusable(row,true);row.setBackgroundResource(android.R.drawable.list_selector_background);ui.add(parent,row);ui.divider(parent);return row;
     }
+    private TextView preferenceMessage(LinearLayout parent,int id){
+        var message=ui.text("",16,true,ui.ink);
+        message.setId(id);
+        message.setVisibility(View.GONE);
+        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        ui.surface(message,ui.panel);
+        message.setPadding(ui.dp(12),ui.dp(12),ui.dp(12),ui.dp(12));
+        ui.add(parent,message);
+        return message;
+    }
     private void browsing(LinearLayout body){
+        browsingError=preferenceMessage(body,R.id.settings_browsing_error);
         if(ui.zorro)ui.add(body,ui.message(ui.str(R.string.settings_section_browsing_zorro),R.drawable.settings_zorro_calm,null));
         else ui.add(body,ui.paragraph(ui.str(R.string.settings_section_browsing_lead),false));
         setting(body,R.id.tor_switch,R.string.settings_tor_title,R.string.settings_section_tor_short,()->info("tor"));

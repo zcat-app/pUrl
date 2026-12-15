@@ -627,7 +627,11 @@ public abstract class WebViewExportActivity  extends TorActivity {
         final var intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
-        requestFileReadLauncher.launch(intent);
+        try {
+            requestFileReadLauncher.launch(intent);
+        } catch (RuntimeException unavailable) {
+            createFailureDialog(getString(R.string.archive_picker_failed), false);
+        }
     }
 
     /** The viewer can hold selection for its consent decision before any provider work starts. */

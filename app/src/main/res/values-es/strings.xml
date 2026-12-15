@@ -765,7 +765,7 @@
     <string name="archive_import_not_opened">No se abrió la copia</string>
     <string name="archive_progress_a11y_export">Archivando el sitio web, sin tiempo estimado</string>
     <string name="archive_progress_a11y_import">Abriendo copia guardada, sin tiempo estimado</string>
-    <string name="js_compact_recommend">Mejor sin él.</string>
+    <string name="js_compact_recommend">Mejor sin él. En línea, JavaScript también activa la carga automática de imágenes y el almacenamiento de los sitios.</string>
     <string name="js_compact_risk_tor">Puede revelar tu IP.</string>
     <string name="js_compact_risk_i2p">Puede identificarte.</string>
     <string name="js_compact_native_tor">Puede revelar tu IP.</string>

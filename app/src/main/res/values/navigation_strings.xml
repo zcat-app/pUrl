@@ -1,0 +1,20 @@
+<resources>
+    <item type="id" name="settings_browsing_error" />
+    <item type="id" name="settings_language_error" />
+    <string name="preference_save_failed">Couldn’t save this change. The previous setting still applies.</string>
+    <string name="preference_load_failed">Can’t read settings. For now, Tor is the default route, Safe Browsing is on and JavaScript is off. The app uses the system language or English. These settings are locked.</string>
+    <string name="discard_draft_title">Discard changes?</string>
+    <string name="draft_keep_editing">Keep editing</string>
+    <string name="draft_discard">Discard</string>
+    <string name="link_copy_unavailable">Clipboard unavailable. Link not copied.</string>
+    <string name="link_copy_uncertain">Couldn’t confirm the copy. Check the clipboard.</string>
+    <string name="archive_picker_failed">Can’t open the file picker. Check that a file manager is available.</string>
+    <string name="url_edit_unsupported">Use plain text or a web link.</string>
+    <string name="url_edit_unavailable">Can’t read the clipboard.</string>
+    <string name="url_edit_dismiss_label">Dismiss</string>
+    <string name="visit_fix_port">Use a port from 1 to 65535 or remove the port.</string>
+    <string name="visit_fix_i2p">Use a lowercase .i2p name and port 80 for HTTP or 443 for HTTPS.</string>
+    <string name="visit_fix_b32">Check the full .b32.i2p address. It needs 52 lowercase Base32 characters before .b32.i2p.</string>
+    <string name="visit_fix_onion">Check the full v3 onion address. The service name has 56 characters before .onion.</string>
+    <string name="visit_fix_spaces">Remove spaces and line breaks from the link.</string>
+</resources>

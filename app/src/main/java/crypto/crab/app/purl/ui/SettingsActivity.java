@@ -3,7 +3,6 @@ package crypto.crab.app.purl.ui;
 import static crypto.crab.app.purl.utils.LanguageUtils.updateBaseContextLocale;
 import static crypto.crab.app.purl.utils.ViewUtils.isSafeContext;
 import android.content.Context;
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RadioGroup;
@@ -43,9 +42,9 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
         torSwitch=findViewById(R.id.tor_switch);jsSwitch=findViewById(R.id.js_switch);safeBrowsingSwitch=findViewById(R.id.safe_browsing_switch);
         // Initialise before attaching listeners: presenting preferences is never a write command.
         torSwitch.setChecked(SharedPreferencesUtils.isAppUseTor(this));jsSwitch.setChecked(SharedPreferencesUtils.isAppUseJavascript(this));safeBrowsingSwitch.setChecked(SharedPreferencesUtils.isAppUseSafeBrowsing(this));
-        torSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)SharedPreferencesUtils.setAppUseTor(this,checked);});
-        jsSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)SharedPreferencesUtils.setAppUseJavascript(this,checked);});
-        safeBrowsingSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)SharedPreferencesUtils.setAppUseSafeBrowsing(this,checked);});
+        torSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)savePreference(Preference.TOR,app -> SharedPreferencesUtils.setAppUseTor(app,checked));});
+        jsSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)savePreference(Preference.SCRIPTS,app -> SharedPreferencesUtils.setAppUseJavascript(app,checked));});
+        safeBrowsingSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)savePreference(Preference.SAFE,app -> SharedPreferencesUtils.setAppUseSafeBrowsing(app,checked));});
         initAppearance();renderScreenCaptureSetting();sections.restore(state);
     }
     I2pNamingSession namingSession(){return AndroidI2pNamingSession.get(this);}
@@ -64,13 +63,86 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
         sections.refreshWebDns();
         WebDnsPicker.resumeSave(this, crypto.crab.app.purl.nym.WebDnsEditor.Scope.SETTINGS,
                 () -> null, sections::refreshWebDns);
+        refreshPreferences();
+        renderScreenCaptureSetting();renderAppearance();renderSharingSummary();renderNamesSummary();
+    }
+
+    private enum Preference { TOR, SCRIPTS, SAFE, LANGUAGE }
+    private static final java.util.Set<Preference> pending = java.util.EnumSet.noneOf(Preference.class);
+    private static boolean browsingFailed, languageFailed;
+    private static final java.util.concurrent.ExecutorService writer =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "browsing-save"));
+
+    // Main-thread state outlives rotation. Only an explicit edit can submit work.
+    private void savePreference(Preference key, java.util.function.Predicate<Context> write) {
+        if (!pending.add(key)) { refreshPreferences(); return; }
+        if (key == Preference.LANGUAGE) languageFailed = false;
+        else browsingFailed = false;
+        refreshPreferenceOwners();
+        final Context app = getApplicationContext();
+        try {
+            writer.execute(() -> {
+                boolean saved;
+                try { saved = write.test(app); }
+                catch (RuntimeException rejected) { saved = false; }
+                final boolean accepted = saved;
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> complete(key, accepted));
+            });
+        } catch (RuntimeException rejected) { complete(key, false); }
+    }
+
+    private static void complete(Preference key, boolean accepted) {
+        pending.remove(key);
+        if (key == Preference.LANGUAGE) languageFailed = !accepted;
+        else if (!accepted) browsingFailed = true;
+        if (key == Preference.LANGUAGE && accepted) refreshVisibleDraftLanguages();
+        refreshPreferenceOwners();
+    }
+
+    private static void refreshPreferenceOwners() {
+        for (var owner : new java.util.ArrayList<>(APPEARANCE_OWNERS))
+            if (isSafeContext(owner)) owner.refreshPreferences();
+    }
+
+    private void renderPreferenceFailure(boolean language) {
+        showPreferenceMessage(language ? sections.languageError : sections.browsingError,
+                R.string.preference_save_failed);
+    }
+
+    private void showPreferenceMessage(TextView view, int message) {
+        if (message == 0) { view.setVisibility(View.GONE); return; }
+        if (view.getVisibility() == View.VISIBLE && getString(message).contentEquals(view.getText())) return;
+        view.setText(message);
+        view.setVisibility(View.VISIBLE);
+        view.post(() -> {
+            if (view.isShown()) view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()));
+        });
+    }
+
+    private void refreshPreferences() {
+        final boolean unreadable = SharedPreferencesUtils.didBrowsingLoadFail(this);
+        for (boolean language : new boolean[]{true, false}) {
+            final var message = language ? sections.languageError : sections.browsingError;
+            if (unreadable) showPreferenceMessage(message, R.string.preference_load_failed);
+            else if (language ? languageFailed : browsingFailed)
+                renderPreferenceFailure(language);
+            else showPreferenceMessage(message, 0);
+        }
+        torSwitch.setEnabled(!unreadable && !pending.contains(Preference.TOR));
+        jsSwitch.setEnabled(!unreadable && !pending.contains(Preference.SCRIPTS));
+        safeBrowsingSwitch.setEnabled(!unreadable && !pending.contains(Preference.SAFE));
+        for (View choice : new View[]{czech,english,spanish,russian})
+            choice.setEnabled(!unreadable && !pending.contains(Preference.LANGUAGE));
         View active=switch(SharedPreferencesUtils.getAppLanguage(this)){case "cs"->czech;case "es"->spanish;case "ru"->russian;default->english;};
         ((RadioGroup)active.getParent()).check(active.getId());
         ((TextView)findViewById(R.id.settings_language_summary)).setText(((TextView)active).getText());
         renderingPreferences=true;
         try {torSwitch.setChecked(SharedPreferencesUtils.isAppUseTor(this));jsSwitch.setChecked(SharedPreferencesUtils.isAppUseJavascript(this));safeBrowsingSwitch.setChecked(SharedPreferencesUtils.isAppUseSafeBrowsing(this));}
         finally {renderingPreferences=false;}
-        renderScreenCaptureSetting();renderAppearance();renderSharingSummary();renderNamesSummary();
+        if (languageChanged() && getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            if ("language".equals(sections.ui.modal)) sections.ui.dismiss();
+            refreshLanguage();
+        }
     }
     private void renderSharingSummary(){
         TextView summary=findViewById(R.id.sharing_servers_summary);if(summary==null)return;Context application=getApplicationContext();
@@ -135,6 +207,10 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
     static void refreshAppearanceOwners(){for(var owner:new java.util.ArrayList<>(APPEARANCE_OWNERS))if(!owner.isDestroyed()&&owner.skinChoices!=null)owner.renderAppearance();}
     @Override protected void attachBaseContext(Context context){super.attachBaseContext(updateBaseContextLocale(context));}
     private void changeLanguage(String code){
-        SharedPreferencesUtils.setAppLanguage(this,code);updateBaseContextLocale(this);sections.ui.dismiss();Intent intent=new Intent(this,SettingsActivity.class);intent.putExtra("reloadLocale",true);startActivity(intent);finish();
+        if (code.equals(SharedPreferencesUtils.getAppLanguage(this))) {
+            sections.ui.dismiss();
+            return;
+        }
+        savePreference(Preference.LANGUAGE, app -> SharedPreferencesUtils.setAppLanguage(app, code));
     }
 }

@@ -7,8 +7,6 @@ import android.os.Build;
 import android.os.Process;
 import crypto.crab.app.purl.ui.web.WebViewExportActivity;
 
-import java.util.Locale;
-import java.util.Set;
 
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
@@ -66,18 +64,7 @@ public class App extends Application {
         Realm.init(getApplicationContext());
         Realm.setDefaultConfiguration(AddressBookDatabase.configuration());
 
-        final var defaultLanguage = Locale.getDefault().getLanguage();
-        final var savedLanguage = SharedPreferencesUtils.getAppLanguage(context);
-
-        if (savedLanguage == null) {
-            if (Set.of("cs", "en", "es", "ru").contains(defaultLanguage)) {
-                SharedPreferencesUtils.setAppLanguage(context, defaultLanguage);
-            }
-            else {
-                SharedPreferencesUtils.setAppLanguage(context, "en");
-            }
-        }
-
+        SharedPreferencesUtils.initializeBrowsing(context);
         WebViewExportActivity.bootstrapArchiveOwnership(context, isMainProcess());
 
         TorUtils.createHttpClientsInThread(SharedPreferencesUtils.isAppUseTor(context));

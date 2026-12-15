@@ -1524,6 +1524,10 @@ New screens participate in the existing locale handling.
    preserve drafts, external entry points and Back behavior, and retain Settings
    access. Visit enters the existing explicit opening flow; entering a destination
    does not itself authorize clipboard access, router startup or a network request.
+   On the bookmark and sharing-server editors only, toolbar and Android Back ask
+   **Discard changes?** for unsaved edits. **Keep editing** retains the draft and
+   **Discard** leaves the editor. Unchanged and reverted drafts exit immediately.
+   Modal dismissal and accepted saves keep their existing behavior.
 5. All app-owned screens, dialogs, rows, menus and window chrome follow the selected
    appearance. Page-authored content, archive bytes and final native preview pixels
    retain their existing presentation policies.

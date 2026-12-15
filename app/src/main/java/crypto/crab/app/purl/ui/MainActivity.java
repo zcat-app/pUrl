@@ -21,7 +21,6 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
  */
 public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
-    private String originalLanguage;
     private HomeRoutePicker homeRoutes;
     private UrlDraftEditText field;
 
@@ -30,7 +29,6 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         super.onCreate(savedInstanceState);
         ScreenCapturePolicy.attachActivity(this);
 
-        originalLanguage = SharedPreferencesUtils.getAppLanguage(this);
         setContentView(R.layout.main_activity);
         click(R.id.guide, v -> startActivity(new Intent(this, UserGuideActivity.class)));
         click(R.id.action_info, v -> startActivity(new Intent(this, UserGuideActivity.class)));
@@ -95,7 +93,6 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             finish();
         });
 
-        originalLanguage = SharedPreferencesUtils.getAppLanguage(this);
     }
 
     private static final String TIPS_HIDDEN = "home.tipsHidden";
@@ -189,8 +186,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     /** Explicit Paste only: the clipboard is not read by create/resume/restore. Nothing usable leaves the current text alone. */
     private void paste() {
-        final var clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        field.pasteDraft(clipboard == null ? null : clipboard.getPrimaryClip());
+        field.pasteFromClipboard(false, true);
     }
 
     private void setTipsHidden(final boolean hide) {
@@ -212,17 +208,40 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private void openEditor() {
         final var typed = field.getText().toString();
         if (!typed.isEmpty() && CleaningInput.blank(typed)) {
-            android.widget.Toast.makeText(this, R.string.design_entry_error_empty, android.widget.Toast.LENGTH_SHORT).show();
+            field.showRefusal(R.string.design_entry_error_empty);
             return;
         }
         if (typed.length() > HomeDraftLimit.MAX_UNITS) { // not reachable through the field's filter; a defensive refusal, never a truncation
-            HomeDraftLimit.showRefusal(this);
+            field.showRefusal(R.string.home_too_long);
             return;
         }
         final var intent = new Intent(this, PurlActivity.class)
                 .putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, typed);
-        // Empty task entry resumes the existing editor and its exact draft. A typed link is a new explicit input.
-        if (typed.isEmpty()) intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        if (typed.isEmpty()) {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            return;
+        }
+        enterDraft(intent, PurlActivity.class, crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY,
+                SharedPreferencesUtils.isAppUseTor(this) ? R.id.visit_route_tor : R.id.visit_route_direct);
+    }
+
+    /** Per live Home, including configuration changes. No identity survives process loss. */
+    public static final class HomeEntry extends androidx.lifecycle.ViewModel {
+        private final String id = java.util.UUID.randomUUID().toString();
+    }
+
+    private static final String HOME_ENTRY = "home.entry";
+    private static final String HOME_ROUTE = "home.route";
+
+    void enterDraft(Intent intent, Class<? extends AppearanceActivity> target, String inputKey, int route) {
+        final String entry = new androidx.lifecycle.ViewModelProvider(this).get(HomeEntry.class).id;
+        final Intent previous = foremostDraft(target);
+        intent.putExtra(HOME_ENTRY, entry).putExtra(HOME_ROUTE, route);
+        if (previous != null && entry.equals(previous.getStringExtra(HOME_ENTRY))
+                && route == previous.getIntExtra(HOME_ROUTE, 0)
+                && intent.getStringExtra(inputKey).equals(previous.getStringExtra(inputKey))) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        }
         startActivity(intent);
     }
 
@@ -353,11 +372,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!originalLanguage.equals(SharedPreferencesUtils.getAppLanguage(this))) {
-            recreate();
-        } else {
-            homeRoutes.resume();
-        }
+        if (!refreshLanguage()) homeRoutes.resume();
     }
 
     @Override protected void onPostCreate(Bundle state) {

@@ -3,6 +3,10 @@
  <com.google.android.material.textfield.TextInputLayout android:id="@+id/home_route_field_box"  app:hintEnabled="false" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp">
   <crypto.crab.app.purl.ui.UrlDraftEditText android:id="@+id/home_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:textSize="16sp" android:textColor="@color/e_ink" android:textColorHint="@color/e_ink_soft" android:hint="@string/design_https" android:inputType="textUri|textMultiLine|textNoSuggestions" android:imeOptions="actionGo|flagNoExtractUi|flagNoFullscreen" android:textDirection="ltr" android:maxLines="5" android:scrollbars="vertical"/>
  </com.google.android.material.textfield.TextInputLayout>
+ <LinearLayout android:id="@+id/url_edit_message" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" android:layout_marginBottom="8dp">
+  <TextView android:id="@+id/url_edit_refusal" style="@style/E.Purl.Text.Small" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:textColor="@color/home_zorro_error" />
+  <com.google.android.material.button.MaterialButton android:id="@+id/url_edit_dismiss" style="@style/E.Widget.Purl.Button.Outlined" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/url_edit_dismiss_label" />
+ </LinearLayout>
  <com.google.android.material.button.MaterialButton style="@style/E.Widget.Purl.Button.Outlined" android:id="@+id/home_paste" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:textSize="16sp" android:includeFontPadding="false" android:gravity="center" app:icon="@null" android:text="@string/paste_clip"/>
  <TextView
       style="@style/E.Purl.Text.Small"
@@ -11,7 +15,7 @@
       android:layout_height="wrap_content"
       android:layout_marginBottom="8dp"
       android:accessibilityLiveRegion="polite"
-      android:textColor="@color/e_error"
+      android:textColor="@color/home_zorro_error"
       android:visibility="gone" />
   <TextView style="@style/E.Purl.Text.Small" android:id="@id/home_clip_note" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="14sp" android:layout_marginTop="12dp" android:layout_marginBottom="16dp"/>
  <crypto.crab.app.purl.ui.HomeActionsLayout android:id="@id/home_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center">

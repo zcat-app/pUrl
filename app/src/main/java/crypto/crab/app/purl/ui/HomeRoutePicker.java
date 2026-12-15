@@ -17,9 +17,7 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import crypto.crab.app.purl.R;
-import crypto.crab.app.purl.i2p.I2pVisitDestination;
 import crypto.crab.app.purl.nym.NymVisitActivity;
-import crypto.crab.app.purl.utils.BookmarkUrlValidator;
 import crypto.crab.app.purl.utils.NymDestinationPolicy;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 import crypto.crab.app.purl.utils.ViewerDestination;
@@ -129,7 +127,8 @@ final class HomeRoutePicker implements TextWatcher {
             resume();
             return;
         }
-        home.startActivity(VisitActivity.intentForHomeDraft(home, exact, route));
+        home.enterDraft(VisitActivity.intentForHomeDraft(home, exact, route),
+                VisitActivity.class, VisitActivity.HOME_ADDRESS, route);
         resetChoice();
         render();
     }
@@ -162,11 +161,8 @@ final class HomeRoutePicker implements TextWatcher {
     }
 
     private static ViewerDestination.Kind validKind(String exact) {
-        if (!BookmarkUrlValidator.isValid(exact)) return ViewerDestination.Kind.INVALID;
-        final var kind = ViewerDestination.classifyUrl(exact).kind();
-        if (kind == ViewerDestination.Kind.UNSUPPORTED_I2P && I2pVisitDestination.parse(exact) == null)
-            return ViewerDestination.Kind.INVALID;
-        return kind;
+        final var shown = OpeningPresentation.forInput(exact, false);
+        return shown.supported() ? shown.kind() : ViewerDestination.Kind.INVALID;
     }
 
     private void render() {
@@ -210,8 +206,10 @@ final class HomeRoutePicker implements TextWatcher {
         final int reason = nymValid ? nymRefusal : R.string.nym_destination_unavailable;
         if (reason != 0) nymReason.setText(reason);
         addressError.setVisibility(invalid ? View.VISIBLE : View.GONE);
-        if (invalid) addressError.setText(BookmarkUrlValidator.isValid(exact)
-                ? R.string.home_visit_unsupported : R.string.error_add_not_valid_url);
+        if (invalid) {
+            final String message = home.getString(OpeningPresentation.correction(exact));
+            if (!message.contentEquals(addressError.getText())) addressError.setText(message);
+        }
     }
 
     /** Recover room from margins and leading at large text while keeping labels and targets full-size. */

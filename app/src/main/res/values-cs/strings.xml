@@ -770,7 +770,7 @@
     <string name="archive_import_not_opened">Snímek nebyl otevřen</string>
     <string name="archive_progress_a11y_export">Archivuji web, bez odhadu času</string>
     <string name="archive_progress_a11y_import">Otevírání uloženého snímku, bez odhadu času</string>
-    <string name="js_compact_recommend">Raději vypnout.</string>
+    <string name="js_compact_recommend">Raději vypnout. Na webu JavaScript zapíná i automatické načítání obrázků a úložiště webů.</string>
     <string name="js_compact_risk_tor">Může odhalit IP.</string>
     <string name="js_compact_risk_i2p">Může vás odhalit.</string>
     <string name="js_compact_native_tor">Může odhalit IP.</string>

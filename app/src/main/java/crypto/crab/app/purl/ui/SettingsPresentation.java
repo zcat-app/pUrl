@@ -61,7 +61,7 @@ final class SettingsPresentation {
         var connection=ui.group(body,R.string.settings_section_connection,false);
         nav(connection,R.id.settings_browsing_open,R.string.settings_section_browsing,R.string.settings_section_browsing_summary,R.drawable.b_ic_shield,()->show(Page.BROWSING));
         var dns = nav(connection,R.id.web_dns_open,R.string.web_dns_title,0,R.drawable.b_ic_dns,
-                () -> WebDnsPicker.show(activity, WebDnsEditor.Scope.SETTINGS, null, this::refreshWebDns));
+                opener -> WebDnsPicker.showFrom(activity, WebDnsEditor.Scope.SETTINGS, null, this::refreshWebDns, opener));
         var provider = ui.text("",14,false,ui.muted);
         provider.setId(R.id.web_dns_summary);
         ui.add((LinearLayout)dns.getChildAt(1),provider);
@@ -79,12 +79,15 @@ final class SettingsPresentation {
         var status=ui.text("",14,false,ui.muted);status.setId(R.id.settings_protection_summary);ui.add((LinearLayout)protect.getChildAt(1),status);ui.finishRows(app);
     }
     private LinearLayout nav(LinearLayout parent,int id,int title,int subtitle,int icon,Runnable action){
+        return nav(parent,id,title,subtitle,icon,v -> action.run());
+    }
+    private LinearLayout nav(LinearLayout parent,int id,int title,int subtitle,int icon,View.OnClickListener action){
         var row=ui.row();row.setId(id);row.setMinimumHeight(ui.dp(64));row.setPadding(0,ui.dp(12),0,ui.dp(12));row.setClickable(true);row.setFocusable(true);
         var image=new ImageView(activity);image.setImageResource(icon);image.setImageTintList(android.content.res.ColorStateList.valueOf(ui.primary));image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(image,new LinearLayout.LayoutParams(ui.dp(24),ui.dp(24)));
         var labels=ui.column();var lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMarginStart(ui.dp(16));lp.setMarginEnd(ui.dp(12));row.addView(labels,lp);
         ui.add(labels,ui.text(ui.str(title),17,true,ui.zorro?ui.ink:ui.primary));if(subtitle!=0)ui.add(labels,ui.text(ui.str(subtitle),14,false,ui.muted));
         var chevron=new ImageView(activity);chevron.setImageResource(R.drawable.b_ic_chevron_right);chevron.setImageTintList(android.content.res.ColorStateList.valueOf(ui.muted));chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);row.addView(chevron,new LinearLayout.LayoutParams(ui.dp(20),ui.dp(20)));
-        row.setOnClickListener(v->action.run());androidx.core.view.ViewCompat.setScreenReaderFocusable(row,true);row.setBackgroundResource(android.R.drawable.list_selector_background);ui.add(parent,row);ui.divider(parent);return row;
+        row.setOnClickListener(action);androidx.core.view.ViewCompat.setScreenReaderFocusable(row,true);row.setBackgroundResource(android.R.drawable.list_selector_background);ui.add(parent,row);ui.divider(parent);return row;
     }
     private void browsing(LinearLayout body){
         if(ui.zorro)ui.add(body,ui.message(ui.str(R.string.settings_section_browsing_zorro),R.drawable.settings_zorro_calm,null));

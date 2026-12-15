@@ -8,6 +8,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -82,7 +84,7 @@ public final class WebDnsPicker {
         if (pending == null || pending.scope != scope || host.isFinishing()) return;
         var current = pending.owner.get();
         if (current != null && current.host == host && current.dialog.isShowing()) return;
-        new WebDnsPicker(host, scope, active.get(), saved, pending);
+        new WebDnsPicker(host, scope, active.get(), saved, pending, null);
     }
     private final Runnable saved;
     private final EnumMap<Item,RadioButton> options = new EnumMap<>(Item.class);
@@ -96,17 +98,21 @@ public final class WebDnsPicker {
     public static TextView action(AppearanceActivity host, Scope scope,
                                   java.util.function.Supplier<String> active, Runnable saved) {
         var button = new SettingsSurfaces(host, host.presentationPalette()).button(R.string.web_dns_change, false);
-        button.setOnClickListener(v -> show(host, scope, active.get(), saved));
+        button.setOnClickListener(v -> showFrom(host, scope, active.get(), saved, v));
         return button;
     }
 
     public static Dialog show(AppearanceActivity host, Scope scope, String active, Runnable saved) {
+        return showFrom(host, scope, active, saved, null);
+    }
+
+    static Dialog showFrom(AppearanceActivity host, Scope scope, String active, Runnable saved, View opener) {
         var pending = state(host).pending;
         if (pending != null) {
             var current = pending.owner.get();
             if (current != null && current.host == host && current.dialog.isShowing()) return current.dialog;
         }
-        return new WebDnsPicker(host, scope, active, saved, pending).dialog;
+        return new WebDnsPicker(host, scope, active, saved, pending, pending == null ? opener : null).dialog;
     }
 
     static int title(Item item) {
@@ -133,7 +139,8 @@ public final class WebDnsPicker {
         };
     }
 
-    private WebDnsPicker(AppearanceActivity host, Scope scope, String active, Runnable saved, Pending pending) {
+    private WebDnsPicker(AppearanceActivity host, Scope scope, String active, Runnable saved, Pending pending,
+                         View opener) {
         this.host = host;
         this.scope = scope;
         this.saved = saved;
@@ -234,9 +241,69 @@ public final class WebDnsPicker {
             @Override public void onResume(androidx.lifecycle.LifecycleOwner owner) { deliver(state(host)); }
             @Override public void onDestroy(androidx.lifecycle.LifecycleOwner owner) { dialog.dismiss(); }
         };
-        dialog.setOnDismissListener(d -> lifecycle.removeObserver(cleanup));
+        // Keep the opener local to this dialog. A recreated Save has no original view to focus.
+        var token = opener != null && opener.hasWindowFocus() ? opener.getWindowToken() : null;
+        dialog.setOnDismissListener(d -> {
+            lifecycle.removeObserver(cleanup);
+            if (token != null) returnFocus(host, opener, token);
+        });
         ScreenCapturePolicy.showDialog(dialog, host);
         lifecycle.addObserver(cleanup);
+    }
+
+    private static void returnFocus(AppearanceActivity host, View opener, android.os.IBinder token) {
+        var manager = host.getSystemService(AccessibilityManager.class);
+        var lifecycle = host.getLifecycle();
+        if (manager == null || !manager.isTouchExplorationEnabled() || !opener.isAttachedToWindow()
+                || !lifecycle.getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return;
+
+        // Dismiss can precede window focus transfer. Wait only for this transition, then let
+        // the original window finish its own focus handling before requesting TalkBack focus.
+        class Restore implements Runnable, androidx.lifecycle.DefaultLifecycleObserver,
+                android.view.ViewTreeObserver.OnWindowFocusChangeListener, View.OnAttachStateChangeListener {
+            final android.view.ViewTreeObserver tree = opener.getViewTreeObserver();
+            final Runnable expire = this::cancel;
+            boolean cancelled;
+
+            void start() {
+                lifecycle.addObserver(this);
+                opener.addOnAttachStateChangeListener(this);
+                opener.postDelayed(expire, 350);
+                tree.addOnWindowFocusChangeListener(this);
+                if (opener.hasWindowFocus()) opener.postOnAnimation(this);
+            }
+
+            @Override public void onWindowFocusChanged(boolean focused) {
+                if (!focused) { cancel(); return; }
+                opener.postOnAnimation(this);
+            }
+
+            @Override public void run() {
+                if (cancelled) return;
+                cancel();
+                if (host.isFinishing() || host.isDestroyed() || host.isChangingConfigurations()
+                        || !lifecycle.getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                        || !opener.isAttachedToWindow() || opener.getWindowToken() != token
+                        || !opener.hasWindowFocus() || !opener.isEnabled() || !opener.isShown()
+                        || !opener.isImportantForAccessibility() || !opener.getGlobalVisibleRect(new android.graphics.Rect())
+                        || !manager.isEnabled() || !manager.isTouchExplorationEnabled()) return;
+                opener.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+            }
+
+            @Override public void onPause(androidx.lifecycle.LifecycleOwner owner) { cancel(); }
+            @Override public void onViewAttachedToWindow(View view) { }
+            @Override public void onViewDetachedFromWindow(View view) { cancel(); }
+
+            void cancel() {
+                cancelled = true;
+                opener.removeCallbacks(this);
+                opener.removeCallbacks(expire);
+                if (tree.isAlive()) tree.removeOnWindowFocusChangeListener(this);
+                opener.removeOnAttachStateChangeListener(this);
+                lifecycle.removeObserver(this);
+            }
+        }
+        new Restore().start();
     }
 
     private void paragraph(LinearLayout parent, int text) {

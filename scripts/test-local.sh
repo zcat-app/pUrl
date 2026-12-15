@@ -1205,9 +1205,9 @@ elif [[ "$mode" == --live-delivery ]]; then
     live_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
     [[ "$live_tor_lifecycle" == false ]] || live_class+='#torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'
     test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$live_class" "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
-    # These two File limit methods have their own exact offline and peer runs.
-    live_limit_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
-    test_args+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$live_limit_class#externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview,$live_limit_class#activeReceiveRetainsLimitAndNextReceiveUsesExternalChange")
+    # File-limit cases run separately. Setup checks are offline only.
+    live_excluded=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
+    test_args+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$live_excluded#externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview,$live_excluded#activeReceiveRetainsLimitAndNextReceiveUsesExternalChange,$live_excluded#receiveCodeRefusalAndReplacementInvalidateReviewBeforeAdmission,$live_excluded#setupBlockersPreserveOriginalPairUntilFreshEntry,$live_excluded#receiveGuideFollowsCodeAndConsentWithoutActingForTheUser,$live_excluded#homeTransferSendStopsAtSourceChoice,$live_excluded#homeTransferReceiveStopsAtEmptySetup")
     if [[ "$live_direct" == true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase')
         if [[ "${PURL_LIVE_GENERAL_ONLY:-}" == 1 ]]; then
@@ -1248,6 +1248,10 @@ else
     if [[ -n "$live_recovery_sdk" ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlLiveRecoveryProbe=true'
                     "-Pandroid.testInstrumentationRunnerArguments.purlLiveRecoveryExpectedSdk=$live_recovery_sdk")
+    elif [[ "$focused_class" == crypto.crab.app.purl.ui.addressbook.SavedMeasurementTest ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlSavedMeasurement=true')
+    elif [[ "$focused_class" == crypto.crab.app.purl.ui.addressbook.SavedNoteProfileTest ]]; then
+        test_args+=('-Pandroid.testInstrumentationRunnerArguments.purlSavedNoteProfile=true')
     elif [[ "$i2p_names" != true && "$memory_receipt" != true && "$http_bounds" != true && "$terminal_proxy" != true && "$i2p_debugger" != true && "$prefetch_trial" != true && "$focused_class" != crypto.crab.app.purl.ui.web.ViewerRouteOwnershipDeviceTest#actualOnionOverrideCancelFinishesWithoutFreshTorBootstrapOrDestinationRequest && "$provider_admission" != true && "$privacy_notice_check" != true && "$network_layout_check" != true ]]; then
         test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
     fi

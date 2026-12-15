@@ -57,6 +57,12 @@ Parsing, selecting, rebuilding, copying, and preparing a URL for sharing must no
 fetch the destination. Opening a link is a separate action; external recipients
 of a shared URL are outside pURL's control.
 
+Clean processes one valid HTTP(S) URL. For plain text, multiple URLs, unsupported schemes or malformed addresses, show the detected problem and keep the draft editable without cleaning it. Preserve surrounding whitespace exactly, keep nested URLs intact and keep Choose link for shared messages. Explicit Copy and Share of raw text remain unchanged.
+
+Sharing leaves the editor open, whether you cancel or choose a recipient. On return, keep the exact draft, text selections, parameter choices and any Undo history still available under C‑4. Back from the editor returns to the previous screen or app. Paste and Clean must not replace a draft with empty or whitespace-only text. Keep every character of nonblank input, including surrounding whitespace.
+
+When text shared to pURL via ACTION_SEND contains an HTTP or HTTPS link with a caption, or two or more such links, offer Choose link. Show each link exactly as written, including repeats, in message order. Keep the original message available with this draft. Cancel or Back leaves the draft unchanged. Choosing a different link replaces the source as one edit under C‑2 and C‑4. Never fetch, open, copy or share a link automatically.
+
 ### C-2 Selection policy
 
 Parameters default to dropped. Known-site rules retain parameters needed for the
@@ -68,6 +74,8 @@ an empty selection—survive output updates and Activity recreation. Changing th
 original URL resets choices to defaults for the new input; it never reuses old
 parameter values. An explicitly selected Undo action instead restores an earlier
 complete editing state as defined in C-4.
+
+For Google Maps search links keep api=1 and the nonempty query together. For YouTube video and playlist links keep the valid video ID, timestamp and playlist ID when present. For duplicate known keys prefer the first valid nonempty value. Leave other occurrences available for manual selection and preserve raw encoding and order.
 
 ### C-3 Consistent output
 
@@ -913,7 +921,7 @@ recipient discovery.
 
 ### B-11 Explicit short live delivery
 
-Offer **Send live** and **Receive live** for one bounded file between two simultaneously active peers. Support any single file through the system document picker and general-file receipt, alongside separately selected Selected-post and Raw-page preview flows. Selected posts can be reviewed locally without visiting the originating platform, loading its resources, invoking its application or accessing an account/cookie store. Their text, pixels and sender-supplied attribution remain unauthenticated. Raw saved pages retain their separate B-4 presentation and B-10 sensitivity warning. A visible, disabled **Receive later** action explains that later receipt is unavailable and both peers must remain active. Preserve later asynchronous delivery as a future choice; implement no relay-storage retention, polling or offline inbox in this flow.
+Label the entry actions for live transfers **Send a file** and **Receive a file**. Each transfer carries one bounded file between two simultaneously active peers. Support any single file through the system document picker and general-file receipt, alongside separately selected Selected-post and Raw-page preview flows. Selected posts can be reviewed locally without visiting the originating platform, loading its resources, invoking its application or accessing an account/cookie store. Their text, pixels and sender-supplied attribution remain unauthenticated. Raw saved pages retain their separate B-4 presentation and B-10 sensitivity warning. A visible, disabled **Receive later** action explains that later receipt is unavailable and both peers must remain active. Preserve later asynchronous delivery as a future choice; implement no relay-storage retention, polling or offline inbox in this flow.
 
 **Starting and confirming.** Send live takes either the exact immutable generation explicitly reviewed and admitted under B-10/D-4 or any single document copied once into a sealed, length/digest-verified owned snapshot. General files require no archive conversion or library Keep. Use a safe bounded offered name, with `shared-file.bin` for missing or unsafe provider names. Confirm that exact name, byte count and route before code creation; provider metadata never supplies byte or path authority. Sending a raw saved page requires its separately labeled exact-byte review and required format/ownership admission, with scan status disclosed under B-10. The sender confirms content class, byte count and the chosen Direct or Tor route before creating a code. Changing bytes, selection, metadata or route invalidates the operation and requires fresh review and a new explicit start. Receive live starts only when the user enters a code, selects/confirms a route and presses Connect; opening the screen creates no network session. No contacts discovery, account, automatic code redemption, background autoaccept or idle transfer listener/daemon is introduced.
 
@@ -1287,6 +1295,10 @@ Save is activated. Validation, URL identity, atomic storage, draft retention and
 route ownership are unchanged. Save updates the existing last-save timestamp only
 on success.
 
+New or changed Saved URLs are limited to 2,048 UTF-8 bytes on Save only. At the limit, indicate the URL still fits. Above it, explain why Save is refused and retain the full draft. Preserve existing links, Copy, Visit and backup compatibility. Warn about a blocked backup only above D-3’s 16,384-byte URL limit.
+
+Require a nonblank name on creation or name change. Limit new or changed names to 200 characters and topics to 60 characters, counting Unicode code points. Preserve longer saved names and topics behind bounded previews until explicitly replaced. Limit new or changed notes to 2,048 UTF‑8 bytes. Reject an edit or paste that would exceed the limit before replacing the current text. Explain the limit without truncating the draft. Preserve existing longer notes and allow shortening them in steps. Keep D‑3 backup and import compatibility unchanged. Refuse an invalid save without losing the draft. Preserve unchanged legacy fields and identify any that prevent full export.
+
 Derive hidden-network Visit routing from the visible validated URL host without
 changing its saved identity. Saving/importing/copying bookmark URLs remains local
 and does not start a router. Preserve schema, transfer version, exact fields,
@@ -1310,11 +1322,17 @@ network requests, opens no bookmarked destinations, and adds no synchronization
 service for these actions. A selected document provider remains outside pURL's
 network control; this is not an all-process offline guarantee.
 
-Export produces version-1 `purl-address-book` UTF-8 JSON containing every saved
+By default, export produces version-1 `purl-address-book` UTF-8 JSON containing every saved
 record's exact URL, name, optional topic and description, and signed 64-bit
 millisecond timestamp. It preserves Unicode, null versus empty optional values,
 URL identity and timestamps without cleaning, normalization or silent truncation.
-An unsupported or oversized full export fails before destination writing.
+If any saved URLs exceed 16,384 UTF-8 bytes, identify those links and show
+included and omitted counts before destination selection. Allow cancellation
+without writing, or abandon export to edit an individually rechecked link.
+Only explicit consent for this snapshot may omit those whole records, and only
+when at least one record remains. Preserve originals, never remember consent,
+and report included and omitted counts on success. Other unsupported or
+oversized exports still fail before destination writing.
 Legacy-invalid URL/name values may be exported unchanged with an explanation
 that they cannot be admitted as new bookmarks. The export is readable JSON.
 

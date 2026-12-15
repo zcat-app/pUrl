@@ -1218,6 +1218,12 @@ esac
         general={'documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview',
                  'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview'}
         lifecycle={'torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'}
+        # Class discovery must match the peer matrix before instrumentation runs.
+        source=(RUNNER.parent.parent/'app/src/androidTest/java/crypto/crab/app/purl/ui/web/LiveDeliveryDeviceTest.java').read_text()
+        discovered=set(re.findall(r'@Test\s+public void (\w+)\(',source))
+        excluded=set(re.findall(r'\$live_excluded#(\w+)',RUNNER.read_text()))
+        self.assertEqual(discovered-(names|lifecycle),excluded)
+        self.assertEqual(names|lifecycle,discovered-excluded)
         directory=self.root/'xml';directory.mkdir()
         def check(methods,selected,expected,skip=False,nativeOnly=False,wrongClass=False,generalOnly=False,lifecycleOnly=False):
             root=ET.Element('testsuite',tests=str(len(methods)),failures='0',errors='0',skipped='0')

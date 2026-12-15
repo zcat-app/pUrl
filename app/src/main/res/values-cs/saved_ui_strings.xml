@@ -6,6 +6,7 @@
   <string name="saved_ui_settings">Nastavení</string>
   <string name="saved_ui_topics">Témata</string>
   <string name="saved_ui_all">Vše</string>
+  <string name="saved_ui_none_selected">Nic nevybráno</string>
   <string name="saved_ui_sort_topics">Témata</string>
   <string name="saved_ui_sort_az">A–Z</string>
   <string name="saved_ui_sort_za">Z–A</string>
@@ -52,7 +53,7 @@
   <string name="saved_ui_help_ignored">Neznámé údaje se přeskočí a neuloží. Platný odkaz lze přesto importovat.</string>
   <string name="saved_ui_entry_notice">Vyberte soubor s uloženými odkazy. Načtení z cloudového úložiště může použít internet.</string>
   <string name="saved_ui_import_body">Ze souboru JSON. Nové odkazy před uložením zkontrolujete.</string>
-  <string name="saved_ui_export_body">Všechny uložené odkazy do souboru JSON.</string>
+  <string name="saved_ui_export_body">Ve výchozím nastavení se všechny uložené odkazy exportují do jednoho souboru JSON.</string>
   <string name="saved_ui_ready">Soubor je připravený</string>
   <string name="saved_ui_ready_body">Vyberte, kam ho uložit. Zatím není uložený.</string>
   <string name="saved_ui_provider">Cloudové úložiště může použít internet. Po zrušení nebo chybě může zůstat neúplný soubor.</string>

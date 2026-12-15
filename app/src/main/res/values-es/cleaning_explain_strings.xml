@@ -6,7 +6,7 @@
     <string name="design_explain_fragment_title">Parámetros tras #</string>
     <string name="design_explain_fragment_body">En %1$s, pURL también lee parámetros tras #. En otros sitios, lo que sigue a # no cambia.</string>
     <string name="design_explain_rules_title">Reglas del sitio</string>
-    <string name="design_explain_rules_body">YouTube conserva v (el vídeo). Los buscadores como Google, Bing y DuckDuckGo conservan el término de búsqueda, por ejemplo q. Solo se conserva la primera aparición que coincide.</string>
+    <string name="design_explain_rules_body">YouTube puede conservar el vídeo (v), el tiempo (t) y la lista de reproducción (list). La búsqueda de Google Maps conserva api=1 y query juntos. Los buscadores pueden conservar el término de búsqueda (q).</string>
     <string name="design_explain_choice_title">Tu elección</string>
     <string name="design_explain_choice_note">Tu elección solo afecta a este enlace. Deshacer restaura tus elecciones anteriores.</string>
     <string name="design_explain_done">Hecho</string>

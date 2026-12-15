@@ -6,7 +6,7 @@
     <string name="design_explain_fragment_title">Parameters after #</string>
     <string name="design_explain_fragment_body">On %1$s, pURL also reads parameters after #. Other sites keep everything after # unchanged.</string>
     <string name="design_explain_rules_title">Site rules</string>
-    <string name="design_explain_rules_body">YouTube keeps v (the video). Search sites such as Google, Bing and DuckDuckGo keep the search term, for example q. Only the first matching occurrence is kept.</string>
+    <string name="design_explain_rules_body">YouTube can keep the video (v), time (t) and playlist (list). Google Maps search keeps api=1 and query together. Search sites can keep the search term (q).</string>
     <string name="design_explain_choice_title">Your choice</string>
     <string name="design_explain_choice_note">Your choice affects only this link. Undo restores your previous choices.</string>
     <string name="design_explain_done">Done</string>

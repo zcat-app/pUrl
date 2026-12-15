@@ -91,7 +91,7 @@ final class PrivateLibrarySession {
     RawSavedPage raw;
     boolean rawReady,rawDisplayRequested;
     final boolean rawTor;
-    boolean liveReceive,liveTor,liveRunning,liveDone,liveAcknowledged,liveConsent,liveRouteUnavailable;
+    boolean liveReceive,liveTor,liveRunning,liveDone,liveAcknowledged,liveConsent,liveServersChanged;
     private long localFileId,savedFileId;
     boolean localFile(){return item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE && item.id()==localFileId;}
     boolean opaqueSaved(){return item!=null && item.kind()==OwnedLibraryClient.Kind.OPAQUE && item.id()==savedFileId;}
@@ -163,6 +163,7 @@ final class PrivateLibrarySession {
     volatile boolean liveOfferDecided;
     final java.util.concurrent.atomic.AtomicInteger liveDecision=new java.util.concurrent.atomic.AtomicInteger();
     volatile boolean liveCancel,liveTransportRetired;
+    private LivePoll livePoll;
     private State liveReturn;
     private Runnable liveExpiry;
     private volatile crypto.crab.app.purl.live.OwnedReceiveRouteLease liveRoute;
@@ -223,9 +224,32 @@ final class PrivateLibrarySession {
         else dismissedWarnings.computeIfAbsent(scope,key->new java.util.HashSet<>()).add(title);
     }
 
+    // A code restored after an intervening edit must not revive an old confirmation.
+    private long receiveRevision;
+    long receiveRevision(){return receiveRevision;}
+    ReceiveCode.Status receiveCodeStatus(){return ReceiveCode.check(liveCode);}
+
+    private boolean editingReceive(){
+        return state==State.LIVE && liveReceive && !busy && !closing && !liveRunning && !liveDone;
+    }
+
+    boolean canReviewReceive(){
+        return editingReceive() && liveConsent && receiveCodeStatus()==ReceiveCode.Status.VALID;
+    }
+
+    void setReceiveConsent(boolean checked){
+        requireMain();
+        if(!editingReceive())return;
+        liveConsent=checked && receiveCodeStatus()==ReceiveCode.Status.VALID;
+        if(!liveConsent)receiveRevision++;
+    }
+
     void updateReceiveCode(String value){
         requireMain();
-        if(!liveCode.equals(value))dismissedWarnings.remove(WarningScope.REVIEW_RECEIVE);
+        if(!editingReceive() || liveCode.equals(value))return;
+        receiveRevision++;
+        dismissedWarnings.remove(WarningScope.REVIEW_RECEIVE);
+        liveConsent=false;
         liveCode=value;
     }
 
@@ -664,7 +688,7 @@ final class PrivateLibrarySession {
         start(State.LIBRARY,token->{clearPending();refresh();state=State.LIBRARY;});
     }
     void cancel() {
-        requireMain();if(liveRunning){liveEnd=LiveEnd.CANCELLED;liveCancel=true;liveCode="";final var original=client;if(original!=null)original.cancelLive();notifyUi();return;}if(!busy || commit)return;cancelled=true;generation++;state=State.CLOSING;notifyUi();
+        requireMain();if(liveRunning){liveEnd=LiveEnd.CANCELLED;liveCancel=true;liveCode="";final var original=client;if(original!=null)original.cancelLive();if(livePoll!=null)livePoll.signal();notifyUi();return;}if(!busy || commit)return;cancelled=true;generation++;state=State.CLOSING;notifyUi();
         final var original=provider;if(original!=null)original.cancel();final var c=client;if(c!=null)c.cancelCurrent();
         final var thread=ownerThread;if(thread!=null)thread.interrupt();
     }
@@ -692,12 +716,42 @@ final class PrivateLibrarySession {
         liveCodeDetailsExpanded=false;
         transferSettingsOpen=false;
         liveReturn=state;liveEnd=LiveEnd.NONE;liveOfferDecided=false;liveReceive=receive;liveCode="";liveOffer="";liveProgress=0;liveTotal=receive?0:item.length();
-        liveDone=liveAcknowledged=liveRunning=liveConsent=liveRouteUnavailable=false;liveTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);notice=Notice.NONE;
+        liveDone=liveAcknowledged=liveRunning=liveConsent=liveServersChanged=false;liveReady=null;liveTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);notice=Notice.NONE;
         try{liveServers=crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context);state=State.LIVE;}
         catch(Exception failure){notice=Notice.STORAGE;}
         notifyUi();
         refreshFileLimit();
     }
+    // Compare only. A settings worker can finish after Back. Never replace the reviewed pair.
+    private long serverRead;
+    void stopServerRead(){requireMain();serverRead++;}
+    private boolean unstartedDraft(){
+        return !closing && !busy && state==State.LIVE && !liveRunning && !liveDone && liveServers!=null;
+    }
+    void refreshLiveServerNotice(Runnable display){
+        requireMain();
+        final long request=++serverRead;
+        if(!unstartedDraft())return;
+        final var draft=liveServers;
+        final var owner=observer;
+        final long token=generation;
+        try{
+            limitIo.execute(()->{
+                final boolean changed;
+                try{
+                    changed=!LiveSetupRoute.sameServers(draft,
+                        crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharingServerConfig(context));
+                }catch(IOException|RuntimeException unreadable){return;}
+                main.post(()->{
+                    if(request!=serverRead || generation!=token || owner!=observer || owner.get()==null
+                            || !unstartedDraft() || liveServers!=draft || changed==liveServersChanged)return;
+                    liveServersChanged=changed;
+                    display.run();
+                });
+            });
+        }catch(java.util.concurrent.RejectedExecutionException retired){/* No work on a retired owner. */}
+    }
+
     String shareableSendCode() {
         requireMain();
         final String code=liveCode;
@@ -722,7 +776,10 @@ final class PrivateLibrarySession {
     void decideLive(int decision) {
         requireMain();if(!liveRunning || liveOffer.isEmpty() || liveOfferDecided || (decision!=2 && decision!=3))return;
         if(decision==2 && liveTotal>receiveMaximum()){notice=Notice.LIMIT;notifyUi();return;}
-        liveOfferDecided=true;liveOffer="";liveDecision.set(decision);if(decision==3)liveEnd=LiveEnd.DECLINED;notifyUi();
+        liveOfferDecided=true;liveOffer="";if(decision==3)liveEnd=LiveEnd.DECLINED;
+        liveDecision.set(decision);
+        if(livePoll!=null)livePoll.signal();
+        notifyUi();
     }
     int nextLiveAction() {
         final int decision=liveDecision.getAndSet(0);
@@ -745,6 +802,8 @@ final class PrivateLibrarySession {
         requireMain();
         if(state!=State.LIVE || busy || closing || liveRunning || liveDone || liveServers==null
                 || !liveReceive && item==null)return;
+        if(liveReceive && !canReviewReceive())return;
+        if(liveTor ? liveReady==null || !liveReady.isCurrent() : !LiveSetupRoute.direct(liveServers).allowsReview())return;
         final long maximum=LiveFilePolicy.configuredBytes(reviewedLimitMiB);
         ++limitRefreshSequence;
         final String code=liveCode;
@@ -756,6 +815,8 @@ final class PrivateLibrarySession {
         activeReceiveMaximum=receiveMaximum(maximum,fileOnly);
         liveEnd=LiveEnd.NONE;
         liveSendCodeWithdrawn=false;
+        final var poll=new LivePoll(crypto.crab.app.purl.live.OwnedTransferService.MAX_LIVE_CONTROLS);
+        livePoll=poll;
         liveRunning=true;liveCancel=liveTransportRetired=false;liveDecision.set(0);cancelled=false;busy=true;notice=Notice.NONE;
         liveDeadline=liveAbsoluteDeadline=receive?android.os.SystemClock.elapsedRealtime()+(fileOnly?crypto.crab.app.purl.live.LiveFilePolicy.MAX_SESSION_MS:300000):0;
         final long token=++generation;notifyUi();
@@ -792,8 +853,11 @@ final class PrivateLibrarySession {
                 boolean started=false;
                 for(;;) {
                     if(tor && liveReady!=null && !liveReady.isCurrent()){liveEnd=LiveEnd.ROUTE_LOST;liveCancel=true;}
+                    poll.charge();
                     final int action=nextLiveAction();
                     final var facts=client.liveControl(action,"");
+                    final long previousDeadline=liveDeadline,previousProgress=liveProgress,previousTotal=liveTotal;
+                    final String previousOffer=liveOffer,previousCode=liveCode;
                     if(!receive)observeSenderCode(facts,token);
                     if(facts.deadline()>0)liveDeadline=facts.deadline();
                     if(!liveOfferDecided)liveOffer=facts.name();
@@ -823,23 +887,29 @@ final class PrivateLibrarySession {
                     final long now=android.os.SystemClock.elapsedRealtime();
                     if(!started && now>=setupDeadline || liveAbsoluteDeadline>0 && now>=liveAbsoluteDeadline){liveEnd=LiveEnd.EXPIRED;liveCancel=true;}
                     if(!started && facts.prepared() && !liveCancel) {
+                        poll.charge();
                         final var startedFacts=client.startLive(receive?code:"",receive?liveAbsoluteDeadline:0);
                         if(!receive)observeSenderCode(startedFacts,token);
                         started=true;
+                        poll.started(android.os.SystemClock.elapsedRealtime());
                     }
-                    main.post(()->{if(!closing)notifyUi();});
-                    Thread.sleep(4000);
+                    final long observed=android.os.SystemClock.elapsedRealtime();
+                    final boolean changed=previousDeadline!=liveDeadline || previousProgress!=liveProgress
+                            || previousTotal!=liveTotal || !previousOffer.equals(liveOffer) || !previousCode.equals(liveCode);
+                    if(poll.render(observed,changed,liveDeadline>0))
+                        main.post(()->{if(!closing && token==generation && liveRunning)notifyUi();});
+                    poll.await(poll.interval(observed),action,liveDecision,()->liveCancel || closing);
                 }
             }catch(Exception rejected){
                 notice=liveCancel?Notice.CANCELLED:Notice.STORAGE;state=State.UNAVAILABLE;
                 if(!finished && reserved) {
                     client.cancelLive();
-                    final long drain=android.os.SystemClock.elapsedRealtime()+30000;
+                    final long drain=android.os.SystemClock.elapsedRealtime()+LivePoll.DRAIN_MS;
                     try {
-                        while(android.os.SystemClock.elapsedRealtime()<drain) {
+                        for(int i=0;i<LivePoll.DRAIN_CALLS && android.os.SystemClock.elapsedRealtime()<drain;i++) {
                             final var facts=client.liveControl(5,"");
                             if(facts.received()!=0){finished=true;state=State.LIVE;break;}
-                            Thread.sleep(4000);
+                            Thread.sleep(LivePoll.REGULAR_MS);
                         }
                     }catch(Exception retained){/* Unknown retirement retains ownership below. */}
                 }

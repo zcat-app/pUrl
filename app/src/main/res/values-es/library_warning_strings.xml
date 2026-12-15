@@ -7,7 +7,7 @@
     <string name="library_warning_dismiss">Descartar</string>
     <string name="library_warning_lost_title">Se perdió el borrador anterior</string>
     <string name="library_warning_storage_title">El almacenamiento requiere atención</string>
-    <string name="live_review_send">Revisar envío</string>
+    <string name="live_review_send">Revisar transferencia</string>
     <string name="live_review_send_zorro">¿Crear un código y enviar?</string>
     <string name="live_create_reviewed_code">Crear código</string>
     <string name="live_review_connection">Revisar conexión</string>
@@ -47,7 +47,7 @@
     <string name="live_setup_receive_entry">La recepción en vivo comienza en la lista de la biblioteca.</string>
     <string name="live_setup_need_consent">Confirma que compartirás el código en privado antes de revisar.</string>
     <string name="live_setup_cue_consent">Marca la casilla si compartirás el código en privado.</string>
-    <string name="live_setup_cue_review">Pulsa Revisar envío.</string>
+    <string name="live_setup_cue_review">Pulsa Revisar transferencia.</string>
     <string name="live_received_opaque_title">Archivo opaco</string>
     <string name="live_received_opaque_body">No se puede previsualizar, extraer, instalar ni conservar en la biblioteca.</string>
     <string name="live_received_save_title">¿Guardar una copia?</string>

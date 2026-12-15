@@ -40,17 +40,15 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
 
     private Context context;
     private int sortMode;
+    private SavedSearch search;
+    private UrlRecordDao.SearchRevision searchRevision;
     private android.app.Dialog savedChoice;
-    private final List<String> availableTopics = new ArrayList<>();
+    private final SavedTopics topics = new SavedTopics();
     private RecyclerView addressRecyclerView;
     private TextView addressListInfo;
-    private Parcelable addressRecyclerViewState;
-    private RecyclerView topicRecyclerView;
-    private TextView topicListInfo;
-    private Parcelable topicRecyclerViewState;
     private Set<String> selectedTopics;
-    /** Stored values meaning "no topic" (null from legacy or imported rows, "" or blank from Detail): one No-topic chip stands for all of them. */
-    private final Set<String> noTopicValues = new HashSet<>();
+    private ScrollPosition pendingScroll;
+    private record ScrollPosition(String query, Set<String> topics, int sort, Parcelable position) { }
     private AddressRecycleAdapter addressAdapter;
     /** Wide Clear only: the record shown in the detail pane, by its stored URL. */
     private String selectedUrl;
@@ -62,6 +60,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
     public static final class TopicSelection extends androidx.lifecycle.ViewModel {
         final Set<String> topics = new HashSet<>();
         boolean initialized;
+        private ScrollPosition scroll;
     }
 
     @Override
@@ -76,6 +75,11 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
             if (savedInstanceState != null && savedInstanceState.containsKey("saved.topics")) {
                 final var restored = savedInstanceState.getStringArrayList("saved.topics");
                 if (restored != null) { selectedTopics.clear(); selectedTopics.addAll(restored); }
+            }
+            if (savedInstanceState != null && savedInstanceState.containsKey("saved.scroll")) {
+                selection.scroll = new ScrollPosition(savedInstanceState.getString("saved.scrollQuery"),
+                        new HashSet<>(selectedTopics), savedInstanceState.getInt("saved.sort"),
+                        savedInstanceState.getParcelable("saved.scroll"));
             }
             selection.initialized = true;
         }
@@ -111,11 +115,13 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
             android.widget.LinearLayout noMatch=findViewById(R.id.saved_no_match_bubble);android.widget.LinearLayout noMatchRow=(android.widget.LinearLayout)noMatch.getParent();noMatchRow.setOrientation(stacked?android.widget.LinearLayout.VERTICAL:android.widget.LinearLayout.HORIZONTAL);noMatch.setLayoutParams(new android.widget.LinearLayout.LayoutParams(stacked?-1:0,-2,stacked?0:1));SavedUi.speech(noMatch,stacked);
         }
         addressRecyclerView = findViewById(R.id.address_list);
+        // Restore only the position matched to the actual query, topic selection and sort.
+        addressRecyclerView.setSaveEnabled(false);
         // Local search over the already-loaded records; nothing is stored or sent.
         ((android.widget.EditText) findViewById(R.id.address_search)).addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
-            @Override public void afterTextChanged(android.text.Editable text) { reloadUrlRecords(); }
+            @Override public void afterTextChanged(android.text.Editable text) { searchChanged(); }
         });
         final View.OnClickListener openTransfer = view -> startActivity(new Intent(this, BookmarkTransferActivity.class));
         findViewById(R.id.bookmark_transfer).setOnClickListener(openTransfer);
@@ -132,8 +138,6 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         bindIfPresent(R.id.address_refresh, retry);
         addressListInfo = findViewById(R.id.address_list_info);
 
-        topicRecyclerView = findViewById(R.id.topic_list);
-        topicListInfo = findViewById(R.id.topic_list_info);
 
         //swipeRefreshLayout.setRefreshing(false);
     }
@@ -141,7 +145,11 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
     @Override
     protected void onResume() {
         super.onResume();
+        final var selection = new androidx.lifecycle.ViewModelProvider(this).get(TopicSelection.class);
+        pendingScroll = selection.scroll;
+        selection.scroll = null;
         loadData();
+        pendingScroll = null;
     }
 
     @Override
@@ -160,6 +168,12 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
             }
         }
         outState.putStringArrayList("saved.topics", savedTopics);
+        final var scroll = new androidx.lifecycle.ViewModelProvider(this).get(TopicSelection.class).scroll;
+        if (scroll != null && scroll.query().length() <= MAX_SAVED_TOPIC_UNITS
+                && scroll.topics().equals(new HashSet<>(savedTopics))) {
+            outState.putParcelable("saved.scroll", scroll.position());
+            outState.putString("saved.scrollQuery", scroll.query());
+        }
     }
 
     @Override
@@ -167,12 +181,19 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         if (savedChoice != null) { savedChoice.dismiss(); savedChoice=null; }
         if (addressAdapter != null) addressAdapter.dismissMenu();
         super.onPause();
-        if (addressRecyclerView.getLayoutManager() != null) {
-            addressRecyclerViewState = addressRecyclerView.getLayoutManager().onSaveInstanceState();
-        }
-        if (topicRecyclerView.getLayoutManager() != null) {
-            topicRecyclerViewState = topicRecyclerView.getLayoutManager().onSaveInstanceState();
-        }
+        final var manager = addressRecyclerView.getLayoutManager();
+        final var selection = new androidx.lifecycle.ViewModelProvider(this).get(TopicSelection.class);
+        selection.scroll = manager == null || addressRecyclerView.getVisibility() != VISIBLE ? null
+                : new ScrollPosition(currentQuery(), selectedFilter(), sortMode, manager.onSaveInstanceState());
+    }
+
+    private Set<String> selectedFilter() {
+        return selectedTopics.contains(null) ? java.util.Collections.singleton(null) : new HashSet<>(selectedTopics);
+    }
+
+    private String currentQuery() {
+        return ((android.widget.EditText) findViewById(R.id.address_search)).getText().toString()
+                .trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     // to enforce reloading of language after change
@@ -184,6 +205,8 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
     private void loadData () {
         if (isSafeContext(context)) {
             try {
+                // Stamp before either read. A concurrent import invalidates the entire pair.
+                searchRevision = new UrlRecordDao.SearchRevision();
                 loadTopics();
                 reloadUrlRecords();
             } catch (AddressBookException failure) {
@@ -199,80 +222,59 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
     }
 
     private void loadTopics() {
-        if (isSafeContext(context)) {
-            // One All, one No topic (for null and blank values alike), then each named topic once.
-            final var topicList = new ArrayList<String>();
-            noTopicValues.clear();
-            for (final String topic : readTopics()) {
-                if (topic == null || topic.isBlank()) noTopicValues.add(topic);
-                else if (!topicList.contains(topic)) topicList.add(topic);
+        topics.refresh(readTopics(), selectedTopics);
+        updateTopicsLabel();
+    }
+
+    private void searchChanged() {
+        if (!isSafeContext(context)) return;
+        try {
+            if (search == null || searchRevision == null || !searchRevision.isCurrent()) {
+                loadData();
+            } else {
+                displayResults();
             }
-
-            availableTopics.clear();
-            if (topicList.isEmpty() && noTopicValues.isEmpty()) {
-                findViewById(R.id.topic_layout).setVisibility(GONE);
-                return;
-            }
-
-            if (!noTopicValues.isEmpty()) topicList.add(0, "");
-            topicList.add(0, null); // add all
-            if (selectedTopics.contains(null)) {
-                selectedTopics.addAll(topicList);
-            }
-
-            findViewById(R.id.topic_layout).setVisibility(VISIBLE);
-            availableTopics.addAll(topicList);
-            updateTopicsLabel();
-
+        } catch (AddressBookException failure) {
+            showStorageFailure();
         }
     }
 
-    /** The topics sent to storage: choosing No topic also asks for the null/blank values it stands for. */
-    private Set<String> queryTopics() {
-        final Set<String> topics = new HashSet<>(selectedTopics);
-        if (topics.contains("")) topics.addAll(noTopicValues);
-        return topics;
+    private void reloadUrlRecords() {
+        if (!isSafeContext(context)) return;
+        try {
+            final var records = readRecords(topics.query(selectedTopics));
+            search = new SavedSearch(records == null ? List.of() : records, sortMode,
+                    getResources().getConfiguration().getLocales().get(0));
+            displayResults();
+        } catch (AddressBookException failure) {
+            showStorageFailure();
+        }
     }
 
-    private void reloadUrlRecords() {
-        if (isSafeContext(context)) {
-            final List<UrlRecord> addressList;
-            try {
-                addressList = readRecords(queryTopics());
-            } catch (AddressBookException failure) {
-                showStorageFailure();
-                return;
+    private void displayResults() {
+        final var query = currentQuery();
+        final var addressList = search.results(query);
+        if (addressList.isEmpty()) {
+            // A truly empty book (no search, All topics) is the designed empty state; a filter with no match is not "empty".
+            showEmpty(query.isEmpty() && selectedTopics.contains(null));
+        } else {
+            showAvailable();
+            final var layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false);
+            addressRecyclerView.setLayoutManager(layoutManager);
+            final var adapter = new AddressRecycleAdapter(context, addressList, sortMode, this::loadTopics);
+            addressAdapter = adapter;
+            if (findViewById(R.id.address_detail_pane) != null) { // wide Clear: cards select, the pane acts on the selection
+                adapter.enableSelection(selectedUrl, this::showDetail);
+                showDetail(adapter.resolveSelection());
             }
-            final var query = ((android.widget.EditText) findViewById(R.id.address_search)).getText().toString()
-                    .trim().toLowerCase(java.util.Locale.ROOT);
-            if (addressList != null && !query.isEmpty()) addressList.removeIf(record -> !matches(record, query));
-            if (addressList == null || addressList.isEmpty()) {
-                // A truly empty book (no search, All topics) is the designed empty state; a filter with no match is not "empty".
-                showEmpty(query.isEmpty() && selectedTopics.contains(null));
-            } else {
-                showAvailable();
-                final var layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false);
-                addressRecyclerView.setLayoutManager(layoutManager);
-                final var adapter = new AddressRecycleAdapter(context, addressList, this::loadTopics);
-                adapter.sortBy(sortMode);
-                addressAdapter = adapter;
-                if (findViewById(R.id.address_detail_pane) != null) { // wide Clear: cards select, the pane acts on the selection
-                    adapter.enableSelection(selectedUrl, this::showDetail);
-                    showDetail(adapter.resolveSelection());
-                }
-                addressRecyclerView.setAdapter(adapter);
-                adapter.notifyDataSetChanged();
+            addressRecyclerView.setAdapter(adapter);
+            adapter.notifyDataSetChanged();
 
-                try {
-                    if (addressRecyclerViewState != null && addressRecyclerView.getLayoutManager() != null) {
-                        addressRecyclerView.getLayoutManager().onRestoreInstanceState(addressRecyclerViewState);
-                    }
-                } catch (Exception e) {
-                    //failed
-                }
-
-                addressRecyclerView.setVisibility(VISIBLE);
+            if (pendingScroll != null && pendingScroll.sort() == sortMode
+                    && pendingScroll.query().equals(query) && pendingScroll.topics().equals(selectedFilter())) {
+                layoutManager.onRestoreInstanceState(pendingScroll.position());
             }
+            addressRecyclerView.setVisibility(VISIBLE);
         }
     }
 
@@ -290,32 +292,51 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         savedChoice=SavedUi.sheet(this,R.string.saved_ui_sort,(body,dialog)->{
             int[] labels={R.string.saved_ui_sort_topics,R.string.saved_ui_sort_az,R.string.saved_ui_sort_za,R.string.saved_ui_sort_new,R.string.saved_ui_sort_old};
             int[] portraits={R.drawable.e_saved_topics_menu,R.drawable.e_saved_sort_az_menu,R.drawable.e_saved_sort_za_menu,R.drawable.e_saved_newest_menu,R.drawable.e_saved_oldest_menu};
-            for(int i=0;i<labels.length;i++){final int index=i;var row=SavedUi.choice(this,labels[i],labels[i],R.drawable.b_ic_sort,portraits[i],()->{sortMode=index;addressRecyclerViewState=null;dialog.dismiss();reloadUrlRecords();});if(i==sortMode){var check=SavedUi.art(this,isZorro(this)?R.drawable.e_ic_check:R.drawable.b_ic_check,24);check.setImageTintList(android.content.res.ColorStateList.valueOf(SavedUi.color(this,R.attr.purlText)));row.addView(check);}
+            for(int i=0;i<labels.length;i++){final int index=i;var row=SavedUi.choice(this,labels[i],labels[i],R.drawable.b_ic_sort,portraits[i],()->{sortMode=index;dialog.dismiss();reloadUrlRecords();});if(i==sortMode){var check=SavedUi.art(this,isZorro(this)?R.drawable.e_ic_check:R.drawable.b_ic_check,24);check.setImageTintList(android.content.res.ColorStateList.valueOf(SavedUi.color(this,R.attr.purlText)));row.addView(check);}
                 row.setSelected(i==sortMode);row.setStateDescription(i==sortMode?getString(R.string.appearance_selected):null);body.addView(row);}
         });
     }
-    private void updateTopicsLabel() {
-        final String selected=selectedTopics.contains(null)?getString(R.string.saved_ui_all):availableTopics.stream().filter(t->t!=null&&selectedTopics.contains(t)).map(t->t.isBlank()?getString(R.string.ux_saved_no_topic):t).collect(java.util.stream.Collectors.joining(", "));
-        ((TextView)findViewById(R.id.saved_topics)).setText(getString(R.string.saved_ui_topics)+": "+selected);
-    }
-    private void showTopics() {
-        savedChoice=SavedUi.dropdown(this,findViewById(R.id.saved_topics),R.string.saved_ui_topics,true,(body,dialog)->{
-            final List<android.widget.CheckBox> choices=new ArrayList<>();
-            for(final String topic:availableTopics){var box=new android.widget.CheckBox(this);box.setText(topic==null?getString(R.string.saved_ui_all):topic.isBlank()?getString(R.string.ux_saved_no_topic):topic);box.setTextColor(SavedUi.color(this,R.attr.purlText));box.setTextSize(16);box.setMinHeight(SavedUi.dp(this,52));box.setChecked(selectedTopics.contains(topic));body.addView(box,new android.widget.LinearLayout.LayoutParams(-1,-2));choices.add(box);}
-            for(int i=0;i<choices.size();i++){final String topic=availableTopics.get(i);choices.get(i).setOnClickListener(v->{
-                final boolean checked=((android.widget.CheckBox)v).isChecked();
-                if(topic==null){selectedTopics.clear();if(checked)selectedTopics.addAll(availableTopics);}
-                else {selectedTopics.remove(null);if(checked)selectedTopics.add(topic);else selectedTopics.remove(topic);if(selectedTopics.containsAll(availableTopics.subList(1,availableTopics.size())))selectedTopics.add(null);}
-                for(int j=0;j<choices.size();j++)choices.get(j).setChecked(selectedTopics.contains(availableTopics.get(j)));
-                updateTopicsLabel();reloadUrlRecords();
-            });}
-        });
+    private String topicLabel(String topic) {
+        return topic == null ? getString(R.string.saved_ui_all)
+                : topic.isEmpty() ? getString(R.string.ux_saved_no_topic) : MetadataEditText.preview(topic, 60);
     }
 
-    private static boolean matches(final UrlRecord record, final String query) {
-        for (final String field : new String[]{record.name, record.url, record.description, record.topic})
-            if (field != null && field.toLowerCase(java.util.Locale.ROOT).contains(query)) return true;
-        return false;
+    private void updateTopicsLabel() {
+        final var choices = topics.choices(selectedTopics);
+        setVisible(R.id.topic_layout, !choices.isEmpty());
+        final String selected = selectedTopics.contains(null) ? topicLabel(null)
+                : selectedTopics.isEmpty() ? getString(R.string.saved_ui_none_selected)
+                : choices.stream().filter(selectedTopics::contains).map(this::topicLabel)
+                        .collect(java.util.stream.Collectors.joining(", "));
+        ((TextView)findViewById(R.id.saved_topics)).setText(getString(R.string.saved_ui_topics)+": "+selected);
+    }
+
+    private void showTopics() {
+        savedChoice = SavedUi.dropdown(this, findViewById(R.id.saved_topics), R.string.saved_ui_topics, true, (body, dialog) -> {
+            final var displayed = topics.choices(selectedTopics);
+            final List<android.widget.CheckBox> choices = new ArrayList<>();
+            for (final String topic : displayed) {
+                final var box = new android.widget.CheckBox(this);
+                box.setText(topicLabel(topic));
+                box.setTextColor(SavedUi.color(this, R.attr.purlText));
+                box.setTextSize(16);
+                box.setMinHeight(SavedUi.dp(this,52));
+                box.setChecked(selectedTopics.contains(topic));
+                body.addView(box, new android.widget.LinearLayout.LayoutParams(-1,-2));
+                choices.add(box);
+                box.setOnClickListener(v -> {
+                    topics.choose(selectedTopics, topic, box.isChecked());
+                    final var remaining = new HashSet<>(topics.choices(selectedTopics));
+                    for (int j = 0; j < choices.size(); j++) {
+                        choices.get(j).setChecked(selectedTopics.contains(displayed.get(j)));
+                        choices.get(j).setVisibility(remaining.contains(displayed.get(j)) ? VISIBLE : GONE);
+                    }
+                    if (remaining.isEmpty()) dialog.dismiss();
+                    updateTopicsLabel();
+                    reloadUrlRecords();
+                });
+            }
+        });
     }
 
     /** Storage reads. Package-private only so excluded host tests can place synthetic detached data behind the real screen binding. */
@@ -377,7 +398,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         setVisible(R.id.address_state_scroll, bookIsEmpty);
         setVisible(R.id.address_empty, bookIsEmpty);
         setVisible(R.id.saved_no_match_card, !bookIsEmpty);
-        setVisible(R.id.topic_layout, !bookIsEmpty && !availableTopics.isEmpty());
+        setVisible(R.id.topic_layout, !bookIsEmpty && !topics.choices(selectedTopics).isEmpty());
         setVisible(R.id.address_search, !bookIsEmpty);
         // Empty Zorro already offers the same Add command as a labelled button.
         // Keep Transfer: it is also the separate entry to Export.
@@ -399,7 +420,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         card.setVisibility(record == null ? GONE : VISIBLE);
         if (record == null || addressAdapter == null) return;
         selectedUrl = record.url;
-        final String shownName = record.name == null || record.name.isBlank() ? record.url : record.name;
+        final String shownName = record.name == null || record.name.isBlank() ? record.url : MetadataEditText.preview(record.name, 200);
         card.setAccessibilityPaneTitle(getString(R.string.address_menu_title, shownName));
         ((TextView) findViewById(R.id.address_pane_name)).setText(shownName);
         final TextView description = findViewById(R.id.address_pane_description);
@@ -419,6 +440,8 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
 
     /** Storage failure is never shown as empty: designed error card, Try again, and a locked Add with its reason. */
     private void showStorageFailure() {
+        search = null;
+        searchRevision = null;
         if (savedChoice != null) { savedChoice.dismiss(); savedChoice = null; }
         ((android.widget.LinearLayout)findViewById(R.id.address_state)).setGravity(android.view.Gravity.CENTER_VERTICAL);
         setBookCommands(false);

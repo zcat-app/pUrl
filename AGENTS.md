@@ -53,15 +53,9 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
 - [docs/plan/README.md](docs/plan/README.md) indexes candidate improvements. Use the
   workflow and [ticket template](docs/process/ticket-template.md) for selected work;
   the candidate list does not authorize implementation by itself.
-- Substantive improvement reviews use an independent fresh-context **Astra 6.2
-  (`gpt-6.2-astra`) agent at high reasoning effort**, following
-  [the reviewer procedure](docs/process/reviewer-prompt.md). Spawn it with no
-  inherited conversation history; record its actual verdict and evidence.
-  Do not run a separate pre-review agent. Collect independent test results, make
-  consolidated corrections, and finish required verification before independent
-  review. The implementer briefly checks acceptance, test evidence and the file
-  inventory. Account for every affected path on review and re-review. UI changes
-  also require the preview approval above before the gate starts.
+- Follow [Review scope](#review-scope) and the local
+  [reviewer procedure](docs/process/reviewer-prompt.md) when available.
+  The rules below apply even in worktrees without local process notes.
 - [docs/agents/COMPARISON.md](docs/agents/COMPARISON.md) explains how this guide
   combines repository initialization with the previous Claude guide. Its input
   snapshots are historical evidence, not additional instruction sources.
@@ -69,6 +63,37 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
 Cleaning and address-book operations are local; browsing uses the network. The
 product has no application backend. Keep that design unless a requested feature
 explicitly changes it.
+
+## Review scope
+
+1. Before submission the implementer and orchestrator check the actual diff
+   against acceptance. Trace affected entry points, adjacent callers, boundary
+   values, partial failure, recovery and preserved controls. Check the regression
+   assertions and record gaps. Consolidate fixes before verification. Do not
+   launch a separate pre-review agent. Preserve preview and spec approval gates.
+2. Run affected checks and close missing gates. Reuse valid results with their
+   candidate, artifact, environment and dependency evidence. Record why they
+   still apply. Repeat checks whose inputs or assumptions changed.
+3. Initial independent review covers the whole slice and affected interactions.
+   Freeze base, candidate, tree, inventory and evidence. Use fresh read-only
+   contexts for each round. The default reviewer is GPT-6.2 Astra high unless
+   the user specifies reviewers. For v2.0.0 UX repairs require GPT-6.3 Astra
+   high and OpenCode GLM 5.4 max in parallel, both approving the same verified
+   candidate before each local merge. Record actual models, effort and verdicts.
+4. Corrective review starts at the last reviewed candidate. Supply the exact
+   delta, prior findings and dispositions, affected dependencies, controls,
+   regression risks and verification evidence. Review those paths and their
+   interactions. Carry forward applicable coverage for unchanged work by hash.
+   Document a concrete reason before expanding scope. Repeat full review only
+   if prior coverage is broadly invalidated, for example by an ownership redesign.
+   Require fresh verdicts even when earlier evidence is reused.
+5. Each reviewer reports all reachable blockers together, with evidence and
+   checks. Separate optional improvements and unrelated issues. Consolidate
+   both reports before corrections. Existing round limits still apply.
+6. For multi-slice work perform one final integrated review of the combined
+   changes, cross-slice interactions and original acceptance. For v2.0.0 this
+   covers all seven slices, all 42 findings and Web DNS with both reviewers.
+   Apply the same corrective review rule to any follow-up.
 
 ## Repository map
 

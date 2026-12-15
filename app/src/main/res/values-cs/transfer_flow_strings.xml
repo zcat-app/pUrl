@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_transfer_intro">Přes Magic Wormhole můžete přenést vždy jeden soubor.</string>
+    <string name="live_entry_send">Odeslat soubor</string>
+    <string name="live_entry_receive">Přijmout soubor</string>
+    <string name="live_wait_peer">Čekání na druhou osobu</string>
+    <string name="live_stay_active">Oba musíte nechat aplikaci otevřenou. pURL pokus automaticky nezopakuje.</string>
+    <string name="live_share_privately">Sdílejte kód soukromě</string>
+    <string name="live_one_use">Kód platí jen pro jeden pokus.</string>
+    <string name="live_offer_choice">Volba Odmítnout se pokusí upozornit odesílatele. Zrušit ihned ukončí relaci. Ani jedna volba soubor nepřijme.</string>
+    <string name="live_cancelling">Rušení přenosu</string>
+    <string name="live_closing">Ukončování relace</string>
+    <string name="live_wait_offer">Čekání na nabídku</string>
+    <string name="live_receiving">Příjem souboru</string>
+    <string name="live_sending">Odesílání souboru</string>
+    <string name="live_preparing_send">Příprava odeslání</string>
+    <string name="live_cancel_risk">Zůstaňte v aplikaci. Zrušením nelze odvolat už odeslaná data.</string>
+    <string name="live_expires_clock">Platnost skončí za %1$s</string>
+    <string name="live_how_receive">Způsob příjmu</string>
+    <string name="live_mode_preview">Náhled podporovaných příspěvků a uložených stránek · limit %1$d MiB</string>
+    <string name="live_mode_file">Pouze soubor · limit %1$d MiB. Bez náhledu a uložení do knihovny.</string>
+    <string name="live_review_security">Android ověřuje certifikát TLS schránky. Wormhole soubor šifruje mezi oběma zařízeními. Přenosový server nemá vnější TLS ani vlastní certifikát.</string>
+    <string name="live_direct_visibility">Při přímém spojení vidí provozovatelé vaši IP adresu, čas a objem provozu i okamžik spojení zařízení na serveru.</string>
+</resources>

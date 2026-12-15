@@ -72,7 +72,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     private Integer fileLimitMiB;
     private boolean fileLimitLoading=true,fileLimitSaving;
     private long fileLimitRead;
-    private String restoredLimitDraft;
+    private Bundle restoredLimitDraft;
     private boolean rendering, loading = true, saving, draftReady, loadFailed;
     private SharingServerConfig candidate;
     private SharingServerSaveGate.Watch saveWatch;
@@ -106,7 +106,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         port.setRawInputType(InputType.TYPE_CLASS_NUMBER);
         effective = findViewById(R.id.sharing_effective); status = findViewById(R.id.sharing_status);
         zorro = presentation().skin() == crypto.crab.app.purl.utils.Appearance.Skin.ZORRO;
-        restoredLimitDraft=savedInstanceState==null?null:savedInstanceState.getString(LIMIT_DRAFT);
+        restoredLimitDraft=savedInstanceState==null?null:savedInstanceState.getBundle(LIMIT_DRAFT);
         sections.bindFileLimit(()->showFileLimit(null));
         publishFileLimit();
         fields = new EditText[]{mailbox, host, port};
@@ -134,6 +134,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
             checkMode(savedInstanceState.getBoolean(CUSTOM));
             mailbox.setText(savedInstanceState.getString(MAILBOX, "")); host.setText(savedInstanceState.getString(HOST, ""));
             port.setText(savedInstanceState.getString(PORT, "")); rendering = false; draftReady = true;
+            for (var field : fields) FileLimitEditor.restoreSelection(savedInstanceState, "selection_" + field.getId(), field);
             // The saved composition is a presentation state of an already installed pair; it returns after recreation, the pair is not re-saved.
             if (savedInstanceState.getBoolean(SAVED_VIEW)) { candidate = draftOrNull(); updateDraftTexts(); showSaved(true); }
         }
@@ -175,10 +176,11 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
             state.putBoolean(DRAFT, true); state.putBoolean(CUSTOM, customMode); state.putBoolean(SAVED_VIEW, savedView);
             state.putString(MAILBOX, mailbox.getText().toString()); state.putString(HOST, host.getText().toString());
             state.putString(PORT, port.getText().toString());
+            for (var field : fields) FileLimitEditor.saveSelection(state, "selection_" + field.getId(), field);
         }
         if(fileLimitEditor!=null && fileLimitEditor.dialog().isShowing() && !fileLimitSaving)
-            state.putString(LIMIT_DRAFT,fileLimitEditor.draft());
-        else if(restoredLimitDraft!=null)state.putString(LIMIT_DRAFT,restoredLimitDraft);
+            state.putBundle(LIMIT_DRAFT,fileLimitEditor.snapshot());
+        else if(restoredLimitDraft!=null)state.putBundle(LIMIT_DRAFT,restoredLimitDraft);
         sections.save(state);
         super.onSaveInstanceState(state);
     }
@@ -221,7 +223,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
                     fileLimitMiB=installed;
                     fileLimitLoading=false;
                     publishFileLimit();
-                    final String draft=restoredLimitDraft;
+                    final Bundle draft=restoredLimitDraft;
                     restoredLimitDraft=null;
                     if(draft!=null && fileLimitEditor==null)showFileLimit(draft);
                 });
@@ -233,17 +235,18 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         }
     }
 
-    private void showFileLimit(@Nullable String draft){
+    private void showFileLimit(@Nullable Bundle draft){
         if(!isSafeContext(this) || fileLimitLoading || fileLimitSaving || fileLimitEditor!=null)return;
         final var help=sections.ui.paragraph(getText(R.string.live_limit_help),true);
         help.setTextColor(sections.ui.muted);
         final var builder=new AlertDialog.Builder(this,zorro?R.style.E_Dialog_Pinned:R.style.B_Dialog_Pinned);
-        final String text=draft!=null?draft:fileLimitMiB==null?"":fileLimitMiB.toString();
+        final String text=fileLimitMiB==null?"":fileLimitMiB.toString();
         final var editor=new FileLimitEditor(this,builder,text,help,false);
         final var dialog=editor.dialog();
         fileLimitEditor=editor;
         dialog.setOnDismissListener(ignored->{if(fileLimitEditor==editor)fileLimitEditor=null;});
         ScreenCapturePolicy.showDialog(dialog,this);
+        if(draft!=null)editor.restore(draft);
         if(fileLimitMiB==null)editor.feedback(getText(R.string.live_limit_read_error));
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->saveFileLimit(editor));
     }
@@ -358,8 +361,8 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         if (other.isChecked() && !(button.getParent() instanceof RadioGroup)) other.setChecked(false);
         syncCards();
         if (rendering) return;
-        if (button == official) setDraft(SharingServerConfig.official());
-        else updateDraft();
+        // The hidden Custom fields own the draft. Official derives its pair independently.
+        updateDraft();
     }
     /**
      * Zorro's saved composition (Saved card, labelled effective addresses, Edit, Restore) replaces the form after a confirmed install.
@@ -424,7 +427,6 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         try {
             saving = true; pendingFeedback = false;
             showSaved(false); // Saving, and any failure, is shown in the form; the saved composition only follows a confirmed install
-            if (restore) setDraft(captured);
             controls(); setStatus(R.string.sharing_saving);
             files.execute(() -> {
                 try {

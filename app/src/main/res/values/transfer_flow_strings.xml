@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="live_mode_preview" />
+    <string name="live_percent" translatable="false">%1$d%%</string>
+    <string name="live_transfer_intro">Share one file at a time with Magic Wormhole.</string>
+    <string name="live_entry_send">Send a file</string>
+    <string name="live_entry_receive">Receive a file</string>
+    <string name="live_wait_peer">Waiting for the other person</string>
+    <string name="live_stay_active">Both people must keep the app open. pURL won’t retry automatically.</string>
+    <string name="live_share_privately">Share this code privately</string>
+    <string name="live_one_use">The code works for one attempt.</string>
+    <string name="live_offer_choice">Decline tries to notify the sender. Cancel stops the session immediately. Neither accepts the file.</string>
+    <string name="live_cancelling">Cancelling transfer</string>
+    <string name="live_closing">Closing session</string>
+    <string name="live_wait_offer">Waiting for an offer</string>
+    <string name="live_receiving">Receiving</string>
+    <string name="live_sending">Sending</string>
+    <string name="live_preparing_send">Preparing to send</string>
+    <string name="live_cancel_risk">Stay in the app. Cancelling can’t take back bytes already sent.</string>
+    <string name="live_expires_clock">Expires in %1$s</string>
+    <string name="live_how_receive">How to receive</string>
+    <string name="live_mode_preview">Preview supported posts and saved pages · %1$d MiB limit</string>
+    <string name="live_mode_file">File only · %1$d MiB limit. No preview or Library copy.</string>
+    <string name="live_review_security">Android checks the mailbox TLS certificate. Wormhole encrypts the file end to end. The file relay has no outer TLS or relay certificate.</string>
+    <string name="live_direct_visibility">With Direct, operators can see your IP address, timing, traffic size and when your devices meet on the server.</string>
+</resources>

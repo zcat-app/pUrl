@@ -616,8 +616,21 @@ public class SettingsRestorationModelHostTest {
                 controller.recreate();screen=controller.get();await(screen,"loading");layOut(screen);idle();presentation=servers(screen);
                 assertNull("No sheet returns: the user's choice replaced it",presentation.ui.dialog);assertNull(presentation.ui.modal);
                 assertTrue(((CompoundButton)screen.findViewById(R.id.sharing_official)).isChecked());assertFalse(customMode(screen));
-                assertEquals(SharingServerConfig.official().mailboxUrl(),((EditText)screen.findViewById(R.id.sharing_mailbox)).getText().toString());
+                final TextView addresses=screen.findViewById(R.id.sharing_official_addresses);
+                assertTrue(addresses.isShown() && addresses.getWidth()>0 && addresses.getHeight()>0);
+                assertEquals(presentation.pair(stored.pair()).toString(),addresses.getText().toString());
+                assertFalse(screen.findViewById(R.id.sharing_mailbox).isShown());
                 stored.unchanged(application,"after the choice");
+                assertTrue(screen.findViewById(R.id.sharing_selector).performClick());
+                assertEquals("servers",presentation.ui.modal);
+                rows=findRadios(presentation.ui.dialog.getWindow().getDecorView());
+                rows.getChildAt(1).performClick();idle();layOut(screen);
+                assertNull(presentation.ui.dialog);assertNull(presentation.ui.modal);
+                assertFalse(((CompoundButton)screen.findViewById(R.id.sharing_official)).isChecked());
+                assertFalse(addresses.isShown());
+                assertTrue(screen.findViewById(R.id.sharing_mailbox).isShown());
+                assertDraft(screen,"after switching back to Custom");
+                stored.unchanged(application,"after returning to Custom");
             }finally{controller.pause().stop().destroy();}
         }
     }

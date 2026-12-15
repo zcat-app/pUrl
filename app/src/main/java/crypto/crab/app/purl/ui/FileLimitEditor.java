@@ -2,6 +2,7 @@ package crypto.crab.app.purl.ui;
 
 import android.app.Activity;
 import android.content.DialogInterface;
+import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.View;
@@ -29,8 +30,11 @@ public final class FileLimitEditor {
         input.setId(R.id.live_limit_value);
         input.setSingleLine(true);
         input.setMinHeight(Math.round(48*density));
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
+        // Hint only. DigitsKeyListener would silently turn a paste like "1x2" into "12".
+        input.setRawInputType(InputType.TYPE_CLASS_NUMBER);
+        // Keep invalid input editable, but never accept just the prefix of a large paste.
+        input.setFilters(new InputFilter[]{(source,start,end,dest,from,to)->
+                end-start>64-(dest.length()-(to-from))?dest.subSequence(from,to):null});
         input.setContentDescription(activity.getText(R.string.live_limit_title));
         input.setText(text);
         feedback=new TextView(activity);
@@ -53,9 +57,33 @@ public final class FileLimitEditor {
     public AlertDialog dialog(){return dialog;}
     public String draft(){return input.getText().toString();}
 
+    public Bundle snapshot(){
+        final var state=new Bundle();
+        state.putString("text",draft());
+        saveSelection(state,"selection",input);
+        return state;
+    }
+
+    public void restore(Bundle state){
+        input.setText(state.getString("text",""));
+        restoreSelection(state,"selection",input);
+    }
+
+    static void saveSelection(Bundle state,String key,EditText field){
+        state.putIntArray(key,new int[]{field.getSelectionStart(),field.getSelectionEnd()});
+    }
+
+    static void restoreSelection(Bundle state,String key,EditText field){
+        final var range=state.getIntArray(key);
+        if(range!=null && range.length==2 && range[0]>=0 && range[1]>=0
+                && range[0]<=field.length() && range[1]<=field.length())field.setSelection(range[0],range[1]);
+    }
+
     public Integer requestedLimit(){
         try{
-            final int mib=Integer.parseInt(draft());
+            final String value=draft();
+            if(value.length()>4 || !value.chars().allMatch(Character::isDigit))throw new IllegalArgumentException();
+            final int mib=Integer.parseInt(value);
             LiveFilePolicy.configuredBytes(mib);
             return mib;
         }catch(IllegalArgumentException invalid){

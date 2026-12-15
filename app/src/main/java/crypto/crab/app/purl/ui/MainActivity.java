@@ -77,9 +77,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             final var intent = new Intent(this, WebActivity.class);
             startActivity(intent);
         });
-        // Clear's way row and Zorro's Send-or-receive sheet row are one entry: the Library's own Receive screen, whose joined Send|Receive control
-        // (Zorro) already leads to the kept-item chooser. Home adds no choice of its own.
-        click(R.id.live_receive, v -> openReceive());
+        click(R.id.live_receive, v -> showMenu(true));
         click(R.id.home_overflow, v -> showOverflow());
         click(R.id.private_library, v->startActivity(new Intent(this,PrivateLibraryActivity.class)));
 
@@ -103,24 +101,34 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private static final String TIPS_HIDDEN = "home.tipsHidden";
     private android.app.Dialog choice;
 
-    private void openReceive() {
-        startActivity(new Intent(this, PrivateLibraryActivity.class).putExtra(PrivateLibraryActivity.RECEIVE_LIVE, true));
+    private void openTransfer(String direction) {
+        startActivity(new Intent(this, PrivateLibraryActivity.class).putExtra(direction, true));
     }
 
     /** Both Home menu controls expose the same original destinations, through distinct skin layouts. */
-    private void showTools() {
+    private void showTools() { showMenu(false); }
+
+    private void showMenu(boolean transfer) {
         if (!crypto.crab.app.purl.utils.ViewUtils.isSafeContext(this)) return;
         dismissChoice();
         final var dialog = new com.google.android.material.bottomsheet.BottomSheetDialog(this);
         final var sheet = getLayoutInflater().inflate(isZorro(this) ? R.layout.ux_home_zorro_tools : R.layout.ux_home_clear_tools, null);
+        final int title = transfer ? R.string.ux_home_transfer : R.string.ux_home_tools;
+        if (transfer) {
+            sheet.<android.widget.TextView>findViewById(R.id.home_tools_title).setText(title);
+            crypto.crab.app.purl.ui.web.TransferChoices.bind(sheet.findViewById(R.id.home_tools_rows));
+        }
         dialog.setContentView(sheet);
-        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(sheet, getString(R.string.ux_home_tools));
-        final int[] ids = {R.id.address, R.id.archive, R.id.private_library, R.id.live_receive, R.id.guide, R.id.about, R.id.exit};
-        final Runnable[] actions = {
+        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(sheet, getString(title));
+        final int[] ids = transfer ? new int[]{R.id.library_send_kept, R.id.live_receive}
+                : new int[]{R.id.address, R.id.archive, R.id.private_library, R.id.live_receive, R.id.guide, R.id.about, R.id.exit};
+        final Runnable[] actions = transfer ? new Runnable[]{
+                () -> openTransfer(PrivateLibraryActivity.SEND_LIVE),
+                () -> openTransfer(PrivateLibraryActivity.RECEIVE_LIVE)} : new Runnable[]{
                 () -> startActivity(new Intent(this, AddressBookActivity.class)),
                 () -> startActivity(new Intent(this, WebActivity.class)),
                 () -> startActivity(new Intent(this, PrivateLibraryActivity.class)),
-                this::openReceive,
+                () -> showMenu(true),
                 () -> startActivity(new Intent(this, UserGuideActivity.class)),
                 () -> startActivity(new Intent(this, AboutActivity.class)),
                 this::finish};
@@ -203,6 +211,10 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     private void openEditor() {
         final var typed = field.getText().toString();
+        if (!typed.isEmpty() && CleaningInput.blank(typed)) {
+            android.widget.Toast.makeText(this, R.string.design_entry_error_empty, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (typed.length() > HomeDraftLimit.MAX_UNITS) { // not reachable through the field's filter; a defensive refusal, never a truncation
             HomeDraftLimit.showRefusal(this);
             return;

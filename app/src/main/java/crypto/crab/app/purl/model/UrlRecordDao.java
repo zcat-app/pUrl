@@ -17,14 +17,34 @@ import io.realm.Sort;
 
 /** Opens each operation independently and returns only detached records. */
 public final class UrlRecordDao {
+    private static final BookmarkWrites writes = new BookmarkWrites();
+
+    /** Realm.getVersion() reports the schema only. No Realm or managed object survives a read. */
+    public static final class SearchRevision {
+        private final Object marker = writes.revision();
+        private final io.realm.RealmConfiguration configuration = Realm.getDefaultConfiguration();
+
+        public boolean isCurrent() {
+            return writes.isCurrent(marker, () -> withRealm(realm -> {
+                // Even a cached search must observe an unavailable book.
+                realm.where(UrlRecord.class).count();
+                return java.util.Objects.equals(configuration, realm.getConfiguration());
+            }));
+        }
+    }
+
+    private static void write(final Realm realm, final Realm.Transaction transaction) {
+        writes.run(() -> realm.executeTransaction(transaction));
+    }
+
     public static void updateOrCreate(final UrlRecord urlRecord) {
         withRealm(realm -> {
-            realm.executeTransaction(database -> database.copyToRealmOrUpdate(urlRecord));
+            write(realm, database -> database.copyToRealmOrUpdate(urlRecord));
             return null;
         });
     }
 
-    public enum SaveResult { SAVED, CONFLICT, MISSING_ORIGINAL }
+    public enum SaveResult { SAVED, CONFLICT, MISSING_ORIGINAL, INVALID_DRAFT }
 
     public static SaveResult create(final UrlRecord draft) {
         return save(null, draft);
@@ -38,7 +58,7 @@ public final class UrlRecordDao {
     private static SaveResult save(final String originalUrl, final UrlRecord draft) {
         return withRealm(realm -> {
             final var result = new SaveResult[1];
-            realm.executeTransaction(database -> result[0] = saveInTransaction(database, originalUrl, draft));
+            write(realm, database -> result[0] = saveInTransaction(database, originalUrl, draft));
             return result[0];
         });
     }
@@ -49,6 +69,7 @@ public final class UrlRecordDao {
         final var source = originalUrl == null ? null : database.where(UrlRecord.class)
                 .equalTo("url", originalUrl).findFirst();
         if (originalUrl != null && source == null) return SaveResult.MISSING_ORIGINAL;
+        if (!BookmarkSavePolicy.accepts(draft, source)) return SaveResult.INVALID_DRAFT;
         final var destination = database.where(UrlRecord.class).equalTo("url", draft.url).findFirst();
         if (destination != null && !draft.url.equals(originalUrl)) return SaveResult.CONFLICT;
         database.copyToRealmOrUpdate(draft);
@@ -81,7 +102,7 @@ public final class UrlRecordDao {
 
     public static void deleteAddress(final String url) {
         withRealm(realm -> {
-            realm.executeTransaction(database -> database.where(UrlRecord.class)
+            write(realm, database -> database.where(UrlRecord.class)
                     .equalTo("url", url).findAll().deleteAllFromRealm());
             return null;
         });
@@ -89,23 +110,103 @@ public final class UrlRecordDao {
 
     /** One owning read version, unfiltered native sort; no whole-book detached copy. */
     public static boolean exportAll(final Writer output) throws IOException {
+        return export(output, false, ignored -> {}).legacyInvalid();
+    }
+
+    public record Omission(String label, long timestamp, int index, String fingerprint) { }
+    public record Candidate(int included, List<Omission> omissions, boolean legacyInvalid) { }
+
+    /** Only for private staging. A nonempty omissions list requires explicit review. */
+    public static Candidate stageExport(Writer output, java.util.function.Consumer<String> failedName)
+            throws IOException {
+        return export(output, true, failedName);
+    }
+
+    private static Candidate export(Writer output, boolean review,
+                                    java.util.function.Consumer<String> failedName) throws IOException {
         try (final var realm = Realm.getDefaultInstance()) {
             final var records = realm.where(UrlRecord.class).sort("url", Sort.ASCENDING).findAll();
-            if (records.size() > BookmarkTransferCodec.MAX_ROWS)
-                throw new IOException("Bookmark export exceeds limits");
+            final var omissions = new ArrayList<Omission>();
+            int included = 0;
+            BookmarkTransferCodec.checkExportCount(records.size());
             BookmarkTransferCodec.start(output);
             boolean legacyInvalid = false;
             for (int i = 0; i < records.size(); i++) {
                 final var record = records.get(i);
                 final var value = new BookmarkTransferRecord(record.url, record.name, record.topic,
                         record.description, record.timestamp, true);
-                BookmarkTransferCodec.writeRecord(output, value, i != 0);
+                try {
+                    if (review && BookmarkTransferCodec.oversizedUrl(value, i + 1)) {
+                        omissions.add(new Omission(label(value.name), value.timestamp, i, fingerprint(record)));
+                        continue;
+                    }
+                    BookmarkTransferCodec.writeRecord(output, value, ++included);
+                } catch (BookmarkTransferCodec.ExportFailure failure) {
+                    if (failure.field != null) failedName.accept(label(value.name));
+                    throw failure;
+                }
                 legacyInvalid |= !value.valid;
             }
             BookmarkTransferCodec.finish(output);
-            return legacyInvalid;
+            return new Candidate(included, List.copyOf(omissions), legacyInvalid);
         } catch (RuntimeException failure) {
             throw new AddressBookException();
+        }
+    }
+
+    // Keep only a short single-line label. Some legacy titles are URLs themselves.
+    private static String label(String name) {
+        if (name == null) return "";
+        final var text = new StringBuilder();
+        for (int i = 0; i < name.length();) {
+            final int cp = name.codePointAt(i);
+            i += Character.charCount(cp);
+            if (text.length() >= 64) { text.append('…'); break; }
+            if (Character.getType(cp) == Character.FORMAT || Character.getType(cp) == Character.SURROGATE)
+                continue;
+            text.appendCodePoint(Character.isISOControl(cp) || Character.isWhitespace(cp) ? ' ' : cp);
+        }
+        return text.indexOf("://") >= 0 ? "" : text.toString().trim();
+    }
+
+    /** Index is a lookup hint only. Reject a shifted, changed or deleted row. */
+    public static UrlRecord resolveOmission(int index, String expected) {
+        return withRealm(realm -> {
+            final var records = realm.where(UrlRecord.class).sort("url", Sort.ASCENDING).findAll();
+            if (index < 0 || index >= records.size()) return null;
+            final var row = records.get(index);
+            return fingerprint(row).equals(expected) ? realm.copyFromRealm(row) : null;
+        });
+    }
+
+    // Length-prefixed UTF-16 code units avoid retaining unbounded keys or passing them via Binder.
+    private static String fingerprint(UrlRecord row) {
+        try {
+            final var digest = java.security.MessageDigest.getInstance("SHA-256");
+            final var buffer = java.nio.ByteBuffer.allocate(4096);
+            buffer.putLong(row.timestamp);
+            for (String value : new String[]{row.url, row.name, row.topic, row.description}) {
+                if (buffer.remaining() < 4) {
+                    buffer.flip();
+                    digest.update(buffer);
+                    buffer.clear();
+                }
+                buffer.putInt(value == null ? -1 : value.length());
+                if (value == null) continue;
+                for (int i = 0; i < value.length(); i++) {
+                    if (buffer.remaining() < 2) {
+                        buffer.flip();
+                        digest.update(buffer);
+                        buffer.clear();
+                    }
+                    buffer.putChar(value.charAt(i));
+                }
+            }
+            buffer.flip();
+            digest.update(buffer);
+            return java.util.Base64.getEncoder().encodeToString(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 
@@ -137,7 +238,7 @@ public final class UrlRecordDao {
     public static ImportResult importNew(final List<BookmarkTransferRecord> rows) {
         try (final var realm = Realm.getDefaultInstance()) {
             try {
-                realm.executeTransaction(database -> importInTransaction(database, rows));
+                write(realm, database -> importInTransaction(database, rows));
                 return ImportResult.IMPORTED;
             } catch (TransferConflict conflict) {
                 return ImportResult.CONFLICT;

@@ -10,6 +10,6 @@
     <string name="ux_saved_copy">Копировать</string>
     <string name="ux_saved_edit_existing">Править закладку</string>
     <string name="ux_saved_edit_existing_description">Изменить сохранённую ссылку с этим URL</string>
-    <string name="ux_saved_transfer_notice">Читаемый JSON со всеми сохранёнными ссылками. pURL запрашивает локальное хранилище; поставщик файлов может использовать интернет. Сохранённые сайты не открываются.</string>
+    <string name="ux_saved_transfer_notice">Читаемый JSON с сохранёнными ссылками. pURL запрашивает локальное хранилище; поставщик файлов может использовать интернет. Сохранённые сайты не открываются.</string>
     <string name="ux_saved_field_requirements">Название и URL обязательны. Тема — по желанию.</string>
 </resources>

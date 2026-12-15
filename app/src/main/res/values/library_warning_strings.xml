@@ -7,7 +7,7 @@
     <string name="library_warning_dismiss">Dismiss</string>
     <string name="library_warning_lost_title">Previous draft lost</string>
     <string name="library_warning_storage_title">Storage needs attention</string>
-    <string name="live_review_send">Review send</string>
+    <string name="live_review_send">Review transfer</string>
     <string name="live_review_send_zorro">Create a code and send?</string>
     <string name="live_create_reviewed_code">Create code</string>
     <string name="live_review_connection">Review connection</string>
@@ -49,7 +49,7 @@
     <string name="live_setup_receive_entry">Receive live starts from the Library list.</string>
     <string name="live_setup_need_consent">Agree to share the code privately before review.</string>
     <string name="live_setup_cue_consent">Check the box if you’ll share the code privately.</string>
-    <string name="live_setup_cue_review">Tap Review send.</string>
+    <string name="live_setup_cue_review">Tap Review transfer.</string>
     <string name="live_received_opaque_title">Opaque file</string>
     <string name="live_received_opaque_body">Preview, extraction, installation, and Library Keep are unavailable.</string>
     <string name="live_received_save_title">Save a copy?</string>

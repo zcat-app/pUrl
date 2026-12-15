@@ -44,6 +44,88 @@ public class BookmarkEditingDaoTest {
         }
     }
 
+    @Test public void searchRevisionReusesReadableBookAndRetiresOnWrites() {
+        final var empty = new UrlRecordDao.SearchRevision();
+        assertTrue(empty.isCurrent());
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record(A, "original", 10)));
+        assertFalse(empty.isCurrent());
+
+        final var loaded = new UrlRecordDao.SearchRevision();
+        assertEquals(1, UrlRecordDao.findAllByTopics(java.util.Set.of("topic-original")).size());
+        assertTrue(loaded.isCurrent());
+        assertTrue(loaded.isCurrent());
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.edit(A, record(A, "edited", 20)));
+        assertFalse(loaded.isCurrent());
+
+        final var edited = new UrlRecordDao.SearchRevision();
+        UrlRecordDao.updateOrCreate(record(A, "changed", 30));
+        assertFalse(edited.isCurrent());
+
+        final var changed = new UrlRecordDao.SearchRevision();
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(java.util.List.of(
+                new BookmarkTransferRecord(B, "imported", null, null, 40, true))));
+        assertFalse(changed.isCurrent());
+
+        final var imported = new UrlRecordDao.SearchRevision();
+        assertTrue(imported.isCurrent());
+        UrlRecordDao.deleteAddress(B);
+        assertFalse(imported.isCurrent());
+    }
+
+    @Test public void manualCreateAndRenameRefuseOversizedLinksWithoutReplacingOriginal() {
+        final String at = B + "x".repeat(2048 - B.length() - 4) + "🌍";
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(record(at + "x", "over", 1)));
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record(at, "exact", 2)));
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.edit(at, record(at + "x", "over", 3)));
+        assertNull(UrlRecordDao.findByUrl(at + "x"));
+        assertRecord(at, "exact", 2);
+    }
+
+    @Test public void unchangedLegacyFieldsSurviveAndCannotBeReplacedByAnotherOversizedValue() {
+        final String key = A + "x".repeat(20000);
+        final var legacy = record(key, "  ", 12);
+        legacy.topic = " y ".repeat(1500);
+        legacy.description = "x".repeat(65537);
+        UrlRecordDao.updateOrCreate(legacy);
+        final var draft = UrlRecordDao.findByUrl(key);
+        draft.timestamp = 13;
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.edit(key,draft));
+        draft.name = " ";
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.edit(key,draft));
+        draft.name = "fixed";
+        draft.description += "a";
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.edit(key,draft));
+        final var preserved = UrlRecordDao.findByUrl(key);
+        assertEquals(13, preserved.timestamp);
+        assertEquals("  ", preserved.name);
+        assertEquals(legacy.topic, preserved.topic);
+        assertEquals(legacy.description, preserved.description);
+        preserved.url = B;
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.edit(key,preserved));
+        assertNull(UrlRecordDao.findByUrl(key));
+        assertEquals(legacy.description, UrlRecordDao.findByUrl(B).description);
+    }
+
+    @Test public void invalidNewMetadataDoesNotCreateEvenAPartialRecord() {
+        final var draft = record(B, "valid", 10);
+        draft.name = "   ";
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
+        draft.name = "🌍".repeat(201);
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
+        draft.name = "🌍".repeat(200);
+        draft.topic = "🌍".repeat(61);
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
+        draft.topic = "🌍".repeat(60);
+        draft.description = "x".repeat(65537);
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
+        assertNull(UrlRecordDao.findByUrl(B));
+        draft.description = "x".repeat(2049);
+        assertEquals(UrlRecordDao.SaveResult.INVALID_DRAFT, UrlRecordDao.create(draft));
+        draft.description = "x".repeat(2048);
+        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(draft));
+        assertEquals(draft.description, UrlRecordDao.findByUrl(B).description);
+    }
+
     @Test public void sameKeyUpdatesAndRenameReplaceOnlyOriginal() {
         assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(record(A, "original", 10)));
         final var unchangedKey = record(A, "metadata edit", 20);
@@ -116,6 +198,8 @@ public class BookmarkEditingDaoTest {
         try (final var realm = Realm.getInstance(newer)) {
             realm.executeTransaction(database -> database.copyToRealm(record(A, "preserved", 10)));
         }
+        final var revision = new UrlRecordDao.SearchRevision();
+        assertStorageFailure(revision::isCurrent);
         assertStorageFailure(() -> UrlRecordDao.create(record(B, "draft", 20)));
         assertStorageFailure(() -> UrlRecordDao.edit(A, record(B, "draft", 20)));
         try (final var reopened = Realm.getInstance(newer)) {

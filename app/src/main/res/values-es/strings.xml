@@ -490,10 +490,10 @@
     <string name="transfer_export">Exportar todos los marcadores</string>
     <string name="transfer_destination">Elegir destino de exportación</string>
     <string name="transfer_cancel">Cancelar</string>
-    <string name="transfer_notice">JSON legible con todos los marcadores. Se solicita almacenamiento local; los proveedores controlan su propio acceso a la red. No se abre ningún sitio guardado.</string>
+    <string name="transfer_notice">JSON legible con marcadores. Se solicita almacenamiento local; los proveedores controlan su propio acceso a la red. No se abre ningún sitio guardado.</string>
     <string name="transfer_preview_notice">Solo se añaden los marcadores nuevos seleccionados. Se excluyen los guardados, conflictos, duplicados, grupos ambiguos y filas inválidas. Los campos desconocidos se ignoran y no se conservan. Seleccione al menos un marcador nuevo.</string>
     <string name="transfer_export_ready">La exportación JSON completa está lista. Elija un documento nuevo. Un fallo del proveedor puede dejar un archivo nuevo incompleto.</string>
-    <string name="transfer_export_legacy">La exportación completa contiene valores antiguos de URL o nombre que no se pueden importar como marcadores nuevos. Se conservan sin cambios. Elija un documento nuevo; un fallo puede dejar un archivo incompleto.</string>
+    <string name="transfer_export_legacy">Este archivo contiene valores antiguos de URL o nombre que no se pueden importar como marcadores nuevos. Se conservan sin cambios. Elija un documento nuevo; un fallo puede dejar un archivo incompleto.</string>
     <string name="transfer_finishing">Finalizando la importación que confirmaste. Puede terminar después de salir de esta pantalla. Sin reintentos automáticos.</string>
     <string name="transfer_lost">Se perdió el estado de la transferencia anterior. Una importación confirmada puede estar guardada. Revisa Guardados o elige otro archivo. No se repite la transferencia.</string>
     <string name="transfer_reconfirm">La libreta cambió. No se añadió nada del lote seleccionado. Revise el resultado actualizado y confirme de nuevo.</string>
@@ -504,7 +504,7 @@
     <string name="transfer_format_failure">La transferencia completa no es compatible, está mal formada o supera los límites. No se importó nada ni se escribió en el destino de exportación.</string>
     <string name="transfer_storage_failure">El almacenamiento de enlaces no está disponible. No se añadió la importación seleccionada. Esto no indica si terminó una importación anterior.</string>
     <string name="transfer_provider_failure">Falló la transferencia del documento. No se aplicó la importación; una exportación fallida puede dejar un archivo nuevo incompleto.</string>
-    <string name="transfer_export_success">Se exportaron todos los marcadores y el documento se cerró correctamente.</string>
+    <string name="transfer_export_success">La exportación terminó y el documento se cerró correctamente.</string>
     <string name="transfer_import_success">Se importaron %1$d marcadores nuevos.</string>
     <string name="transfer_apply">Importar %1$d marcadores nuevos</string>
     <string name="transfer_counts">Nuevos: %1$d · Guardados: %2$d · Conflictos: %3$d\nDuplicados idénticos: %4$d · Filas ambiguas: %5$d · Inválidas: %6$d\nCampos ignorados: %7$d · Adiciones seleccionadas: %8$d</string>
@@ -520,8 +520,8 @@
     <string name="cleaning_undo">Deshacer</string>
     <string name="cleaning_occurrence_reason">Aparición %1$d · %2$s: %3$s</string>
     <string name="cleaning_reason_default_drop">Predeterminado: eliminado. Esto no lo clasifica como seguimiento.</string>
-    <string name="cleaning_reason_rule_keep">Conservado por la regla incluida %1$s: primera aparición coincidente.</string>
-    <string name="cleaning_reason_rule_later">Eliminado por defecto: la regla incluida %1$s conserva solo la primera aparición coincidente.</string>
+    <string name="cleaning_reason_rule_keep">La regla de %1$s conservó la primera coincidencia de esta clave.</string>
+    <string name="cleaning_reason_rule_later">La regla de %1$s ya conservó un valor anterior de esta clave.</string>
     <string name="cleaning_reason_manual_keep">Conservado por tu elección explícita.</string>
     <string name="cleaning_reason_manual_drop">Eliminado por tu elección explícita.</string>
     <string name="cleaning_dismiss_output_warning">Ocultar aviso de enlace editado</string>

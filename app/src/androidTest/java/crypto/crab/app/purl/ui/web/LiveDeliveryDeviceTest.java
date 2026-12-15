@@ -16,6 +16,15 @@ import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.live.LiveFileSettings;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
+import crypto.crab.app.purl.tor.TorController;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
+import crypto.crab.app.purl.utils.SharingServerConfig;
+import crypto.crab.app.purl.utils.SharingServerSaveGate;
+import crypto.crab.app.purl.utils.DisplayBreaks;
+import crypto.crab.app.purl.ui.SharingServersActivity;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Test;
@@ -55,7 +64,18 @@ public final class LiveDeliveryDeviceTest {
         if(view.getId()==id)return view;
         if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++){final var found=find(group.getChildAt(i),id);if(found!=null)return found;}return null;
     }
+    private LiveFrameProbe probe;
+    private void beginProbe(ActivityScenario<PrivateLibraryActivity> screen,boolean cancelling){
+        if(!"1".equals(InstrumentationRegistry.getArguments().getString("purlLiveFrameProbe")))return;
+        BoundedActivityAction.onActivity(screen,a->probe=new LiveFrameProbe(a,session(a),cancelling));
+    }
+    private void finishProbe(){
+        if(probe!=null){probe.finish();probe=null;}
+    }
     private static void tap(ActivityScenario<PrivateLibraryActivity> screen,int id)throws Exception {
+        tap(screen,id,null);
+    }
+    private static void tap(ActivityScenario<PrivateLibraryActivity> screen,int id,LiveFrameProbe timing)throws Exception {
         final boolean received=read(screen,s->s.state==PrivateLibrarySession.State.OPAQUE && !s.localFile());
         final int container=id==R.id.live_send && !received && read(screen,s->s.state==PrivateLibrarySession.State.OPAQUE)?R.id.live_save:id;
         BoundedActivityAction.onActivity(screen,a->{
@@ -68,7 +88,16 @@ public final class LiveDeliveryDeviceTest {
             final View scope=received?a.findViewById(android.R.id.content):LibraryControlViews.scope(a,container);
             final var v=find(scope,id);
             if(v!=null){v.requestRectangleOnScreen(new android.graphics.Rect(0,0,v.getWidth(),v.getHeight()),true);found.set(v.isShown());}});return found.get();},10000,"Live control reachable: "+id+"; "+read(screen,s->s.state+" / "+s.notice));
-        onView(withId(id)).perform(click());
+        if(timing==null)onView(withId(id)).perform(click());
+        else onView(withId(id)).perform(new androidx.test.espresso.ViewAction(){
+            final androidx.test.espresso.ViewAction action=click();
+            @Override public org.hamcrest.Matcher<View> getConstraints(){return action.getConstraints();}
+            @Override public String getDescription(){return action.getDescription();}
+            @Override public void perform(androidx.test.espresso.UiController controller,View view){
+                timing.beforeCancelClick();
+                action.perform(controller,view);
+            }
+        });
     }
     private static void state(ActivityScenario<PrivateLibraryActivity> screen,PrivateLibrarySession.State value)throws Exception {
         final long wait=read(screen,s->s.item!=null && s.item.length()>16L*1024*1024)?600000:120000;
@@ -136,10 +165,12 @@ public final class LiveDeliveryDeviceTest {
     }
     private void receive(ActivityScenario<PrivateLibraryActivity> screen,String kind,int size,boolean tor,boolean delete,boolean general)throws Exception {
         tap(screen,R.id.live_receive);
-        if(read(screen,s->s.liveFileOnly)!=general)tap(screen,R.id.live_file_only);
+        if(read(screen,s->s.liveFileOnly)!=general)tap(screen,general?R.id.live_file_only:R.id.live_mode_preview);
+        assertTrue(read(screen,s->s.liveFileOnly==general));
         route(screen,tor); // Prepare the route before starting the synthetic sender's finite lifetime.
         final String nonce=peer("send",kind,size,"");final String code=response(nonce,"code").getString("code");
         BoundedActivityAction.onActivity(screen,a->{final var input=(EditText)find(a.findViewById(R.id.library_rows),R.id.live_code);assertNotNull(input);assertFalse(input.isSaveEnabled());input.setText(code);});
+        if(!tor && !general && kind.equals("opaque") && size==16*1024*1024)beginProbe(screen,false);
         start(screen);
         await(()->read(screen,s->!s.liveOffer.isEmpty() || !s.liveRunning),90000,"Offer or explicit failure");
         assertFalse("Original inert offer is visible",read(screen,s->s.liveOffer.isEmpty()));
@@ -160,6 +191,7 @@ public final class LiveDeliveryDeviceTest {
         assertEquals(read(screen,s->s.notice.toString()),expected,read(screen,s->s.state));
         if(expected==PrivateLibrarySession.State.OPAQUE)assertOpaqueOrigin(screen,false);
         final var host=response(nonce,"done");assertTrue(host.optString("error"),host.getBoolean("ack"));assertPeerRetired(host);
+        finishProbe();
         if(general)assertEquals(host.has("independent_peer")?"synthetic.bin":"unverified-file.bin",read(screen,s->s.liveFileName));
         assertEquals(host.getLong("length"),(long)read(screen,s->s.item.length()));
         assertEquals(host.getString("sha256"),crypto.crab.app.purl.DeviceTestDigest.hex(read(screen,s->s.item.digest())));
@@ -378,9 +410,24 @@ public final class LiveDeliveryDeviceTest {
         for(final int decision:new int[]{2,3}) {
             final var polled=new java.util.concurrent.CountDownLatch(1);final var resume=new java.util.concurrent.CountDownLatch(1);
             final var action=new java.util.concurrent.atomic.AtomicInteger();final var failure=new AtomicReference<Throwable>();
-            BoundedActivityAction.onActivity(screen,a->{s.liveRunning=true;s.liveOffer="synthetic inert offer";s.liveOfferDecided=false;s.liveCancel=false;s.liveDecision.set(0);});
             final var poll=new Thread(()->{try {assertEquals(4,s.nextLiveAction());polled.countDown();assertTrue(resume.await(5,java.util.concurrent.TimeUnit.SECONDS));action.set(s.nextLiveAction());}catch(Throwable t){failure.set(t);}},"poll-decision-regression");
-            poll.start();try {
+            try {
+                BoundedActivityAction.onActivity(screen,a->{
+                    // decideLive redraws the active operation. Use the actual Receive owner and
+                    // its Library return path, then simulate only an inert zero-byte offer.
+                    assertSame(s,session(a));
+                    assertEquals(PrivateLibrarySession.State.LIBRARY,s.state);
+                    assertFalse(s.busy || s.liveRunning);
+                    s.openLive(true);
+                    assertEquals(PrivateLibrarySession.State.LIVE,s.state);
+                    assertTrue(s.liveReceive);
+                    assertEquals(0L,s.liveTotal);
+                    s.busy=s.liveRunning=true;
+                    s.liveOffer="synthetic inert offer";
+                    s.liveOfferDecided=s.liveCancel=false;
+                    s.liveDecision.set(0);
+                });
+                poll.start();
                 assertTrue(polled.await(5,java.util.concurrent.TimeUnit.SECONDS));
                 BoundedActivityAction.onActivity(screen,a->s.decideLive(decision));resume.countDown();poll.join(5000);
                 assertFalse(poll.isAlive());if(failure.get()!=null)throw new AssertionError(failure.get());assertEquals(decision,action.get());assertEquals(4,s.nextLiveAction());
@@ -389,7 +436,21 @@ public final class LiveDeliveryDeviceTest {
                 assertEquals(decision,s.nextLiveAction());assertEquals(4,s.nextLiveAction());
                 BoundedActivityAction.onActivity(screen,a->{s.liveOffer="synthetic inert offer";s.liveOfferDecided=false;s.decideLive(decision);s.liveCancel=true;});
                 assertEquals(5,s.nextLiveAction());assertEquals(0,s.liveDecision.get());
-            }finally {resume.countDown();poll.join(5000);BoundedActivityAction.onActivity(screen,a->{s.liveRunning=false;s.liveCancel=false;s.liveOffer="";s.liveOfferDecided=false;s.liveDecision.set(0);s.liveEnd=PrivateLibrarySession.LiveEnd.NONE;s.openLive(true);s.leaveLive();});}
+            }finally {
+                resume.countDown();
+                try{poll.join(5000);}
+                finally{
+                    BoundedActivityAction.onActivity(screen,a->{
+                        s.busy=s.liveRunning=s.liveCancel=s.liveOfferDecided=false;
+                        s.liveDecision.set(0);
+                        s.liveEnd=PrivateLibrarySession.LiveEnd.NONE;
+                        s.leaveLive();
+                        assertEquals(PrivateLibrarySession.State.LIBRARY,s.state);
+                        assertTrue(s.liveOffer.isEmpty());
+                        assertNull(s.item);
+                    });
+                }
+            }
         }
     }
     private android.os.Bundle ordinaryProvider(String method) {
@@ -409,6 +470,572 @@ public final class LiveDeliveryDeviceTest {
         state(screen,PrivateLibrarySession.State.LIBRARY);assertTrue(read(screen,s->s.cancelling()));
         await(()->ordinaryProvider("status").getInt("closed")==1,10000,"Original cancelled provider closed");
     }
+    private static androidx.appcompat.app.AlertDialog confirmation(PrivateLibraryActivity activity) {
+        try {
+            final var field=PrivateLibraryActivity.class.getDeclaredField("confirmation");
+            field.setAccessible(true);
+            return (androidx.appcompat.app.AlertDialog)field.get(activity);
+        } catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
+    }
+
+    @Test public void homeTransferSendStopsAtSourceChoice() throws Exception {
+        homeTransfer(true);
+    }
+
+    @Test public void homeTransferReceiveStopsAtEmptySetup() throws Exception {
+        homeTransfer(false);
+    }
+
+    private void homeTransfer(boolean send) throws Exception {
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        try(final var home=ActivityScenario.launch(crypto.crab.app.purl.ui.MainActivity.class)){
+            final var monitor=instrumentation.addMonitor(PrivateLibraryActivity.class.getName(),null,false);
+            try {
+                BoundedActivityAction.onActivity(home,activity->{
+                    final var menu=activity.findViewById(crypto.crab.app.purl.ui.AppearanceActivity.isZorro(activity)
+                            ?R.id.home_tools:R.id.home_overflow);
+                    assertTrue(menu.performClick());
+                    try {
+                        final var choice=activity.getClass().getDeclaredField("choice");
+                        choice.setAccessible(true);
+                        final var tools=(android.app.Dialog)choice.get(activity);
+                        assertNotNull(tools.findViewById(R.id.private_library));
+                        assertTrue(tools.findViewById(R.id.live_receive).performClick());
+                        final var directions=(android.app.Dialog)choice.get(activity);
+                        assertNotSame(tools,directions);
+                        assertTrue(directions.isShowing());
+                        assertFalse(directions.findViewById(R.id.live_later).isEnabled());
+                        assertEquals(0,monitor.getHits());
+                        assertTrue(directions.findViewById(send?R.id.library_send_kept:R.id.live_receive).performClick());
+                    }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+                });
+                final var library=(PrivateLibraryActivity)instrumentation.waitForMonitorWithTimeout(monitor,10000);
+                assertNotNull(library);
+                try {
+                    await(()->{
+                        final var ready=new java.util.concurrent.FutureTask<Boolean>(()->{
+                            final var owner=session(library);
+                            assertNotNull(owner);
+                            assertFalse(owner.liveRunning || owner.liveConsent || owner.picker);
+                            if(owner.busy)return false;
+                            if(send){
+                                assertEquals(PrivateLibrarySession.State.LIBRARY,owner.state);
+                                final var dialog=confirmation(library);
+                                if(dialog==null || !dialog.isShowing())return false;
+                                assertEquals(library.getString(R.string.live_choose_file),
+                                        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).getText().toString());
+                            }else{
+                                assertEquals(PrivateLibrarySession.State.LIVE,owner.state);
+                                assertTrue(owner.liveReceive);
+                                assertTrue(owner.liveCode.isEmpty());
+                                if(library.findViewById(R.id.live_code)==null)return false;
+                            }
+                            return true;
+                        });
+                        new android.os.Handler(android.os.Looper.getMainLooper()).post(ready);
+                        return ready.get(5,java.util.concurrent.TimeUnit.SECONDS);
+                    },30000,"Home transfer setup");
+                }finally{instrumentation.runOnMainSync(library::finish);}
+            }finally{instrumentation.removeMonitor(monitor);}
+        }
+    }
+
+    private static void redraw(PrivateLibrarySession owner){
+        try{
+            final var notify=PrivateLibrarySession.class.getDeclaredMethod("notifyUi");
+            notify.setAccessible(true);
+            notify.invoke(owner);
+        }catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
+    }
+
+    /** Exercise the real renderer with inert readings. No worker, peer or transfer is started. */
+    private static void stableReadings(ActivityScenario<PrivateLibraryActivity> screen,boolean receive)throws Exception{
+        final var owner=read(screen,s->s);
+        final var maximum=PrivateLibrarySession.class.getDeclaredField("activeReceiveMaximum");
+        maximum.setAccessible(true);
+        final long oldMaximum=read(screen,s->{
+            try{return maximum.getLong(s);}catch(IllegalAccessException error){throw new AssertionError(error);}
+        });
+        final long total=read(screen,s->s.liveTotal);
+        final long wall=SystemClock.elapsedRealtime()+240000;
+        final boolean wasOpen=read(screen,s->s.offerDetailsOpen);
+        try{
+            BoundedActivityAction.onActivity(screen,a->{
+                assertSame(owner,session(a));
+                if(receive)try{maximum.setLong(owner,owner.receiveMaximum());}
+                catch(IllegalAccessException error){throw new AssertionError(error);}
+                assertEquals(receive,owner.liveReceive);
+                assertEquals(PrivateLibrarySession.State.LIVE,owner.state);
+                assertFalse(owner.busy || owner.liveRunning || owner.liveConsent);
+                owner.liveRunning=owner.busy=true;
+                owner.liveAbsoluteDeadline=wall;
+                owner.liveDeadline=receive?wall-190000:wall;
+                if(receive){owner.liveOffer="inert.bin";owner.liveTotal=1048576;}
+                else owner.liveProgress=1000;
+                redraw(owner);
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            if(receive){
+                checkTick(screen,true);
+                BoundedActivityAction.onActivity(screen,a->{
+                    final var stale=a.findViewById(R.id.live_accept);
+                    owner.liveOfferDecided=true;
+                    owner.liveOffer="";
+                    owner.liveDeadline=wall;
+                    owner.liveProgress=1000;
+                    redraw(owner);
+                    stale.performClick();
+                    assertEquals(0,owner.liveDecision.get());
+                });
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            }
+            checkTick(screen,false);
+        }finally{
+            BoundedActivityAction.onActivity(screen,a->{
+                try{maximum.setLong(owner,oldMaximum);}
+                catch(IllegalAccessException error){throw new AssertionError(error);}
+                owner.liveRunning=owner.busy=owner.liveOfferDecided=owner.liveCodeDetailsExpanded=false;
+                owner.offerDetailsOpen=wasOpen;
+                owner.liveOffer="";
+                owner.liveProgress=owner.liveDeadline=owner.liveAbsoluteDeadline=0;
+                owner.liveTotal=total;
+                redraw(owner);
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        }
+    }
+
+    /** The disclosure can change row height, and keyboard navigation can scroll over multiple frames. */
+    private static void settledTick(ActivityScenario<PrivateLibraryActivity> screen,View cancel,
+                                    boolean requireFocus,String phase)throws Exception{
+        final var last=new java.util.concurrent.atomic.AtomicInteger(Integer.MIN_VALUE);
+        final var settled=new java.util.concurrent.atomic.AtomicBoolean();
+        await(()->{
+            BoundedActivityAction.onActivity(screen,a->{
+                final RecyclerView list=a.findViewById(R.id.library_rows);
+                final var row=list.getChildAt(0);
+                assertSame(phase,cancel,a.findViewById(R.id.library_cancel));
+                final boolean ready=a.hasWindowFocus() && row!=null && !list.isLayoutRequested()
+                    && !list.hasPendingAdapterUpdates() && list.getScrollState()==RecyclerView.SCROLL_STATE_IDLE
+                    && !cancel.isLayoutRequested() && cancel.isAttachedToWindow()
+                    && (!requireFocus || !cancel.isInTouchMode() && cancel.isFocused()
+                        && a.getCurrentFocus()==cancel && cancel.getGlobalVisibleRect(new android.graphics.Rect()));
+                final int top=ready?row.getTop():Integer.MIN_VALUE;
+                settled.set(last.getAndSet(top)==top && ready);
+            });
+            return settled.get();
+        },5000,phase);
+    }
+
+    private static void checkTick(ActivityScenario<PrivateLibraryActivity> screen,boolean offer)throws Exception{
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        final var initialTouch=new java.util.concurrent.atomic.AtomicBoolean();
+        BoundedActivityAction.onActivity(screen,a->initialTouch.set(a.findViewById(R.id.library_rows).isInTouchMode()));
+        try{keyboardTick(screen,offer);}
+        finally{instrumentation.setInTouchMode(initialTouch.get());}
+    }
+
+    private static void keyboardTick(ActivityScenario<PrivateLibraryActivity> screen,boolean offer)throws Exception{
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        final var focused=new AtomicReference<View>();
+        final var original=new AtomicReference<RecyclerView.Adapter<?>>();
+        final var accept=new AtomicReference<View>();
+        final var decline=new AtomicReference<View>();
+        final var offset=new java.util.concurrent.atomic.AtomicInteger();
+        BoundedActivityAction.onActivity(screen,a->{
+            final var owner=session(a);
+            final RecyclerView list=a.findViewById(R.id.library_rows);
+            original.set(list.getAdapter());
+            if(offer){
+                accept.set(a.findViewById(R.id.live_accept));
+                decline.set(a.findViewById(R.id.live_decline));
+                assertTrue(accept.get().isEnabled() && decline.get().isEnabled());
+                assertTrue(a.findViewById(R.id.live_offer_session_details).performClick());
+                assertFalse(owner.offerDetailsOpen);
+            }else if(!owner.liveReceive){
+                assertTrue(a.findViewById(R.id.live_code_ready_details).performClick());
+                assertTrue(owner.liveCodeDetailsExpanded);
+            }
+            focused.set(a.findViewById(R.id.library_cancel));
+            assertNotNull(focused.get());
+        });
+        final var cancel=focused.get();
+        settledTick(screen,cancel,false,"Disclosure layout settled");
+        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB);
+        final var keyboard=new java.util.concurrent.atomic.AtomicBoolean();
+        await(()->{
+            BoundedActivityAction.onActivity(screen,a->keyboard.set(a.hasWindowFocus() && !cancel.isInTouchMode()));
+            return keyboard.get();
+        },5000,"Tab left touch mode");
+        settledTick(screen,cancel,false,"Keyboard navigation settled");
+        BoundedActivityAction.onActivity(screen,a->{
+            final RecyclerView list=a.findViewById(R.id.library_rows);
+            if(list.canScrollVertically(1))list.scrollBy(0,12);
+            cancel.requestRectangleOnScreen(new android.graphics.Rect(0,0,cancel.getWidth(),cancel.getHeight()),true);
+        });
+        settledTick(screen,cancel,false,"Cancel scrolled into position");
+        BoundedActivityAction.onActivity(screen,a->{
+            assertFalse(cancel.isInTouchMode());
+            assertTrue("Cancel accepts keyboard focus",cancel.requestFocus());
+        });
+        settledTick(screen,cancel,true,"Cancel owns settled keyboard focus before tick");
+        BoundedActivityAction.onActivity(screen,a->{
+            final RecyclerView list=a.findViewById(R.id.library_rows);
+            assertSame(original.get(),list.getAdapter());
+            assertSame(cancel,a.getCurrentFocus());
+            offset.set(list.getChildAt(0).getTop());
+            final var owner=session(a);
+            assertTrue(focused.get().hasFocus());
+            final TextView clock=a.findViewById(R.id.live_expiry);
+            final String before=offer?clock.getText().toString():"";
+            owner.liveDeadline-=10000;
+            if(!offer)owner.liveProgress=2000;
+            redraw(owner);
+            assertSame(cancel,a.getCurrentFocus());
+            if(offer){
+                assertSame(clock,a.findViewById(R.id.live_expiry));
+                assertNotEquals(before,clock.getText().toString());
+            }else assertTrue(containsText(list,DisplayBreaks.text(a.getString(R.string.live_progress,2000L,owner.liveTotal))));
+        });
+        settledTick(screen,cancel,true,"Same Cancel owns keyboard focus after tick");
+        BoundedActivityAction.onActivity(screen,a->{
+            final RecyclerView list=a.findViewById(R.id.library_rows);
+            assertSame(cancel,a.getCurrentFocus());
+            assertSame(original.get(),list.getAdapter());
+            assertSame(focused.get(),a.findViewById(R.id.library_cancel));
+            assertTrue(focused.get().hasFocus() && focused.get().isEnabled());
+            assertEquals(offset.get(),list.getChildAt(0).getTop());
+            if(offer){
+                assertSame(accept.get(),a.findViewById(R.id.live_accept));
+                assertSame(decline.get(),a.findViewById(R.id.live_decline));
+                assertFalse(session(a).offerDetailsOpen);
+            }else if(!session(a).liveReceive)assertTrue(session(a).liveCodeDetailsExpanded);
+        });
+    }
+
+    /** Dedicated large-text entry, separate from the full Guide and file-limit regressions. */
+    void isolatedTick(boolean receive,boolean zorro)throws Exception{
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            if(receive)tap(screen,R.id.live_receive);
+            else chooseFile(screen,"generic-limit-edge");
+            state(screen,PrivateLibrarySession.State.LIVE);
+            route(screen,false);
+            BoundedActivityAction.onActivity(screen,a->{
+                assertEquals(zorro,crypto.crab.app.purl.ui.AppearanceActivity.isZorro(a));
+                assertEquals(2.0f,a.getResources().getConfiguration().fontScale,0.001f);
+                if(!receive)assertEquals(1024L*1024+1,session(a).item.length());
+            });
+            stableReadings(screen,receive);
+        }
+    }
+
+    @Test public void receiveGuideFollowsCodeAndConsentWithoutActingForTheUser()throws Exception {
+        final String words="-adroitness-aardvark-adviser-absurd-aftermath-accrue";
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            tap(screen,R.id.live_receive);
+            route(screen,false);
+            stableReadings(screen,true);
+            BoundedActivityAction.onActivity(screen,a->{
+                final var owner=session(a);
+                final long generation=owner.actionGeneration();
+                final TextView guide=a.findViewById(R.id.live_receive_guide);
+                final EditText code=a.findViewById(R.id.live_code);
+                final android.widget.CheckBox consent=a.findViewById(R.id.live_consent);
+                final android.widget.RadioButton file=a.findViewById(R.id.live_file_only);
+                final View review=a.findViewById(R.id.live_start);
+                final boolean exploring=a.getSystemService(android.view.accessibility.AccessibilityManager.class)
+                        .isTouchExplorationEnabled();
+                final String enter=a.getString(R.string.live_receive_enter_code);
+                final String check=a.getString(R.string.live_receive_check_guide);
+                final String ready=a.getString(R.string.live_receive_review_guide);
+                assertTrue(guide.getText().toString().endsWith(enter));
+                guide.performClick();
+                assertTrue((exploring?code.isAccessibilityFocused():code.hasFocus()));
+                code.setText("27-adroitness-aardvark");
+                assertTrue(guide.getText().toString().endsWith(enter));
+                code.setText("27"+words);
+                assertTrue((exploring?code.isAccessibilityFocused():code.hasFocus()));
+                assertTrue(guide.getText().toString().endsWith(check));
+                file.performClick();
+                guide.performClick();
+                assertTrue((exploring?file.isAccessibilityFocused():file.hasFocus()) && file.isChecked() && owner.liveFileOnly);
+                assertFalse(consent.isChecked() || review.isEnabled());
+                consent.performClick();
+                assertTrue(guide.getText().toString().endsWith(ready));
+                assertTrue(review.isEnabled());
+                guide.performClick();
+                assertTrue((exploring?review.isAccessibilityFocused():review.hasFocus()) && consent.isChecked());
+                assertNull(confirmation(a));
+                consent.performClick();
+                assertTrue(guide.getText().toString().endsWith(check));
+                assertFalse(review.isEnabled());
+                consent.performClick();
+                code.setText("28"+words);
+                assertTrue(guide.getText().toString().endsWith(check));
+                assertFalse(consent.isChecked() || review.isEnabled());
+                code.setText("28");
+                assertTrue(guide.getText().toString().endsWith(enter));
+                assertTrue(file.isChecked() && owner.liveFileOnly);
+                assertEquals(generation,owner.actionGeneration());
+                assertFalse(owner.liveRunning || owner.busy || owner.liveConsent);
+                assertNull(confirmation(a));
+            });
+        }
+    }
+
+    @Test public void receiveCodeRefusalAndReplacementInvalidateReviewBeforeAdmission()throws Exception {
+        final String words="-adroitness-aardvark-adviser-absurd-aftermath-accrue";
+        final String first="7"+words,second="8"+words;
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            tap(screen,R.id.live_receive);
+            route(screen,false);
+            BoundedActivityAction.onActivity(screen,a->{
+                final var owner=session(a);
+                final var input=(EditText)a.findViewById(R.id.live_code);
+                final var consent=(android.widget.CheckBox)a.findViewById(R.id.live_consent);
+                final var review=a.findViewById(R.id.live_start);
+                final long generation=owner.actionGeneration();
+                final android.widget.RadioButton file=a.findViewById(R.id.live_file_only);
+                final android.widget.RadioButton preview=a.findViewById(R.id.live_mode_preview);
+                file.performClick();
+                assertTrue(file.isChecked() && !preview.isChecked() && owner.liveFileOnly);
+                file.performClick();
+                assertTrue(file.isChecked() && owner.liveFileOnly);
+                preview.performClick();
+                assertTrue(preview.isChecked() && !file.isChecked() && !owner.liveFileOnly);
+                assertFalse(owner.liveRunning || owner.busy || owner.liveConsent);
+                assertNull(confirmation(a));
+                assertFalse(input.isHorizontallyScrollable());
+                assertEquals(0,input.getInputType() & android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+                assertEquals(android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
+                        input.getImeOptions() & android.view.inputmethod.EditorInfo.IME_MASK_ACTION);
+                input.setText(first);
+                input.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+                assertTrue(first.equals(owner.liveCode));
+                for(String invalid:new String[]{"",first+"\n",first+"-adviser",first+" ".repeat(256),
+                        "27-adroitness-aardvark", "0"+words, "01"+words, "1".repeat(255),
+                        "1".repeat(256), "7-aardvark",first.replace("adviser","absurd")}){
+                    input.setText(invalid);
+                    assertFalse(consent.isEnabled());
+                    assertFalse(consent.isChecked());
+                    assertFalse(review.isEnabled());
+                    assertTrue(invalid.equals(owner.liveCode));
+                    owner.setReceiveConsent(true);
+                    assertFalse(owner.liveConsent);
+                    owner.startLive(owner.liveLimitMiB);
+                    assertEquals(generation,owner.actionGeneration());
+                    assertFalse(owner.liveRunning || owner.busy || owner.liveDone);
+                    assertEquals(0L,owner.liveAbsoluteDeadline);
+                    assertNull(owner.liveReady);
+                    assertNull(confirmation(a));
+                }
+                input.setText(first);
+                assertTrue(consent.isEnabled());
+                assertFalse(review.isEnabled());
+                consent.performClick();
+                assertTrue(review.isEnabled());
+                input.setText(first);
+                assertTrue(consent.isChecked());
+            });
+            screen.recreate();
+            state(screen,PrivateLibrarySession.State.LIVE);
+            tap(screen,R.id.live_start);
+            BoundedActivityAction.onActivity(screen,a->{
+                final var owner=session(a);
+                final var input=(EditText)a.findViewById(R.id.live_code);
+                final var consent=(android.widget.CheckBox)a.findViewById(R.id.live_consent);
+                final var review=a.findViewById(R.id.live_start);
+                final var dialog=confirmation(a);
+                assertNotNull(dialog);
+                assertTrue(dialog.isShowing());
+                final long revision=owner.receiveRevision();
+                input.setText(second);
+                assertFalse(dialog.isShowing());
+                assertNull(confirmation(a));
+                assertFalse(consent.isChecked());
+                assertFalse(review.isEnabled());
+                input.setText(first);
+                assertFalse(owner.canReviewReceive());
+                consent.performClick();
+                assertTrue(owner.canReviewReceive());
+                assertTrue(revision!=owner.receiveRevision());
+                assertFalse(owner.liveRunning || owner.busy);
+                assertEquals(0L,owner.liveAbsoluteDeadline);
+            });
+        }
+    }
+
+    private static boolean containsText(View view,String expected){
+        if(view instanceof TextView text && expected.contentEquals(text.getText()))return true;
+        if(view instanceof ViewGroup group)for(int i=0;i<group.getChildCount();i++)
+            if(containsText(group.getChildAt(i),expected))return true;
+        return false;
+    }
+
+    private static ExecutorService executor(Object owner,String name)throws Exception{
+        final var field=owner.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return (ExecutorService)field.get(owner);
+    }
+
+    private enum SaveExit { BACK, FAILED, SAVED }
+    /** Hold the actual Settings executor until the original transfer draft has resumed. */
+    private void saveAfterBack(ActivityScenario<PrivateLibraryActivity> screen,SaveExit exit)throws Exception{
+        final var owner=read(screen,s->s);
+        final var original=read(screen,s->s.liveServers);
+        final var pending=context.getFilesDir().toPath().resolve("sharing-servers-v1.pending");
+        tap(screen,R.id.live_servers_open);
+        final var found=new AtomicReference<SharingServersActivity>();
+        await(()->{
+            BoundedActivityAction.onMain(()->{
+                for(final var activity:androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)){
+                    if(activity instanceof SharingServersActivity settings && settings.findViewById(R.id.sharing_restore).isEnabled())
+                        found.set(settings);
+                }
+            },5000);
+            return found.get()!=null;
+        },15000,"Sharing settings loaded");
+        final var settings=found.get();
+        final var files=executor(settings,"files");
+        final var release=new CountDownLatch(1);
+        final var entered=new CountDownLatch(1);
+        final var held=files.submit(()->{
+            entered.countDown();
+            assertTrue(release.await(30,TimeUnit.SECONDS));
+            return null;
+        });
+        try{
+            assertTrue(entered.await(5,TimeUnit.SECONDS));
+            if(exit==SaveExit.FAILED)Files.createDirectory(pending);
+            BoundedActivityAction.onMain(()->{
+                ((android.widget.CompoundButton)settings.findViewById(R.id.sharing_custom)).setChecked(true);
+                settings.<EditText>findViewById(R.id.sharing_mailbox).setText("wss://changed.example/v1");
+                settings.<EditText>findViewById(R.id.sharing_host).setText("relay.example");
+                settings.<EditText>findViewById(R.id.sharing_port).setText("5001");
+                assertTrue(settings.findViewById(R.id.sharing_save).isEnabled());
+                if(exit!=SaveExit.BACK)assertTrue(settings.findViewById(R.id.sharing_save).performClick());
+                assertEquals(exit!=SaveExit.BACK,SharingServerSaveGate.isBusy());
+                settings.finish();
+            },5000);
+            await(()->screen.getState()==androidx.lifecycle.Lifecycle.State.RESUMED,10000,"Original draft resumed before save");
+            assertSame(owner,read(screen,s->s));
+            assertTrue(read(screen,s->s.transferSettingsOpen && !s.liveServersChanged));
+            assertTrue(LiveSetupRoute.sameServers(original,SharedPreferencesUtils.getSharingServerConfig(context)));
+        }finally{
+            release.countDown();
+            held.get(5,TimeUnit.SECONDS);
+            assertTrue(files.awaitTermination(10,TimeUnit.SECONDS));
+            if(exit==SaveExit.FAILED)Files.deleteIfExists(pending);
+        }
+        assertFalse(SharingServerSaveGate.isBusy());
+        // Drain the gate notification and its queued comparison, including the negative cases.
+        BoundedActivityAction.onMain(()->{},5000);
+        executor(owner,"limitIo").submit(()->{}).get(5,TimeUnit.SECONDS);
+        assertEquals(exit==SaveExit.SAVED,(boolean)read(screen,s->s.liveServersChanged));
+        assertEquals(exit==SaveExit.SAVED,!LiveSetupRoute.sameServers(original,SharedPreferencesUtils.getSharingServerConfig(context)));
+        assertSame(original,read(screen,s->s.liveServers));
+        assertTrue(read(screen,s->s.liveConsent && !s.liveTor && !s.liveRunning && !s.busy));
+        if(exit==SaveExit.SAVED)BoundedActivityAction.onActivity(screen,a->
+            assertTrue(containsText(a.findViewById(R.id.library_rows),DisplayBreaks.text(
+                a.getString(R.string.live_setup_servers_back,a.getString(R.string.back))))));
+    }
+
+    @Test public void setupBlockersPreserveOriginalPairUntilFreshEntry()throws Exception {
+        assertEquals("ranchu",android.os.Build.HARDWARE);
+        assertNull(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork());
+        final var file=context.getFilesDir().toPath().resolve("sharing-servers-v1");
+        assertTrue("Fresh disposable server preferences",Files.notExists(file));
+        final var onion=SharingServerConfig.custom("wss://mail.example",
+                "pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion","4001");
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            chooseFile(screen,"generic-empty");
+            state(screen,PrivateLibrarySession.State.LIVE);
+            final var original=read(screen,s->s.liveServers);
+            assertEquals(SharingServerConfig.Mode.OFFICIAL,original.mode());
+            assertFalse(read(screen,s->s.liveServersChanged));
+            tap(screen,R.id.live_transfer_settings);
+            if(!read(screen,s->s.liveTor))tap(screen,R.id.live_tor);
+            tap(screen,R.id.live_back);
+            tap(screen,R.id.live_consent);
+            BoundedActivityAction.onActivity(screen,a->{
+                assertFalse(TorController.get(a).hasStarted());
+                assertFalse(a.findViewById(R.id.live_start).isEnabled());
+                assertTrue(containsText(a.findViewById(R.id.library_rows),a.getString(R.string.live_setup_start,
+                    a.getString(R.string.live_setup_off),a.getString(R.string.live_start_tor),a.getString(R.string.live_transfer_settings))));
+                assertNull(confirmation(a));
+            });
+            route(screen,false);
+            final var sealed=read(screen,s->s.item);
+            tap(screen,R.id.live_transfer_settings);
+            for(final var exit:SaveExit.values())saveAfterBack(screen,exit);
+            tap(screen,R.id.live_back);
+            assertSame(sealed,read(screen,s->s.item));
+            tap(screen,R.id.live_start);
+            final var review=new AtomicReference<androidx.appcompat.app.AlertDialog>();
+            BoundedActivityAction.onActivity(screen,a->review.set(confirmation(a)));
+            assertNotNull(review.get());
+            try(final var save=SharingServerSaveGate.tryAcquire()){
+                assertNotNull(save);
+                assertTrue(SharedPreferencesUtils.setSharingServerConfig(context,original));
+            }
+            await(()->!read(screen,s->s.liveServersChanged),10000,"Reverted pair clears the notice without dismissing review");
+            BoundedActivityAction.onActivity(screen,a->{
+                assertSame(review.get(),confirmation(a));
+                assertTrue(review.get().isShowing());
+                assertTrue(session(a).liveConsent);
+            });
+            assertTrue(SharedPreferencesUtils.setSharingServerConfig(context,onion));
+            assertSame(original,read(screen,s->s.liveServers));
+            onView(withId(android.R.id.button2)).perform(click());
+            screen.recreate();
+            state(screen,PrivateLibrarySession.State.LIVE);
+            await(()->read(screen,s->s.liveServersChanged),10000,"Changed pair shown after recreation");
+            assertSame(original,read(screen,s->s.liveServers));
+            assertFalse(read(screen,s->s.liveRunning || s.liveDone));
+            BoundedActivityAction.onActivity(screen,a->assertTrue(containsText(a.findViewById(R.id.library_rows),
+                DisplayBreaks.text(a.getString(R.string.live_setup_servers_changed,a.getString(R.string.close),a.getString(R.string.live_send))))));
+            // Let an old draft comparison finish only after the same file has a new draft.
+            final var reads=executor(read(screen,s->s),"limitIo");
+            final var release=new CountDownLatch(1);
+            final var held=reads.submit(()->{assertTrue(release.await(30,TimeUnit.SECONDS));return null;});
+            final var stale=new java.util.concurrent.atomic.AtomicBoolean();
+            try{
+                BoundedActivityAction.onActivity(screen,a->session(a).refreshLiveServerNotice(()->stale.set(true)));
+                tap(screen,R.id.live_back);
+                state(screen,PrivateLibrarySession.State.OPAQUE);
+                assertSame(sealed,read(screen,s->s.item));
+                tap(screen,R.id.live_send);
+                state(screen,PrivateLibrarySession.State.LIVE);
+            }finally{release.countDown();held.get(5,TimeUnit.SECONDS);}
+            reads.submit(()->{}).get(5,TimeUnit.SECONDS);
+            assertSame(sealed,read(screen,s->s.item));
+            assertFalse(stale.get());
+            assertTrue(read(screen,s->LiveSetupRoute.sameServers(onion,s.liveServers)));
+            assertFalse(read(screen,s->s.liveConsent || s.liveServersChanged || s.liveRunning || s.busy || s.liveDone));
+            assertTrue(read(screen,s->s.liveCode.isEmpty()));
+            tap(screen,R.id.live_back);
+            state(screen,PrivateLibrarySession.State.OPAQUE);
+            tap(screen,R.id.library_delete);
+            state(screen,PrivateLibrarySession.State.LIBRARY);
+            tap(screen,R.id.live_receive);
+            route(screen,false);
+            assertTrue(read(screen,s->LiveSetupRoute.sameServers(onion,s.liveServers)));
+            assertFalse(read(screen,s->s.liveConsent || s.liveServersChanged));
+            BoundedActivityAction.onActivity(screen,a->{
+                ((EditText)a.findViewById(R.id.live_code)).setText("7-adroitness-aardvark-adviser-absurd-aftermath-accrue");
+                a.findViewById(R.id.live_consent).performClick();
+                assertTrue(session(a).canReviewReceive());
+                assertFalse(a.findViewById(R.id.live_start).isEnabled());
+                assertTrue(containsText(a.findViewById(R.id.library_rows),a.getString(R.string.live_setup_onion,
+                    a.getString(R.string.live_transfer_settings))));
+                assertFalse(TorController.get(a).hasStarted());
+                assertNull(confirmation(a));
+                assertFalse(session(a).busy || session(a).liveRunning);
+            });
+        }finally{Files.deleteIfExists(file);}
+    }
+
     @Test public void directEmptySmallMaximumOpaqueAndRawStayExactAndFresh()throws Exception {
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             decisionsAtPollBoundary(screen);receive(screen,"opaque",0,false,true);receive(screen,"opaque",32769,false,true);receive(screen,"opaque",16*1024*1024,false,true);
@@ -421,11 +1048,12 @@ public final class LiveDeliveryDeviceTest {
     @Test public void declineCancelExpiryAndMalformedNeverPublish()throws Exception {
         try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
             final String early=peer("send-cancel","opaque",32769,"");final String earlyCode=response(early,"code").getString("code");
-            tap(screen,R.id.live_receive);BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(earlyCode));route(screen,false);start(screen);tap(screen,R.id.library_cancel);
+            tap(screen,R.id.live_receive);BoundedActivityAction.onActivity(screen,a->((EditText)find(a.findViewById(R.id.library_rows),R.id.live_code)).setText(earlyCode));route(screen,false);start(screen);
+            beginProbe(screen,true);tap(screen,R.id.library_cancel,probe);
             assertTrue("Actual Cancel tap fences the original live operation",read(screen,s->s.liveCancel));
             await(()->read(screen,s->!s.liveRunning && !s.busy),60000,"Original early cancellation drains");
             assertEquals(PrivateLibrarySession.State.LIVE,read(screen,s->s.state));assertEquals(PrivateLibrarySession.LiveEnd.CANCELLED,read(screen,s->s.liveEnd));
-            assertNull(read(screen,s->s.item));assertFalse(response(early,"done").optBoolean("ack"));tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);
+            assertNull(read(screen,s->s.item));assertFalse(response(early,"done").optBoolean("ack"));finishProbe();tap(screen,R.id.live_back);state(screen,PrivateLibrarySession.State.LIBRARY);
             for(int decision=0;decision<5;decision++) {
                 final String nonce=peer(decision==1?"send-cancel":decision==2 || decision==4?"send-expire":"send",decision==3?"malformed":"opaque",32769,"");final String allocated=response(nonce,"code").getString("code");
                 final String code=decision==4?allocated.substring(0,allocated.lastIndexOf('-')+1)+(allocated.endsWith("aardvark")?"absurd":"aardvark"):allocated;
@@ -437,6 +1065,27 @@ public final class LiveDeliveryDeviceTest {
                 if(decision!=4)assertFalse(read(screen,s->s.liveOffer.isEmpty()));
                 if(decision==0)tap(screen,R.id.live_decline);
                 if(decision==1)tap(screen,R.id.library_cancel);
+                if(decision==2){
+                    final var owner=read(screen,s->s);
+                    final long token=read(screen,PrivateLibrarySession::actionGeneration);
+                    final long wall=read(screen,s->s.liveAbsoluteDeadline);
+                    final long offer=read(screen,s->s.liveDeadline);
+                    final var pair=read(screen,s->s.liveServers);
+                    final var stale=new java.util.concurrent.atomic.AtomicBoolean();
+                    BoundedActivityAction.onActivity(screen,a->owner.refreshLiveServerNotice(()->stale.set(true)));
+                    screen.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+                    assertEquals(androidx.lifecycle.Lifecycle.State.CREATED,screen.getState());
+                    SystemClock.sleep(800); // Stay stopped for longer than the initial 500 ms poll interval.
+                    screen.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+                    assertSame(owner,read(screen,s->s));
+                    assertEquals(token,(long)read(screen,PrivateLibrarySession::actionGeneration));
+                    assertEquals(wall,(long)read(screen,s->s.liveAbsoluteDeadline));
+                    assertEquals(offer,(long)read(screen,s->s.liveDeadline));
+                    assertSame(pair,read(screen,s->s.liveServers));
+                    assertFalse(stale.get());
+                    assertTrue(read(screen,s->s.liveRunning && !s.liveOfferDecided && !s.liveOffer.isEmpty()));
+                    assertNull(read(screen,s->s.item));
+                }
                 if(decision==3)tap(screen,R.id.live_accept);
                 await(()->read(screen,s->!s.liveRunning && !s.busy),120000,"Negative operation retires without preview");
                 assertEquals(read(screen,s->s.notice.toString()),PrivateLibrarySession.State.LIVE,read(screen,s->s.state));assertNull(read(screen,s->s.item));
@@ -694,6 +1343,79 @@ public final class LiveDeliveryDeviceTest {
             try{tap(screen,R.id.library_send_kept);onView(withId(android.R.id.button1)).perform(click());assertEquals(1,monitor.getHits());}
             finally{instrumentation.removeMonitor(monitor);}
     }
+    private void savePair(SharingServerConfig pair){
+        try(final var save=SharingServerSaveGate.tryAcquire()){
+            assertNotNull(save);
+            assertTrue(SharedPreferencesUtils.setSharingServerConfig(context,pair));
+        }
+    }
+
+    private void refuseWhileComparingServers(ActivityScenario<PrivateLibraryActivity> screen)throws Exception{
+        final var owner=read(screen,s->s);
+        final var original=read(screen,s->s.liveServers);
+        final var sealed=read(screen,s->s.item);
+        final var generation=read(screen,PrivateLibrarySession::actionGeneration);
+        assertEquals(SharingServerConfig.Mode.OFFICIAL,original.mode());
+        assertFalse(read(screen,s->s.liveServersChanged));
+        final var paused=new java.util.concurrent.atomic.AtomicBoolean();
+        final androidx.lifecycle.LifecycleEventObserver lifecycle=(source,event)->{
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE)paused.set(true);
+        };
+        BoundedActivityAction.onActivity(screen,a->a.getLifecycle().addObserver(lifecycle));
+        final var entered=new CountDownLatch(1);
+        final var release=new CountDownLatch(1);
+        final var reads=executor(owner,"limitIo");
+        final var held=reads.submit(()->{
+            entered.countDown();
+            assertTrue(release.await(30,TimeUnit.SECONDS));
+            return null;
+        });
+        try{
+            assertTrue(entered.await(5,TimeUnit.SECONDS));
+            savePair(SharingServerConfig.custom("wss://mail.example","relay.example","4001"));
+            // Drain the gate callbacks on main while the comparison is queued behind the latch.
+            BoundedActivityAction.onActivity(screen,a->{
+                assertFalse(session(a).liveServersChanged);
+                assertTrue(session(a).liveConsent);
+                assertTrue(confirmation(a).isShowing());
+            });
+            LiveFileSettings.save(context,1);
+            onView(withId(android.R.id.button1)).perform(click());
+            state(screen,PrivateLibrarySession.State.LIVE);
+            assertEquals(generation+1,(long)read(screen,PrivateLibrarySession::actionGeneration));
+            assertEquals(PrivateLibrarySession.Notice.FILE_LIMIT,read(screen,s->s.notice));
+            assertFalse(read(screen,s->s.liveServersChanged || s.liveConsent));
+        }finally{release.countDown();held.get(5,TimeUnit.SECONDS);}
+        await(()->read(screen,s->s.liveServersChanged),10000,"Refused draft compares saved servers again");
+        BoundedActivityAction.onActivity(screen,a->{
+            assertNull(confirmation(a));
+            assertTrue(containsText(a.findViewById(R.id.library_rows),DisplayBreaks.text(
+                a.getString(R.string.live_setup_servers_changed,a.getString(R.string.close),a.getString(R.string.live_send)))));
+        });
+        assertSame(original,read(screen,s->s.liveServers));
+        assertSame(sealed,read(screen,s->s.item));
+        assertFalse(read(screen,s->s.liveRunning || s.liveDone || s.liveConsent || !s.liveCode.isEmpty()));
+        // The rejected confirmation must not have issued even the first live control.
+        final var poll=PrivateLibrarySession.class.getDeclaredField("livePoll");
+        final var remaining=LivePoll.class.getDeclaredField("remaining");
+        poll.setAccessible(true);
+        remaining.setAccessible(true);
+        assertEquals(crypto.crab.app.purl.live.OwnedTransferService.MAX_LIVE_CONTROLS-LivePoll.DRAIN_CALLS,
+            remaining.getInt(poll.get(owner)));
+        savePair(original);
+        await(()->!read(screen,s->s.liveServersChanged),10000,"Reverting servers clears refused draft notice");
+        BoundedActivityAction.onActivity(screen,a->{
+            a.getLifecycle().removeObserver(lifecycle);
+            assertFalse(paused.get());
+            assertSame(owner,session(a));
+            assertSame(original,owner.liveServers);
+            assertEquals(generation+1,owner.actionGeneration());
+            assertFalse(owner.busy || owner.liveTransportRetired || TorController.get(a).hasStarted());
+            assertTrue(owner.liveOffer.isEmpty());
+            assertNull(confirmation(a));
+        });
+    }
+
     @Test public void externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview()throws Exception {
         final var arguments=InstrumentationRegistry.getArguments();
         assertEquals("Owned disposable guest only","true",arguments.getString("purlP071LimitOffline"));
@@ -702,6 +1424,8 @@ public final class LiveDeliveryDeviceTest {
         assertNull(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork());
         final var limitFile=context.getFilesDir().toPath().resolve("live-file-limit-v1");
         assertTrue("Start with a fresh disposable file limit",Files.notExists(limitFile));
+        final var serverFile=limitFile.resolveSibling("sharing-servers-v1");
+        assertTrue("Start with fresh disposable servers",Files.notExists(serverFile));
 
         try{
             LiveFileSettings.save(context,2);
@@ -731,10 +1455,10 @@ public final class LiveDeliveryDeviceTest {
                 final var reviewed=read(screen,s->s.item);
                 assertEquals(1024L*1024+1,reviewed.length());
                 route(screen,false);
+                stableReadings(screen,false);
                 tap(screen,R.id.live_consent);
                 tap(screen,R.id.live_start);
-                LiveFileSettings.save(context,1);
-                onView(withId(android.R.id.button1)).perform(click());
+                refuseWhileComparingServers(screen);
 
                 state(screen,PrivateLibrarySession.State.LIVE);
                 assertSame(owner,read(screen,s->s));
@@ -744,6 +1468,32 @@ public final class LiveDeliveryDeviceTest {
                 assertEquals(PrivateLibrarySession.Notice.FILE_LIMIT,read(screen,s->s.notice));
                 assertFalse(read(screen,s->s.liveRunning || s.liveDone || s.liveConsent));
                 assertTrue(read(screen,s->s.liveCode.isEmpty()));
+
+                // The Library editor uses the same whole-value admission as Sharing settings.
+                if(!read(screen,s->s.transferSettingsOpen))tap(screen,R.id.live_transfer_settings);
+                tap(screen,R.id.live_limit);
+                for(String invalid:new String[]{"0","2048","1x2","10000"}){
+                    onView(withId(R.id.live_limit_value)).perform(
+                            androidx.test.espresso.action.ViewActions.replaceText(invalid),
+                            androidx.test.espresso.action.ViewActions.closeSoftKeyboard());
+                    onView(withId(android.R.id.button1)).perform(click());
+                    onView(withId(R.id.live_limit_value)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                            androidx.test.espresso.matcher.ViewMatchers.withText(invalid)));
+                    assertEquals(1,LiveFileSettings.read(context));
+                }
+                screen.recreate();
+                // The restored dialog can attach before the new Activity decor. Target its window explicitly.
+                onView(withId(R.id.live_limit_value))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                        .check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                        androidx.test.espresso.matcher.ViewMatchers.withText("10000")));
+                onView(withId(android.R.id.button2))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                        .perform(click());
+                assertSame(owner,read(screen,s->s));
+                assertSame(reviewed,read(screen,s->s.item));
+                assertFalse(read(screen,s->s.liveRunning || s.liveConsent));
+                assertEquals(1,LiveFileSettings.read(context));
 
                 final var pendingWrite=limitFile.resolveSibling("live-file-limit-v1.new");
                 Files.createDirectory(pendingWrite);
@@ -807,7 +1557,7 @@ public final class LiveDeliveryDeviceTest {
                 tap(screen,R.id.live_back);
                 state(screen,PrivateLibrarySession.State.LIBRARY);
             }
-        }finally{Files.deleteIfExists(limitFile);}
+        }finally{Files.deleteIfExists(limitFile);Files.deleteIfExists(serverFile);}
     }
     @GeneralFileLiveCase
     @Test public void documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview()throws Exception {
@@ -861,6 +1611,9 @@ public final class LiveDeliveryDeviceTest {
     }
     @After public void cleanup()throws Exception {
         try{await(()->{final var f=PrivateLibrarySession.class.getDeclaredField("active");f.setAccessible(true);return f.get(null)==null;},30000,"Original library owner retired");}
-        finally{for(final var file:ownedControls)if(file.exists())assertTrue("Owned ephemeral peer control removed",file.delete());}
+        finally{
+            try{for(final var file:ownedControls)if(file.exists())assertTrue("Owned ephemeral peer control removed",file.delete());}
+            finally{finishProbe();}
+        }
     }
 }

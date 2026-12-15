@@ -6,6 +6,7 @@
   <string name="saved_ui_settings">Ajustes</string>
   <string name="saved_ui_topics">Temas</string>
   <string name="saved_ui_all">Todos</string>
+  <string name="saved_ui_none_selected">Ninguno seleccionado</string>
   <string name="saved_ui_sort_topics">Temas</string>
   <string name="saved_ui_sort_az">A–Z</string>
   <string name="saved_ui_sort_za">Z–A</string>
@@ -52,7 +53,7 @@
   <string name="saved_ui_help_ignored">Los campos desconocidos se omiten y no se guardan. Un enlace válido puede importarse.</string>
   <string name="saved_ui_entry_notice">Elige un archivo de enlaces guardados. Cargarlo desde la nube puede usar internet.</string>
   <string name="saved_ui_import_body">Desde un archivo JSON. Revisa los enlaces nuevos antes de guardarlos.</string>
-  <string name="saved_ui_export_body">Todos los enlaces guardados en un archivo JSON.</string>
+  <string name="saved_ui_export_body">Por defecto, se exportan todos los enlaces guardados a un archivo JSON.</string>
   <string name="saved_ui_ready">Archivo preparado</string>
   <string name="saved_ui_ready_body">Elige dónde guardarlo. Aún no se ha guardado.</string>
   <string name="saved_ui_provider">La nube puede usar internet. Cancelar o un fallo puede dejar un archivo incompleto.</string>

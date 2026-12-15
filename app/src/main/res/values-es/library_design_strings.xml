@@ -17,6 +17,19 @@
     <string name="library_title_received">Archivo recibido</string>
     <string name="library_storage_title">Almacenamiento</string>
     <string name="live_title">Transferencia en vivo</string>
+    <string name="live_code_separator">Separa las partes con un solo guion. Comprueba si hay guiones de más.</string>
+    <plurals name="live_code_missing">
+        <item quantity="one">Falta %1$d palabra. Pide el código completo y revísalo antes de confirmar.</item>
+        <item quantity="other">Faltan %1$d palabras. Pide el código completo y revísalo antes de confirmar.</item>
+    </plurals>
+    <plurals name="live_code_extra">
+        <item quantity="one">Sobra %1$d palabra. Pide el código completo y revísalo antes de confirmar.</item>
+        <item quantity="other">Sobran %1$d palabras. Pide el código completo y revísalo antes de confirmar.</item>
+    </plurals>
+    <string name="live_code_format">Introduce el número y las seis palabras separados por guiones.</string>
+    <string name="live_code_too_long">El código supera los 255 bytes. Pega solo el código.</string>
+    <string name="live_code_prefix">Revisa el primer número. Usa solo dígitos del 1 al 4294967295, sin ceros iniciales.</string>
+    <string name="live_code_words">Revisa las seis palabras. Respeta la ortografía, las minúsculas y el orden original.</string>
     <string name="live_code_helper">No se usan sugerencias ni autocompletado en este campo.</string>
     <string name="live_locked">Termine o cancele esta sesión para cambiar.</string>
     <string name="live_route_line">Ruta: %1$s</string>

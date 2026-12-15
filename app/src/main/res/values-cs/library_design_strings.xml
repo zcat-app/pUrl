@@ -17,6 +17,23 @@
     <string name="library_title_received">Přijatý soubor</string>
     <string name="library_storage_title">Úložiště</string>
     <string name="live_title">Živý přenos</string>
+    <string name="live_code_separator">Jednotlivé části oddělte jedním spojovníkem. Zkontrolujte, zda některý nepřebývá.</string>
+    <plurals name="live_code_missing">
+        <item quantity="one">Chybí %1$d slovo. Požádejte o celý kód a před potvrzením ho znovu zkontrolujte.</item>
+        <item quantity="few">Chybí %1$d slova. Požádejte o celý kód a před potvrzením ho znovu zkontrolujte.</item>
+        <item quantity="many">Chybí %1$d slova. Požádejte o celý kód a před potvrzením ho znovu zkontrolujte.</item>
+        <item quantity="other">Chybí %1$d slov. Požádejte o celý kód a před potvrzením ho znovu zkontrolujte.</item>
+    </plurals>
+    <plurals name="live_code_extra">
+        <item quantity="one">Přebývá %1$d slovo. Požádejte o celý kód a před potvrzením ho znovu zkontrolujte.</item>
+        <item quantity="few">Přebývají %1$d slova. Požádejte o celý kód a před potvrzením ho znovu zkontrolujte.</item>
+        <item quantity="many">Přebývá %1$d slova. Požádejte o celý kód a před potvrzením ho znovu zkontrolujte.</item>
+        <item quantity="other">Přebývá %1$d slov. Požádejte o celý kód a před potvrzením ho znovu zkontrolujte.</item>
+    </plurals>
+    <string name="live_code_format">Zadejte číslo a šest slov. Oddělte je spojovníky.</string>
+    <string name="live_code_too_long">Kód přesahuje 255 bajtů. Vložte jen samotný kód.</string>
+    <string name="live_code_prefix">Zkontrolujte první číslo. Zadejte pouze číslice v rozsahu 1 až 4294967295 bez úvodních nul.</string>
+    <string name="live_code_words">Zkontrolujte všech šest slov. Dodržte původní pravopis, malá písmena a pořadí.</string>
     <string name="live_code_helper">Pro toto pole se nepoužívají návrhy ani automatické vyplňování.</string>
     <string name="live_locked">Pro přepnutí dokončete nebo zrušte tuto relaci.</string>
     <string name="live_route_line">Trasa: %1$s</string>

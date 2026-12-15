@@ -17,6 +17,19 @@
     <string name="library_title_received">Received file</string>
     <string name="library_storage_title">Storage</string>
     <string name="live_title">Live transfer</string>
+    <string name="live_code_separator">Use one hyphen between each part. Check for extra hyphens.</string>
+    <plurals name="live_code_missing">
+        <item quantity="one">%1$d word missing. Ask for the full code. Check it again before confirming.</item>
+        <item quantity="other">%1$d words missing. Ask for the full code. Check it again before confirming.</item>
+    </plurals>
+    <plurals name="live_code_extra">
+        <item quantity="one">%1$d extra word. Ask for the full code. Check it again before confirming.</item>
+        <item quantity="other">%1$d extra words. Ask for the full code. Check it again before confirming.</item>
+    </plurals>
+    <string name="live_code_format">Enter the number and six words, separated by hyphens.</string>
+    <string name="live_code_too_long">The code exceeds 255 bytes. Paste only the code.</string>
+    <string name="live_code_prefix">Check the first number. Use digits only, from 1 to 4294967295, with no leading zeros.</string>
+    <string name="live_code_words">Check all six words. Keep the original spelling, lowercase letters and order.</string>
     <string name="live_code_helper">No suggestions or autofill are used for this field.</string>
     <string name="live_locked">Finish or cancel this session to switch.</string>
     <string name="live_route_line">Route: %1$s</string>

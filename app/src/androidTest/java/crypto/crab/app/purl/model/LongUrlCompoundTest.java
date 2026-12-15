@@ -77,7 +77,7 @@ public final class LongUrlCompoundTest {
         row.url = exact;
         row.name = "original";
         row.timestamp = 123;
-        assertEquals(UrlRecordDao.SaveResult.SAVED, UrlRecordDao.create(row));
+        UrlRecordDao.updateOrCreate(row); // Seed existing legacy keys independently of Save limits.
         final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         return ActivityScenario.launch(new Intent(context, AddressBookDetailActivity.class)
                 .putExtra(AddressBookDetailActivity.EDIT_URL_DETAIL, exact)
@@ -160,7 +160,7 @@ public final class LongUrlCompoundTest {
         });
     }
 
-    @Test public void bothSkinsPasteAndDropWebUrisAtomicallyAndSaveExactKey() {
+    @Test public void bothSkinsPasteAndDropWebUrisAtomicallyAndRefuseOversizedSave() {
         final var app = InstrumentationRegistry.getInstrumentation().getTargetContext();
         final var original = SharedPreferencesUtils.getAppearance(app);
         try {
@@ -176,10 +176,10 @@ public final class LongUrlCompoundTest {
                 try (final var saved = edit(ORIGINAL)) {
                     checkUri(saved, R.id.add_url, value);
                     saved.recreate();
-                    saved.onActivity(LongUrlCompoundTest::saveMetadata);
+                    saved.onActivity(activity -> assertRefused(activity, value));
                 }
-                assertSaved(value);
-                assertNull(UrlRecordDao.findByUrl(ORIGINAL));
+                assertNull(UrlRecordDao.findByUrl(value));
+                assertEquals("original", UrlRecordDao.findByUrl(ORIGINAL).name);
             }
         } finally {
             assertTrue(SharedPreferencesUtils.updateAppearance(app, old -> original));
@@ -272,10 +272,14 @@ public final class LongUrlCompoundTest {
         final String result;
         try (final var saved = edit(exact)) {
             result = checkDrag(saved, R.id.add_url, exact);
-            saved.onActivity(LongUrlCompoundTest::saveMetadata);
+            if (result.equals(exact)) saved.onActivity(LongUrlCompoundTest::saveMetadata);
+            else saved.onActivity(activity -> assertRefused(activity, result));
         }
-        assertSaved(result);
-        if (!result.equals(exact)) assertNull(UrlRecordDao.findByUrl(exact));
+        if (result.equals(exact)) assertSaved(exact);
+        else {
+            assertNull(UrlRecordDao.findByUrl(result));
+            assertEquals("original", UrlRecordDao.findByUrl(exact).name);
+        }
         assertNull(UrlRecordDao.findByUrl(exact.substring(0, 8) + exact.substring(12)));
     }
 
@@ -414,10 +418,20 @@ public final class LongUrlCompoundTest {
         try (final var saved = edit(ORIGINAL)) {
             checkState(saved, R.id.add_url);
             assertEquals("original", UrlRecordDao.findByUrl(ORIGINAL).name);
-            saved.onActivity(LongUrlCompoundTest::saveMetadata);
+            saved.onActivity(activity -> assertRefused(activity, large(4)));
         }
-        assertNull(UrlRecordDao.findByUrl(ORIGINAL));
-        assertSaved(large(4));
+        assertEquals("original", UrlRecordDao.findByUrl(ORIGINAL).name);
+        assertNull(UrlRecordDao.findByUrl(large(4)));
+    }
+
+    private static void assertRefused(AddressBookDetailActivity activity, String draft) {
+        assertFalse(activity.findViewById(R.id.add_save).isEnabled());
+        assertEquals(activity.getString(R.string.editor_url_limit),
+                activity.<android.widget.TextView>findViewById(R.id.add_save_reason).getText().toString());
+        saveMetadata(activity); // Exercise the listener directly despite disabled presentation.
+        assertFalse(activity.isFinishing());
+        assertEquals(draft, activity.<EditText>findViewById(R.id.add_url).getText().toString());
+        assertEquals("edited", activity.<EditText>findViewById(R.id.add_name).getText().toString());
     }
 
     private static String large(int index) {

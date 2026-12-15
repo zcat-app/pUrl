@@ -11,7 +11,7 @@ This document describes its wire format and finite parser/token bounds.
 ```
 
 The envelope requires exact string `format`, integer token `version:1`, and array
-`records`. Export emits every record, sorted by exact URL in Realm's native ascending
+`records`. By default, export emits every record, sorted by exact URL in Realm's native ascending
 order (including legacy null keys), independently of the list's topic filter. Each
 row exports all five fields in the order shown. No export time, device identifiers,
 preferences, cookies or archive contents are included.
@@ -46,7 +46,11 @@ The streaming reader retains only bounded record fields and nesting/name sets. T
 owned 8 MiB source snapshot is immutable before analysis. UTF-16 string length is
 checked while decoding, then scalar validity and exact UTF-8 size are checked. Realm
 may allocate one existing legacy String before an export bound can be checked; export
-does not first detach the whole database. A full unsupported export never reaches
+does not first detach the whole database. Only a URL over 16,384 UTF-8 bytes
+can qualify a whole record for omission. The original book must pass the row
+limit and all other fields must pass even on those records. The remaining
+document must fit the byte limit. Only explicit approval for that nonempty
+staged remainder allows destination selection. A full unsupported export never reaches
 provider writing and is never silently truncated.
 
 Ignored accounting uses decoded scalar text for key/string payloads, rather than

@@ -494,10 +494,10 @@
     <string name="transfer_export">Export all bookmarks</string>
     <string name="transfer_destination">Choose export destination</string>
     <string name="transfer_cancel">Cancel</string>
-    <string name="transfer_notice">Readable JSON containing all bookmarks. Local storage is requested; document providers control their own network access. No bookmarked website is opened.</string>
+    <string name="transfer_notice">Readable JSON containing bookmarks. Local storage is requested; document providers control their own network access. No bookmarked website is opened.</string>
     <string name="transfer_preview_notice">Only selected new bookmarks are added. Saved, conflicting, duplicate, ambiguous and invalid rows are excluded. Unknown fields are ignored and not retained. Select at least one new bookmark to import.</string>
     <string name="transfer_export_ready">The complete readable JSON export is ready. Choose a new document. A provider failure may leave an incomplete new file.</string>
-    <string name="transfer_export_legacy">The complete export contains legacy URL or name values that cannot be imported as new bookmarks. They are preserved unchanged. Choose a new document; a provider failure may leave an incomplete file.</string>
+    <string name="transfer_export_legacy">This file contains legacy URL or name values that cannot be imported as new bookmarks. They are preserved unchanged. Choose a new document; a provider failure may leave an incomplete file.</string>
     <string name="transfer_finishing">Finishing the import you confirmed. It may finish after you leave this screen. No automatic retry.</string>
     <string name="transfer_lost">The previous transfer state was lost. An import you confirmed may already be saved. Check Saved or choose a new file. No transfer is repeated.</string>
     <string name="transfer_reconfirm">The address book changed. None of the selected batch was added. Review the refreshed result and explicitly confirm again.</string>
@@ -508,7 +508,7 @@
     <string name="transfer_format_failure">The full transfer is unsupported, malformed or exceeds its limits. Nothing was imported or written to an export destination.</string>
     <string name="transfer_storage_failure">Saved-link storage is unavailable. The selected import was not added. This does not tell you whether an earlier import finished.</string>
     <string name="transfer_provider_failure">Document transfer failed. No import was applied; a failed export may leave an incomplete new file.</string>
-    <string name="transfer_export_success">All bookmarks were exported and the document was closed successfully.</string>
+    <string name="transfer_export_success">The export finished and the document was closed successfully.</string>
     <string name="transfer_import_success">Imported %1$d new bookmarks.</string>
     <string name="transfer_apply">Import %1$d new bookmarks</string>
     <string name="transfer_counts">New: %1$d · Already saved: %2$d · Conflicts: %3$d\nIdentical duplicates: %4$d · Ambiguous rows: %5$d · Invalid: %6$d\nIgnored fields: %7$d · Selected additions: %8$d</string>
@@ -524,8 +524,8 @@
     <string name="cleaning_undo">Undo</string>
     <string name="cleaning_occurrence_reason">Occurrence %1$d · %2$s: %3$s</string>
     <string name="cleaning_reason_default_drop">Default: dropped. This does not classify it as tracking.</string>
-    <string name="cleaning_reason_rule_keep">Kept by the bundled %1$s rule: first matching occurrence.</string>
-    <string name="cleaning_reason_rule_later">Dropped by default: the bundled %1$s rule keeps only the first matching occurrence.</string>
+    <string name="cleaning_reason_rule_keep">The %1$s rule kept the first match for this key.</string>
+    <string name="cleaning_reason_rule_later">The %1$s rule already kept an earlier value for this key.</string>
     <string name="cleaning_reason_manual_keep">Kept by your explicit choice.</string>
     <string name="cleaning_reason_manual_drop">Dropped by your explicit choice.</string>
     <string name="cleaning_dismiss_output_warning">Dismiss edited link warning</string>

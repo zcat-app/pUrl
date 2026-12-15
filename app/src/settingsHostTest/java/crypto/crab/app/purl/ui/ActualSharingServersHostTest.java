@@ -772,7 +772,7 @@ public final class ActualSharingServersHostTest {
             choose(screen, false);
             assertEquals(R.id.sharing_official, checkedMode(screen)); assertFalse(panel.isActivated());
             assertFalse("official fields are read only", screen.findViewById(R.id.sharing_mailbox).isEnabled());
-            assertEquals(SharingServerConfig.OFFICIAL_MAILBOX, text(screen, R.id.sharing_mailbox));
+            assertEquals(skin, pairText(screen, SharingServerConfig.official()), text(screen, R.id.sharing_official_addresses));
             choose(screen, true);
             assertEquals(R.id.sharing_custom, checkedMode(screen)); assertTrue(panel.isActivated());
             assertTrue(screen.findViewById(R.id.sharing_mailbox).isEnabled());
@@ -855,8 +855,7 @@ public final class ActualSharingServersHostTest {
                 assertTrue(name + ": shows " + value, text(screen, R.id.sharing_official_addresses).contains(value));
             choose(screen, true);
             assertEquals(name + ": back on Custom", R.id.sharing_custom, checkedMode(screen));
-            assertNotEquals(name + ": choosing Official replaced the draft with the official pair", typed, text(screen, R.id.sharing_mailbox));
-            assertEquals(name + ": the fields keep the official pair the user saw", SharingServerConfig.OFFICIAL_MAILBOX, text(screen, R.id.sharing_mailbox));
+            assertEquals(name + ": Custom keeps its draft, including an empty field", typed, text(screen, R.id.sharing_mailbox));
         });
     }
 
@@ -999,6 +998,29 @@ public final class ActualSharingServersHostTest {
         assertFalse("the two glyphs are drawn differently, so the comparison can tell them apart", other.sameAs(checkBits));
     }
 
+    @Test public void failedRestoreKeepsTheEntireCustomDraftAndSelection() throws Exception {
+        inBothSkins(Scene.SAVE_FAILED, (skin, screen, application) -> {
+            type(screen, R.id.sharing_mailbox, "wss://draft.example/path");
+            type(screen, R.id.sharing_host, "other.example");
+            type(screen, R.id.sharing_port, "4x01");
+            final EditText port = screen.findViewById(R.id.sharing_port);
+            port.setSelection(1, 3);
+            choose(screen, false);
+            assertTrue(screen.findViewById(R.id.sharing_save).isEnabled());
+            choose(screen, true);
+            assertFalse(screen.findViewById(R.id.sharing_save).isEnabled());
+            click(screen, R.id.sharing_restore);
+            await("restore failed", () -> statusIs(screen, R.string.sharing_save_failed));
+            assertTrue(draftCustom(screen));
+            assertEquals("wss://draft.example/path", text(screen, R.id.sharing_mailbox));
+            assertEquals("other.example", text(screen, R.id.sharing_host));
+            assertEquals("4x01", port.getText().toString());
+            assertEquals(1, port.getSelectionStart());
+            assertEquals(3, port.getSelectionEnd());
+            assertEquals("transit.example.org", stored(application).fileRelay().host());
+        });
+    }
+
     @Test public void unavailableStorageKeepsThePreviousPairAndTheDraft() throws Exception {
         run(Scene.SAVE_FAILED, new String[]{"en", "cs", "es", "ru"}, new int[]{PHONE, FONT200}, new Appearance.Mode[]{DARK}, screen -> {
             type(screen, R.id.sharing_port, "4002");
@@ -1047,11 +1069,13 @@ public final class ActualSharingServersHostTest {
                 final var again = controller.get();
                 await("reload after recreate", () -> !statusIs(again, R.string.sharing_loading));
                 assertEquals(skinName, "wss://draft.example/v1", text(again, R.id.sharing_mailbox));
-                // Choosing Official swaps the draft to the official pair; Custom keeps the fields editable; neither saves.
+                // Only the effective pair changes. Restore is available from the Custom form.
                 choose(again, false);
-                assertEquals(skinName, SharingServerConfig.OFFICIAL_MAILBOX, text(again, R.id.sharing_mailbox));
+                assertTrue(text(again, R.id.sharing_official_addresses).contains(SharingServerConfig.OFFICIAL_MAILBOX));
                 assertFalse(skinName, again.findViewById(R.id.sharing_mailbox).isEnabled());
                 assertEquals(skinName, SharingServerConfig.Mode.CUSTOM, stored(application).mode());
+                choose(again, true);
+                assertEquals("wss://draft.example/v1", text(again, R.id.sharing_mailbox));
                 // Restore official defaults goes through the same gate and installs the official pair.
                 click(again, R.id.sharing_restore);
                 await("restore", () -> statusText(again).equals(savedText(again)));

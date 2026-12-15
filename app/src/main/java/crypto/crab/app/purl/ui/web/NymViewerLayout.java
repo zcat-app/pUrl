@@ -294,7 +294,8 @@ final class NymViewerLayout {
         final boolean networkOpen = network.getVisibility() == VISIBLE;
         if (zorro && networkFace != networkOpen) {
             networkFace = networkOpen;
-            sheet.setBackgroundResource(networkOpen ? R.drawable.e_bg_nym_network_sheet : R.drawable.e_bg_sheet);
+            if (networkOpen) sheet.setBackground(activity.presentationPalette().getDrawable(R.drawable.e_bg_nym_network_sheet));
+            else sheet.setBackgroundResource(R.drawable.e_bg_sheet);
         }
         final boolean fullNetwork = networkOpen
                 && root.getResources().getConfiguration().fontScale >= ViewerPresentation.LARGEST_TEXT;

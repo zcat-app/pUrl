@@ -1343,6 +1343,79 @@ public final class LiveDeliveryDeviceTest {
             try{tap(screen,R.id.library_send_kept);onView(withId(android.R.id.button1)).perform(click());assertEquals(1,monitor.getHits());}
             finally{instrumentation.removeMonitor(monitor);}
     }
+    private void savePair(SharingServerConfig pair){
+        try(final var save=SharingServerSaveGate.tryAcquire()){
+            assertNotNull(save);
+            assertTrue(SharedPreferencesUtils.setSharingServerConfig(context,pair));
+        }
+    }
+
+    private void refuseWhileComparingServers(ActivityScenario<PrivateLibraryActivity> screen)throws Exception{
+        final var owner=read(screen,s->s);
+        final var original=read(screen,s->s.liveServers);
+        final var sealed=read(screen,s->s.item);
+        final var generation=read(screen,PrivateLibrarySession::actionGeneration);
+        assertEquals(SharingServerConfig.Mode.OFFICIAL,original.mode());
+        assertFalse(read(screen,s->s.liveServersChanged));
+        final var paused=new java.util.concurrent.atomic.AtomicBoolean();
+        final androidx.lifecycle.LifecycleEventObserver lifecycle=(source,event)->{
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE)paused.set(true);
+        };
+        BoundedActivityAction.onActivity(screen,a->a.getLifecycle().addObserver(lifecycle));
+        final var entered=new CountDownLatch(1);
+        final var release=new CountDownLatch(1);
+        final var reads=executor(owner,"limitIo");
+        final var held=reads.submit(()->{
+            entered.countDown();
+            assertTrue(release.await(30,TimeUnit.SECONDS));
+            return null;
+        });
+        try{
+            assertTrue(entered.await(5,TimeUnit.SECONDS));
+            savePair(SharingServerConfig.custom("wss://mail.example","relay.example","4001"));
+            // Drain the gate callbacks on main while the comparison is queued behind the latch.
+            BoundedActivityAction.onActivity(screen,a->{
+                assertFalse(session(a).liveServersChanged);
+                assertTrue(session(a).liveConsent);
+                assertTrue(confirmation(a).isShowing());
+            });
+            LiveFileSettings.save(context,1);
+            onView(withId(android.R.id.button1)).perform(click());
+            state(screen,PrivateLibrarySession.State.LIVE);
+            assertEquals(generation+1,(long)read(screen,PrivateLibrarySession::actionGeneration));
+            assertEquals(PrivateLibrarySession.Notice.FILE_LIMIT,read(screen,s->s.notice));
+            assertFalse(read(screen,s->s.liveServersChanged || s.liveConsent));
+        }finally{release.countDown();held.get(5,TimeUnit.SECONDS);}
+        await(()->read(screen,s->s.liveServersChanged),10000,"Refused draft compares saved servers again");
+        BoundedActivityAction.onActivity(screen,a->{
+            assertNull(confirmation(a));
+            assertTrue(containsText(a.findViewById(R.id.library_rows),DisplayBreaks.text(
+                a.getString(R.string.live_setup_servers_changed,a.getString(R.string.close),a.getString(R.string.live_send)))));
+        });
+        assertSame(original,read(screen,s->s.liveServers));
+        assertSame(sealed,read(screen,s->s.item));
+        assertFalse(read(screen,s->s.liveRunning || s.liveDone || s.liveConsent || !s.liveCode.isEmpty()));
+        // The rejected confirmation must not have issued even the first live control.
+        final var poll=PrivateLibrarySession.class.getDeclaredField("livePoll");
+        final var remaining=LivePoll.class.getDeclaredField("remaining");
+        poll.setAccessible(true);
+        remaining.setAccessible(true);
+        assertEquals(crypto.crab.app.purl.live.OwnedTransferService.MAX_LIVE_CONTROLS-LivePoll.DRAIN_CALLS,
+            remaining.getInt(poll.get(owner)));
+        savePair(original);
+        await(()->!read(screen,s->s.liveServersChanged),10000,"Reverting servers clears refused draft notice");
+        BoundedActivityAction.onActivity(screen,a->{
+            a.getLifecycle().removeObserver(lifecycle);
+            assertFalse(paused.get());
+            assertSame(owner,session(a));
+            assertSame(original,owner.liveServers);
+            assertEquals(generation+1,owner.actionGeneration());
+            assertFalse(owner.busy || owner.liveTransportRetired || TorController.get(a).hasStarted());
+            assertTrue(owner.liveOffer.isEmpty());
+            assertNull(confirmation(a));
+        });
+    }
+
     @Test public void externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview()throws Exception {
         final var arguments=InstrumentationRegistry.getArguments();
         assertEquals("Owned disposable guest only","true",arguments.getString("purlP071LimitOffline"));
@@ -1351,6 +1424,8 @@ public final class LiveDeliveryDeviceTest {
         assertNull(context.getSystemService(android.net.ConnectivityManager.class).getActiveNetwork());
         final var limitFile=context.getFilesDir().toPath().resolve("live-file-limit-v1");
         assertTrue("Start with a fresh disposable file limit",Files.notExists(limitFile));
+        final var serverFile=limitFile.resolveSibling("sharing-servers-v1");
+        assertTrue("Start with fresh disposable servers",Files.notExists(serverFile));
 
         try{
             LiveFileSettings.save(context,2);
@@ -1383,8 +1458,7 @@ public final class LiveDeliveryDeviceTest {
                 stableReadings(screen,false);
                 tap(screen,R.id.live_consent);
                 tap(screen,R.id.live_start);
-                LiveFileSettings.save(context,1);
-                onView(withId(android.R.id.button1)).perform(click());
+                refuseWhileComparingServers(screen);
 
                 state(screen,PrivateLibrarySession.State.LIVE);
                 assertSame(owner,read(screen,s->s));
@@ -1483,7 +1557,7 @@ public final class LiveDeliveryDeviceTest {
                 tap(screen,R.id.live_back);
                 state(screen,PrivateLibrarySession.State.LIBRARY);
             }
-        }finally{Files.deleteIfExists(limitFile);}
+        }finally{Files.deleteIfExists(limitFile);Files.deleteIfExists(serverFile);}
     }
     @GeneralFileLiveCase
     @Test public void documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview()throws Exception {

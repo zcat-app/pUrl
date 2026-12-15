@@ -402,8 +402,10 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             return;
         }
         if(adapter!=null && adapter.updateLiveReadings())return;
-        // A server save may have completed during a local File limit commit.
-        final boolean wasWorking=adapter!=null && adapter.mode==PrivateLibrarySession.State.WORKING;
+        // A File limit commit can overlap a save. Live admission also invalidates pending
+        // comparisons, but a local refusal returns to the editable draft without a resume.
+        final boolean wasWorking=adapter!=null
+            && (adapter.mode==PrivateLibrarySession.State.WORKING || adapter.live!=null);
         clearViews();rendering=true;
         try{adapter=new Rows();bindHeader(adapter.mode,adapter.codeReady);rows.setAdapter(adapter);adapter.bindLibraryWarnings();adapter.bindPinned();findViewById(R.id.library_back).setEnabled(!session.committing());}
         finally{rendering=false;}

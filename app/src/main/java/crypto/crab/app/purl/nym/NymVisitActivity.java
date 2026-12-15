@@ -442,8 +442,10 @@ public final class NymVisitActivity extends WebActivity {
             switch (controller.state()) {
                 case WORKER_READY -> { if (foreground) prepareNymRenderer(); }
                 case STOPPING, STOPPED, RETIREMENT_UNPROVED -> {
-                    if (controller.state() == NymVisitController.State.STOPPED)
+                    if (controller.state() == NymVisitController.State.STOPPED) {
+                        WebDnsPicker.nymVisitStopped(this);
                         dns = WebDnsPreferences.from(this).read();
+                    }
                     clearLookupFailure();
                     initialOpen = null;
                     arming = false;

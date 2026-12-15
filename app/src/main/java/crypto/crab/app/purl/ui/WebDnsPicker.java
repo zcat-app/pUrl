@@ -36,7 +36,8 @@ public final class WebDnsPicker {
     /** Only an explicit, in-flight Save survives recreation. No draft or result enters a Bundle. */
     public static final class SaveState extends androidx.lifecycle.ViewModel {
         private Pending pending;
-        @Override protected void onCleared() { pending = null; }
+        private java.lang.ref.WeakReference<WebDnsPicker> activeNym = new java.lang.ref.WeakReference<>(null);
+        @Override protected void onCleared() { pending = null; activeNym.clear(); }
     }
 
     private static final class Pending {
@@ -77,6 +78,16 @@ public final class WebDnsPicker {
         return new androidx.lifecycle.ViewModelProvider(host).get(SaveState.class);
     }
 
+    /** Retirement changes only the disclosure on the current dialog, including during Save. */
+    public static void nymVisitStopped(AppearanceActivity host) {
+        var active = state(host).activeNym;
+        var picker = active.get();
+        if (picker == null || picker.host != host || !picker.dialog.isShowing()) return;
+        active.clear();
+        picker.activeProvider.setVisibility(View.GONE);
+        picker.futureVisits.setVisibility(View.GONE);
+    }
+
     /** Rebind only the local Save operation. Never restore a Start dialog or its callback. */
     public static void resumeSave(AppearanceActivity host, Scope scope,
                                   java.util.function.Supplier<String> active, Runnable saved) {
@@ -93,6 +104,7 @@ public final class WebDnsPicker {
     private final Input url, ip;
     private final int errorInk;
     private final TextView error, save, cancel;
+    private TextView activeProvider, futureVisits;
     private Item selected;
 
     public static TextView action(AppearanceActivity host, Scope scope,
@@ -168,8 +180,9 @@ public final class WebDnsPicker {
         }
         ui.gap(body, 14);
         if (active != null) {
-            ui.add(body, ui.text(active, 16, true, ui.ink));
-            paragraph(body, R.string.web_dns_future);
+            activeProvider = ui.text(active, 16, true, ui.ink);
+            ui.add(body, activeProvider);
+            futureVisits = paragraph(body, R.string.web_dns_future);
         }
         var guidance = ui.str(R.string.web_dns_guidance);
         if (ui.zorro) ui.add(body, ui.message(guidance, R.drawable.settings_zorro_calm, null, false, ui.dark));
@@ -243,7 +256,11 @@ public final class WebDnsPicker {
         };
         // Keep the opener local to this dialog. A recreated Save has no original view to focus.
         var token = opener != null && opener.hasWindowFocus() ? opener.getWindowToken() : null;
+        var state = state(host);
+        if (scope == Scope.NYM && active != null)
+            state.activeNym = new java.lang.ref.WeakReference<>(this);
         dialog.setOnDismissListener(d -> {
+            if (state.activeNym.get() == this) state.activeNym.clear();
             lifecycle.removeObserver(cleanup);
             if (token != null) returnFocus(host, opener, token);
         });
@@ -306,10 +323,11 @@ public final class WebDnsPicker {
         new Restore().start();
     }
 
-    private void paragraph(LinearLayout parent, int text) {
+    private TextView paragraph(LinearLayout parent, int text) {
         var note = ui.text(ui.str(text), 15, false, ui.muted);
         note.setPadding(0, ui.dp(8), 0, ui.dp(12));
         ui.add(parent, note);
+        return note;
     }
 
     private LinearLayout panel() {

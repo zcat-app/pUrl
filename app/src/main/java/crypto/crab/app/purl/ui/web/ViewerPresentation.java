@@ -2292,6 +2292,10 @@ public final class ViewerPresentation {
 
     /** The label row of the templates ("Your choice · …") with its info glyph, drawn above a dialog's title. */
     public static void choiceLabel(AlertDialog dialog, int labelRes, int labelId) {
+        choiceLabel(dialog, labelRes, labelId, dialog.getContext());
+    }
+
+    private static void choiceLabel(AlertDialog dialog, int labelRes, int labelId, Context palette) {
         final Context context = dialog.getContext();
         final boolean zorro = crypto.crab.app.purl.ui.AppearanceActivity.isZorro(context);
         if (!(dialog.findViewById(R.id.topPanel) instanceof LinearLayout top)) return;
@@ -2301,7 +2305,7 @@ public final class ViewerPresentation {
         row.setPadding(0, 0, 0, Math.round(8 * density)); // the dialog panel already pads the column: the label shares the title's and body's left edge
         final android.widget.ImageView info = new android.widget.ImageView(context);
         final Drawable glyph = context.getDrawable(zorro ? R.drawable.e_ic_info : R.drawable.b_ic_info_s);
-        if (glyph != null) { glyph.mutate().setTint(context.getColor(zorro ? R.color.e_label_tip : R.color.b_primary)); info.setImageDrawable(glyph); }
+        if (glyph != null) { glyph.mutate().setTint(palette.getColor(zorro ? R.color.e_label_tip : R.color.b_primary)); info.setImageDrawable(glyph); }
         info.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         final LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(context.getResources().getDimensionPixelSize(zorro ? R.dimen.e_icon_inline : R.dimen.b_icon_route), context.getResources().getDimensionPixelSize(zorro ? R.dimen.e_icon_inline : R.dimen.b_icon_route));
         infoParams.topMargin = Math.round(1 * density);
@@ -2311,7 +2315,7 @@ public final class ViewerPresentation {
         label.setText(labelRes);
         label.setTextSize(14);
         label.setTypeface(null, android.graphics.Typeface.BOLD);
-        label.setTextColor(context.getColor(zorro ? R.color.e_ink_soft : R.color.b_on_surface_variant));
+        label.setTextColor(palette.getColor(zorro ? R.color.e_ink_soft : R.color.b_on_surface_variant));
         label.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
         final LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(0, -2, 1);
         labelParams.setMarginStart(Math.round(8 * density));
@@ -2928,12 +2932,20 @@ public final class ViewerPresentation {
         return dialog;
     }
 
+    /** A WebView may reset the live resource night mode. Resolve only the paints against
+     * the selected window palette. Views, dimensions, dialogs and actions keep their owner. */
+    private static Context scriptPalette(Context context) {
+        return activityOf(context) instanceof crypto.crab.app.purl.ui.AppearanceActivity owner
+                ? owner.presentationPalette() : context;
+    }
+
     /**
      * The compact body of a JavaScript dialog: the lead, the visible Details link to the complete text, and (Clear, when {@code risk} is given) the short risk in
      * the template's warning box, which consentBody pins directly above the decisions. The body has no spoken summary of its own: each visible paragraph is read
      * once. Display only.
      */
     static LinearLayout scriptBody(Context context, boolean zorro, CharSequence lead, CharSequence risk) {
+        final Context palette = scriptPalette(context);
         final float density = context.getResources().getDisplayMetrics().density;
         final int pad = Math.round(12 * density);
         final LinearLayout box = new LinearLayout(context);
@@ -2941,20 +2953,20 @@ public final class ViewerPresentation {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(0, pad, 0, 0); // aligned with the banner and the actions, as in the template; the link's own target closes the body
         // A reading paragraph followed by a separate labelled disclosure. No recommendation is clickable.
-        final TextView introduction = scriptParagraph(context, zorro, lead);
+        final TextView introduction = scriptParagraph(context, palette, zorro, lead);
         box.addView(introduction, new LinearLayout.LayoutParams(-1, -2));
-        box.addView(detailsLink(context, zorro), new LinearLayout.LayoutParams(-2, -2));
+        box.addView(detailsLink(context, palette, zorro), new LinearLayout.LayoutParams(-2, -2));
         if (risk == null) return box;
         final LinearLayout warning = new LinearLayout(context);
         warning.setId(R.id.consent_warning); // pinned above the decisions after show (consentBody)
         warning.setOrientation(LinearLayout.HORIZONTAL);
         warning.setGravity(android.view.Gravity.TOP);
         warning.setBackgroundResource(R.drawable.b_bg_round12);
-        warning.setBackgroundTintList(ColorStateList.valueOf(context.getColor(R.color.b_warn_container)));
+        warning.setBackgroundTintList(ColorStateList.valueOf(palette.getColor(R.color.b_warn_container)));
         warning.setPadding(pad, pad, pad, pad);
         final android.widget.ImageView icon = new android.widget.ImageView(context);
-        final Drawable glyph = context.getDrawable(R.drawable.b_ic_warning);
-        if (glyph != null) { glyph.mutate().setTint(context.getColor(R.color.b_on_warn_container)); icon.setImageDrawable(glyph); }
+        final Drawable glyph = palette.getDrawable(R.drawable.b_ic_warning);
+        if (glyph != null) { glyph.mutate().setTint(palette.getColor(R.color.b_on_warn_container)); icon.setImageDrawable(glyph); }
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         final LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(Math.round(24 * density), Math.round(24 * density));
         iconParams.topMargin = Math.round(2 * density);
@@ -2963,7 +2975,7 @@ public final class ViewerPresentation {
         fact.setText(risk);
         fact.setTextSize(14);
         fact.setLineSpacing(0, 1.35f);
-        fact.setTextColor(context.getColor(R.color.b_on_warn_container));
+        fact.setTextColor(palette.getColor(R.color.b_on_warn_container));
         final LinearLayout.LayoutParams factParams = new LinearLayout.LayoutParams(0, -2, 1);
         factParams.setMarginStart(pad);
         warning.addView(fact, factParams);
@@ -2973,11 +2985,11 @@ public final class ViewerPresentation {
         return box;
     }
 
-    private static TextView scriptParagraph(Context context, boolean zorro, CharSequence value) {
+    private static TextView scriptParagraph(Context context, Context palette, boolean zorro, CharSequence value) {
         final TextView text = new TextView(context);
         text.setText(value);
         text.setTextSize(16);
-        text.setTextColor(context.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
+        text.setTextColor(palette.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
         text.setLineSpacing(0, zorro ? 1.3f : 1.35f);
         return text;
     }
@@ -2987,6 +2999,10 @@ public final class ViewerPresentation {
      * button. Its click is set by the factory and only opens {@link #openScriptDetails}.
      */
     public static TextView detailsLink(Context context, boolean zorro) {
+        return detailsLink(context, context, zorro);
+    }
+
+    private static TextView detailsLink(Context context, Context palette, boolean zorro) {
         final float density = context.getResources().getDisplayMetrics().density;
         final TextView link = new TextView(context);
         link.setId(R.id.consent_details);
@@ -2998,13 +3014,13 @@ public final class ViewerPresentation {
             link.setTextSize(14);
             link.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         }
-        final int color = context.getColor(zorro ? R.color.e_ink : R.color.b_primary);
+        final int color = palette.getColor(zorro ? R.color.e_ink : R.color.b_primary);
         link.setTextColor(color);
         link.setGravity(android.view.Gravity.CENTER_VERTICAL);
         link.setMinHeight(Math.round(48 * density));
         link.setMinWidth(Math.round(48 * density));
         link.setCompoundDrawablePadding(Math.round(4 * density));
-        final Drawable chevron = context.getDrawable(zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s);
+        final Drawable chevron = palette.getDrawable(zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s);
         if (chevron != null && !(context.getResources().getConfiguration().screenWidthDp <= 360 && context.getResources().getConfiguration().fontScale >= 1.5f)) {
             final Drawable tinted = chevron.mutate();
             tinted.setTint(color);
@@ -3060,6 +3076,9 @@ public final class ViewerPresentation {
         anchor.addOnAttachStateChangeListener(closeWithChoice);
         crypto.crab.app.purl.utils.ScreenCapturePolicy.showDialog(details, activity);
         adaptDialog(details, context);
+        final var palette = scriptPalette(context);
+        if (details.findViewById(android.R.id.message) instanceof TextView message)
+            message.setTextColor(palette.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
         if (speech) {
             styleZorroScriptSpeech(details);
         } else {
@@ -3087,11 +3106,11 @@ public final class ViewerPresentation {
         final TextView disclosure;
         if (zorro) {
             body = zorroScriptBubble(context, introduction);
-            disclosure = detailsLink(context, true);
+            disclosure = detailsLink(context, scriptPalette(context), true);
             body.setTag(R.id.consent_details, disclosure);
         } else {
             final LinearLayout panel = scriptBody(context, false, introduction, null);
-            styleWarningText((TextView) panel.getChildAt(0), context, false);
+            styleWarningText((TextView) panel.getChildAt(0), scriptPalette(context), false);
             body = panel;
             disclosure = panel.findViewById(R.id.consent_details);
         }
@@ -3108,7 +3127,7 @@ public final class ViewerPresentation {
 
     static void showNymScriptHelp(AlertDialog dialog, android.app.Activity activity, boolean zorro) {
         if (zorro) dialog.setIcon(R.drawable.e_mascot_alert);
-        else warnIcon(dialog, activity, false);
+        else warnIcon(dialog, scriptPalette(activity), false);
         crypto.crab.app.purl.utils.ScreenCapturePolicy.showDialog(dialog, activity);
         adaptDialog(dialog, activity);
         if (zorro) {
@@ -3128,10 +3147,11 @@ public final class ViewerPresentation {
             body = zorroScriptBubble(context, detail);
         } else {
             final var scroll = new android.widget.ScrollView(context);
-            final var message = scriptParagraph(context, false, detail);
+            final var palette = scriptPalette(context);
+            final var message = scriptParagraph(context, palette, false, detail);
             final int pad = Math.round(14 * context.getResources().getDisplayMetrics().density);
             message.setPaddingRelative(pad, pad, pad, pad);
-            message.setBackgroundResource(R.drawable.b_bg_round16_outline);
+            message.setBackground(palette.getDrawable(R.drawable.b_bg_round16_outline));
             scroll.addView(message, new android.widget.FrameLayout.LayoutParams(-1, -2));
             body = scroll;
         }
@@ -3143,7 +3163,7 @@ public final class ViewerPresentation {
 
     static void showScriptCompatibilityDialog(AlertDialog dialog, android.app.Activity activity, boolean zorro) {
         if (zorro) dialog.setIcon(R.drawable.e_mascot_alert);
-        else warnIcon(dialog, activity, false);
+        else warnIcon(dialog, scriptPalette(activity), false);
         crypto.crab.app.purl.utils.ScreenCapturePolicy.showDialog(dialog, activity);
         adaptDialog(dialog, activity);
         if (zorro) styleZorroScriptSpeech(dialog);
@@ -3154,7 +3174,8 @@ public final class ViewerPresentation {
         final float density = context.getResources().getDisplayMetrics().density;
         final var bubble = new android.widget.ScrollView(context);
         bubble.setId(R.id.consent_body);
-        bubble.setBackgroundResource(R.drawable.e_bg_bubble_limit_top);
+        final var palette = scriptPalette(context);
+        bubble.setBackground(palette.getDrawable(R.drawable.e_bg_bubble_limit_top));
         bubble.setPaddingRelative(Math.round(12 * density), Math.round(22 * density),
                 Math.round(12 * density), Math.round(12 * density));
         bubble.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
@@ -3165,9 +3186,9 @@ public final class ViewerPresentation {
             paragraphs.setSpan(new CompactParagraphGap(gapHeight), gap + 1, gap + 2,
                     android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        final TextView message = scriptParagraph(context, true, paragraphs);
+        final TextView message = scriptParagraph(context, palette, true, paragraphs);
         message.setLineSpacing(0, 1.15f);
-        message.setTextColor(context.getColor(R.color.e_on_bubble));
+        message.setTextColor(palette.getColor(R.color.e_on_bubble));
         bubble.addView(message, new android.widget.FrameLayout.LayoutParams(-1, -2));
         return bubble;
     }
@@ -3221,7 +3242,7 @@ public final class ViewerPresentation {
             if (zorro) builder.setIcon(R.drawable.e_mascot_alert);
         }
         final AlertDialog dialog = builder.create();
-        if (!enableChoice && !zorro) warnIcon(dialog, context, false);
+        if (!enableChoice && !zorro) warnIcon(dialog, scriptPalette(context), false);
         final String scope = context.getString(R.string.js_scope);
         final String route = nym ? context.getString(R.string.nym_route_name) : i2p ? "I2P" : "Tor";
         body.setTag(R.id.consent_choice_label, privateWarning == 0 ? scope : scope + " · " + route);
@@ -3280,7 +3301,9 @@ public final class ViewerPresentation {
             case ONION -> R.drawable.b_ic_tor;
         });
         if (icon == null) return;
-        icon.mutate().setTint(context.getColor(R.color.b_primary));
+        final Context palette = kind == Consent.JS_CHOICE || kind == Consent.SCRIPT_EXPLANATION
+                ? scriptPalette(context) : context;
+        icon.mutate().setTint(palette.getColor(R.color.b_primary));
         dialog.setIcon(icon);
     }
 
@@ -3292,11 +3315,12 @@ public final class ViewerPresentation {
     public static void consentBody(AlertDialog dialog, Context context, boolean zorro, Consent kind) {
         describeScriptActions(dialog, context, kind);
         final boolean script = kind == Consent.JS_CHOICE || kind == Consent.SCRIPT_EXPLANATION;
+        final Context palette = script ? scriptPalette(context) : context;
         if (!zorro) {
-            warnBody(dialog, context, false);
+            warnBody(dialog, palette, false);
             // The template's Cancel is a plain text action under the decisions, not another outlined pill (the onion's Cancel too: "Cancel and close viewer").
             for (final int which : kind == Consent.ONION ? new int[] {android.app.Dialog.BUTTON_NEGATIVE} : new int[] {android.app.Dialog.BUTTON_NEUTRAL}) {
-                if (dialog.getButton(which) instanceof com.google.android.material.button.MaterialButton cancel) textAction(cancel, context);
+                if (dialog.getButton(which) instanceof com.google.android.material.button.MaterialButton cancel) textAction(cancel, palette);
             }
             if (kind == Consent.ONION) buttonIcon(dialog, android.app.Dialog.BUTTON_POSITIVE, R.drawable.b_ic_tor);
             // The B safety rule: the short warning is pinned directly above the confirm action (JavaScript with Tor/I2P, Enable JavaScript in a private viewer, onion);
@@ -3320,7 +3344,7 @@ public final class ViewerPresentation {
             case FORMS -> R.string.consent_choice_forms;
             case SCRIPT_EXPLANATION -> R.string.consent_choice_script;
             case ONION -> R.string.consent_choice_onion;
-        }, R.id.consent_choice_label);
+        }, R.id.consent_choice_label, script ? palette : dialog.getContext());
         switch (kind) {
             case JS_CHOICE -> buttonIcon(dialog, android.app.Dialog.BUTTON_POSITIVE, R.drawable.e_ic_check);
             case SCRIPT_EXPLANATION -> {
@@ -3349,7 +3373,7 @@ public final class ViewerPresentation {
             final TextView label = new TextView(context);
             label.setId(R.id.consent_choice_label);
             label.setTextSize(14);
-            label.setTextColor(context.getColor(R.color.b_on_surface_variant));
+            label.setTextColor(scriptPalette(context).getColor(R.color.b_on_surface_variant));
             label.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             top.addView(label, new LinearLayout.LayoutParams(-1, -2));
         }

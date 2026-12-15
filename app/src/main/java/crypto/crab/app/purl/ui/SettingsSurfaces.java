@@ -62,7 +62,10 @@ final class SettingsSurfaces {
         return d;
     }
     void surface(View view, int fill) {
-        var front = shape(fill, outline, zorro ? 6 : 20);
+        surface(view, fill, outline);
+    }
+    void surface(View view, int fill, int stroke) {
+        var front = shape(fill, stroke, zorro ? 6 : 20);
         if (zorro) {
             var layers = new LayerDrawable(new android.graphics.drawable.Drawable[]{shape(color(R.color.e_panel_shadow),0,6), front});
             layers.setLayerInset(0,dp(2),dp(4),0,0); layers.setLayerInset(1,0,0,dp(2),dp(4)); view.setBackground(layers);

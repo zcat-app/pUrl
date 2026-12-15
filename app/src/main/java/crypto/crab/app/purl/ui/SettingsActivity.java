@@ -112,6 +112,7 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
     private void showPreferenceMessage(TextView view, int message) {
         if (message == 0) { view.setVisibility(View.GONE); return; }
         if (view.getVisibility() == View.VISIBLE && getString(message).contentEquals(view.getText())) return;
+        sections.stylePreferenceMessage(view, message == R.string.preference_load_failed);
         view.setText(message);
         view.setVisibility(View.VISIBLE);
         view.post(() -> {

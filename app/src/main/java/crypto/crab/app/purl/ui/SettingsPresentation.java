@@ -97,11 +97,33 @@ final class SettingsPresentation {
         message.setId(id);
         message.setVisibility(View.GONE);
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        ui.surface(message,ui.panel);
-        message.setPadding(ui.dp(12),ui.dp(12),ui.dp(12),ui.dp(12));
+        message.setCompoundDrawablePadding(ui.dp(10));
         ui.add(parent,message);
+        ((LinearLayout.LayoutParams) message.getLayoutParams()).bottomMargin=ui.dp(12);
         return message;
     }
+    void stylePreferenceMessage(TextView message, boolean warning) {
+        final boolean zorro = ui.zorro;
+        final int fill = ui.color(warning
+                ? zorro ? R.color.e_bubble_limit : R.color.b_warn_container
+                : zorro ? R.color.e_bubble_stop : R.color.b_error_container);
+        final int accent = ui.color(warning
+                ? zorro ? R.color.e_label_limit : R.color.b_warn
+                : zorro ? R.color.e_stop_border : R.color.b_error);
+        final int ink = ui.color(zorro ? R.color.e_on_bubble
+                : warning ? R.color.b_on_warn_container : R.color.b_on_error_container);
+        ui.surface(message, fill, accent);
+        message.setPadding(ui.dp(12), ui.dp(12), ui.dp(zorro ? 14 : 12), ui.dp(zorro ? 16 : 12));
+        message.setTextColor(ink);
+        final var glyph = activity.getDrawable(warning
+                ? zorro ? R.drawable.e_ic_warning : R.drawable.b_ic_warning
+                : zorro ? R.drawable.e_ic_block : R.drawable.b_ic_error);
+        if (glyph != null) {
+            glyph.mutate().setTint(accent);
+            message.setCompoundDrawablesRelativeWithIntrinsicBounds(glyph, null, null, null);
+        }
+    }
+
     private void browsing(LinearLayout body){
         browsingError=preferenceMessage(body,R.id.settings_browsing_error);
         if(ui.zorro)ui.add(body,ui.message(ui.str(R.string.settings_section_browsing_zorro),R.drawable.settings_zorro_calm,null));

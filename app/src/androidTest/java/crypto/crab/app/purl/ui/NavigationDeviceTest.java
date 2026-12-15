@@ -101,7 +101,9 @@ public final class NavigationDeviceTest {
             scenario.onActivity(activity -> activity.<EditText>findViewById(R.id.add_name).setText("draft"));
             scenario.recreate();
             scenario.onActivity(activity -> activity.findViewById(R.id.back_arrow).performClick());
-            onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click());
+            onView(withId(android.R.id.button1)).inRoot(isDialog())
+                    .check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                            androidx.test.espresso.matcher.ViewMatchers.withText(R.string.draft_keep_editing))).perform(click());
             scenario.onActivity(activity -> {
                 EditText field = activity.findViewById(R.id.add_name);
                 assertEquals("draft", field.getText().toString());

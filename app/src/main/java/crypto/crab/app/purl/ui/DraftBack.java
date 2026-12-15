@@ -34,8 +34,8 @@ public final class DraftBack extends OnBackPressedCallback implements DefaultLif
         final int style = AppearanceActivity.isZorro(owner) ? R.style.E_Dialog_Pinned : R.style.B_Dialog_Pinned;
         prompt = new AlertDialog.Builder(owner, style)
                 .setTitle(R.string.discard_draft_title)
-                .setNegativeButton(R.string.draft_keep_editing, null)
-                .setPositiveButton(R.string.draft_discard, (dialog, which) -> {
+                .setPositiveButton(R.string.draft_keep_editing, null)
+                .setNegativeButton(R.string.draft_discard, (dialog, which) -> {
                     if (dialog == prompt) owner.finish();
                 }).create();
         prompt.setOnDismissListener(dialog -> { if (prompt == dialog) prompt = null; });

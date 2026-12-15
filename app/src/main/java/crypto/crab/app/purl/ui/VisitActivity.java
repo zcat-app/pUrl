@@ -39,6 +39,7 @@ public final class VisitActivity extends AppearanceActivity {
     private MaterialButtonToggleGroup routes;
     private boolean zorro;
     private boolean urlErrorShown;
+    private boolean invalidStyle;
     private android.app.Dialog presentationDialog;
     private boolean resumed;
     private int hintBasis; // the edit-area width the current link label was chosen for
@@ -353,6 +354,18 @@ public final class VisitActivity extends AppearanceActivity {
                 : shown.fixedByDestination() ? R.string.visit_onion_next
                 : shown.route() == OpeningPresentation.Route.TOR
                         ? R.string.design_route_tor_desc : R.string.design_route_direct_desc;
+        final boolean invalid = !exact.isEmpty() && (!shown.supported() || nym && !nymEligible);
+        if (invalid != invalidStyle) {
+            invalidStyle = invalid;
+            styleUrlField(invalid);
+            final int ink = getColor(invalid ? zorro ? R.color.e_cut_text : R.color.b_error
+                    : zorro ? R.color.e_ink_soft : R.color.b_on_surface_variant);
+            description.setTextColor(ink);
+            final var icon = invalid ? getDrawable(zorro ? R.drawable.e_ic_warning : R.drawable.b_ic_error) : null;
+            if (icon != null) icon.mutate().setTint(ink);
+            description.setCompoundDrawablePadding(Math.round(8 * getResources().getDisplayMetrics().density));
+            description.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null);
+        }
         if (!android.text.TextUtils.equals(description.getText(), getText(explanation))) description.setText(explanation);
         description.setVisibility(nym || !exact.isEmpty() && (shown.fixedByDestination() || !shown.supported())
                 ? View.VISIBLE : View.GONE);
@@ -397,6 +410,11 @@ public final class VisitActivity extends AppearanceActivity {
         final TextView reason = findViewById(R.id.visit_url_error);
         reason.setText(error ? getString(BookmarkUrlValidator.isValid(input.getText().toString())
                 ? OpeningPresentation.correction(input.getText().toString()) : R.string.error_add_not_valid_url) : "");
+        findViewById(zorro ? R.id.visit_url_error_row : R.id.visit_url_error).setVisibility(error ? View.VISIBLE : View.GONE);
+        styleUrlField(error || invalidStyle);
+    }
+
+    private void styleUrlField(boolean error) {
         final TextInputLayout layout = findViewById(R.id.visit_url_layout);
         final float density = getResources().getDisplayMetrics().density;
         final int errorColor = getColor(zorro ? R.color.e_cut_text : R.color.b_error);
@@ -405,7 +423,6 @@ public final class VisitActivity extends AppearanceActivity {
         if (zorro) {
             layout.setBoxStrokeWidth(Math.round((error ? 3 : 2) * density));
             layout.setBoxStrokeWidthFocused(Math.round(3 * density));
-            findViewById(R.id.visit_url_error_row).setVisibility(error ? View.VISIBLE : View.GONE);
             ((TextView) findViewById(R.id.visit_url_label)).setTextColor(getColor(error ? R.color.e_cut_text : R.color.e_ink));
         } else {
             layout.setBoxStrokeWidth(Math.round((error ? 2 : 1) * density));
@@ -413,7 +430,6 @@ public final class VisitActivity extends AppearanceActivity {
             layout.setHintTextColor(ColorStateList.valueOf(error ? errorColor : getColor(R.color.b_primary)));
             layout.setDefaultHintTextColor(ColorStateList.valueOf(error ? errorColor : getColor(R.color.b_on_surface_variant)));
             layout.setEndIconVisible(error);
-            reason.setVisibility(error ? View.VISIBLE : View.GONE);
         }
     }
 

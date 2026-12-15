@@ -789,7 +789,8 @@ public class SharingServersDeviceTest {
         scenario.recreate();
         ready(scenario);
         BoundedActivityAction.onActivity(scenario, a -> a.findViewById(R.id.sharing_back).performClick());
-        onView(withId(android.R.id.button2)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+        onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                .check(matches(withText(R.string.draft_keep_editing))).perform(click());
         assertEquals("draft.example", read(scenario, a -> a.<EditText>findViewById(R.id.sharing_host).getText().toString()));
         assertFalse(authority.exists());
     }

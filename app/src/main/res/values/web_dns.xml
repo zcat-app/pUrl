@@ -19,6 +19,7 @@
     <string name="web_dns_guidance">Choose who looks up site names for Direct and Nym visits. Tor and I2P handle their own addresses.</string>
     <string name="web_dns_note">Your provider sees the names you look up. Page hints may still use Android DNS. This choice doesn’t change Android DNS.</string>
     <string name="web_dns_defaults">Use defaults</string>
+    <string name="web_dns_defaults_summary">@string/web_dns_defaults</string>
     <string name="web_dns_default_info">Android for Direct visits. Quad9 Secure for Nym.</string>
     <string name="web_dns_quad_info">Blocks known threats. Doesn’t keep the source IP address.</string>
     <string name="web_dns_cloud_info">Unfiltered. Deletes standard query logs within 25 hours.</string>

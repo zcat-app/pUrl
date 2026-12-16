@@ -56,7 +56,9 @@ final class SettingsPresentation {
     private LinearLayout body(Page p){return (LinearLayout)((LinearLayout)screens.get(p).getChildAt(0)).getChildAt(0);}
     void refreshWebDns(){
         var editor = new WebDnsEditor(activity, WebDnsEditor.Scope.SETTINGS);
-        root.<TextView>findViewById(R.id.web_dns_summary).setText(WebDnsPicker.title(editor.selected()));
+        var selected = editor.selected();
+        root.<TextView>findViewById(R.id.web_dns_summary).setText(selected == WebDnsEditor.Item.DEFAULTS
+                ? R.string.web_dns_defaults_summary : WebDnsPicker.title(selected));
     }
 
     private void home(LinearLayout body){

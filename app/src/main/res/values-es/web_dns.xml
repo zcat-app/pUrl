@@ -4,6 +4,7 @@
     <string name="web_dns_guidance">Elige quién resuelve los nombres de sitios en visitas directas y por Nym. Tor e I2P gestionan sus propias direcciones.</string>
     <string name="web_dns_note">El proveedor ve los nombres que consultas. Las sugerencias de precarga pueden seguir usando el DNS de Android. Esta elección no cambia el DNS de Android.</string>
     <string name="web_dns_defaults">Usar valores predeterminados</string>
+    <string name="web_dns_defaults_summary">Por defecto</string>
     <string name="web_dns_default_info">Android en visitas directas. Quad9 Secure con Nym.</string>
     <string name="web_dns_quad_info">Bloquea amenazas conocidas. No conserva la IP de origen.</string>
     <string name="web_dns_cloud_info">Sin filtros. Elimina los registros estándar de consultas en 25 horas como máximo.</string>

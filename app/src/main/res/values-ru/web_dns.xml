@@ -4,6 +4,7 @@
     <string name="web_dns_guidance">Выберите, кто будет искать адреса сайтов при прямом подключении и через Nym. Tor и I2P обрабатывают адреса самостоятельно.</string>
     <string name="web_dns_note">Провайдер видит запрашиваемые имена. Подсказки страницы для предзагрузки по-прежнему могут использовать DNS Android. Этот выбор не меняет DNS Android.</string>
     <string name="web_dns_defaults">По умолчанию</string>
+    <string name="web_dns_defaults_summary">@string/web_dns_defaults</string>
     <string name="web_dns_default_info">Android при прямом подключении. Quad9 Secure для Nym.</string>
     <string name="web_dns_quad_info">Блокирует известные угрозы. Не хранит исходный IP-адрес.</string>
     <string name="web_dns_cloud_info">Без фильтрации. Удаляет обычные журналы запросов в течение 25 часов.</string>

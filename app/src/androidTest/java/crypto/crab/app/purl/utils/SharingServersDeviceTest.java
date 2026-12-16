@@ -20,6 +20,7 @@ import static org.junit.Assert.*;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -52,7 +53,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.ViewTapReadiness;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.IsolatedTorProbe;
 import crypto.crab.app.purl.ui.SettingsActivity;
@@ -273,18 +277,29 @@ public class SharingServersDeviceTest {
             // Custom is chosen through the visible selector. Its sheet holds the stored row. For the stored row RadioGroup reports
             // no check change, so the tap neither fires nor dismisses: that sheet is closed by its own visible Close. A new row is
             // accepted and dismisses the sheet itself. Choosing never saves; the physical Save below is the only write.
-            onView(withId(R.id.sharing_selector)).perform(scrollTo(), click());
+            final var selector = onView(withId(R.id.sharing_selector));
+            selector.perform(scrollTo());
+            selector.perform(evidence.settledTap("selector", activity -> activity.findViewById(R.id.sharing_selector)));
             final String customLabel=read(scenario,activity->activity.getString(R.string.settings_section_custom));
             final var customRow=allOf(withText(customLabel),isAssignableFrom(android.widget.RadioButton.class));
             final var custom = onView(customRow).inRoot(modalRoot);
             final var selectorWindow = new AtomicReference<View>();
+            final var checkedRow = new AtomicReference<View>();
             custom.check((view, error) -> {
                 if (error != null) throw error;
                 assertTrue(view.isShown());
                 assertEquals("The sheet holds the stored row", storedCustom, ((CompoundButton) view).isChecked());
                 selectorWindow.set(view.getRootView());
+                checkedRow.set(view);
             });
-            custom.perform(scrollTo(), click());
+            custom.perform(scrollTo());
+            custom.perform(evidence.settledTap("custom", activity -> {
+                final View root = selectorWindow.get();
+                if (!root.isAttachedToWindow() || checkedRow.get().getRootView() != root) return null;
+                final View sheet = root.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+                return sheet != null && BottomSheetBehavior.from(sheet).getState() == BottomSheetBehavior.STATE_EXPANDED
+                        ? checkedRow.get() : null;
+            }));
             if (storedCustom) {
                 custom.check((view, error) -> {
                     if (error != null) throw error;
@@ -378,6 +393,64 @@ public class SharingServersDeviceTest {
                 throw failure;
             }
         }
+        private static Rect screenBounds(View view) {
+            final int[] location = new int[2];
+            view.getLocationOnScreen(location);
+            return new Rect(location[0], location[1], location[0] + view.getWidth(), location[1] + view.getHeight());
+        }
+
+        androidx.test.espresso.ViewAction settledTap(String stage, Function<Activity, View> target) {
+            final var bounds = new AtomicReference<Rect>();
+            final long startWait = SystemClock.uptimeMillis();
+            final View settled = ViewTapReadiness.await(scenario, activity -> {
+                assertSame(exact.get(), activity);
+                // Window focus can return while the outgoing modal surface still occludes touch input.
+                if (SystemClock.uptimeMillis() - startWait < activity.getResources()
+                        .getInteger(android.R.integer.config_mediumAnimTime)) return null;
+                final View view = target.apply(activity);
+                if (view == null || !view.isClickable()) return null;
+                bounds.set(screenBounds(view));
+                return view;
+            }, stage);
+            return new androidx.test.espresso.ViewAction() {
+                @Override public org.hamcrest.Matcher<View> getConstraints() { return click().getConstraints(); }
+                @Override public String getDescription() { return "one settled physical tap on " + stage; }
+                @Override public void perform(androidx.test.espresso.UiController controller, View view) {
+                    assertSame(settled, view);
+                    assertSame(view, target.apply(exact.get()));
+                    assertTrue(view.isAttachedToWindow() && view.isShown() && view.hasWindowFocus()
+                            && view.isClickable() && view.isEnabled() && !view.isLayoutRequested()
+                            && !view.getRootView().isLayoutRequested());
+                    final var visible = new Rect();
+                    assertTrue(view.getLocalVisibleRect(visible));
+                    assertEquals(new Rect(0, 0, view.getWidth(), view.getHeight()), visible);
+                    assertEquals(bounds.get(), screenBounds(view));
+                    android.util.Log.i("PurlSharingUiProbe", stage + " tap bounds=" + bounds.get());
+                    final float[] point=androidx.test.espresso.action.GeneralLocation.CENTER.calculateCoordinates(view);
+                    final float[] precision=androidx.test.espresso.action.Press.FINGER.describePrecision();
+                    // Espresso 3.7 Tap.SINGLE can oversleep after injecting DOWN and issue a long press.
+                    // Schedule both events together on Espresso's injector, using its usual tap duration.
+                    final long start = SystemClock.uptimeMillis();
+                    final long end = start + android.view.ViewConfiguration.getTapTimeout() / 2;
+                    final var down = android.view.MotionEvent.obtain(start, start, android.view.MotionEvent.ACTION_DOWN,
+                            point[0], point[1], 1f, 1f, 0, precision[0], precision[1], 0, 0);
+                    final var up = android.view.MotionEvent.obtain(start, end, android.view.MotionEvent.ACTION_UP,
+                            point[0], point[1], 0f, 1f, 0, precision[0], precision[1], 0, 0);
+                    try {
+                        down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                        up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                        assertTrue("Both tap events injected", controller.injectMotionEventSequence(java.util.Arrays.asList(down, up)));
+                    } catch (androidx.test.espresso.InjectEventSecurityException failure) {
+                        throw new AssertionError(failure);
+                    } finally {
+                        up.recycle();
+                        down.recycle();
+                    }
+                    controller.loopMainThreadUntilIdle();
+                }
+            };
+        }
+
         androidx.test.espresso.ViewAction physicalClick() {
             final var delegate = click();
             return new androidx.test.espresso.ViewAction() {

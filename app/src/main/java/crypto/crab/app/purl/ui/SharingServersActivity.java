@@ -94,7 +94,6 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         final Submission write = outstanding;
         if (write == null || write.accepted == null || saving || loading) return false;
         outstanding = null;
-        pendingFeedback = false;
         if (!write.accepted) {
             setStatus(R.string.sharing_save_failed);
         } else {
@@ -110,10 +109,17 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
                 setStatus(R.string.sharing_draft_notice);
             }
         }
+        // Normalization can see our own lease before its worker finally releases it.
+        pendingFeedback = false;
         return true;
     }
 
     private boolean changedDraft() {
+        // Back can arrive before a replacement's initial read callback.
+        if (loading && outstanding != null && Boolean.TRUE.equals(outstanding.accepted)) {
+            final Fields current = draftFields();
+            return !current.equals(outstanding.submitted) && !current.equals(installedFields(outstanding.target));
+        }
         reconcileSubmission();
         return !saving && baseline != null && !baseline.equals(draftFields());
     }

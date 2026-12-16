@@ -156,6 +156,10 @@ public final class VisitActivity extends AppearanceActivity {
         super.onPause();
     }
 
+    @Override protected void onBrowsingChange(Preference key) {
+        if (key == Preference.TOR) renderRoute();
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (refreshLanguage()) return;

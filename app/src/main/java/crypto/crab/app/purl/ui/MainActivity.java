@@ -375,6 +375,10 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         if (!refreshLanguage()) homeRoutes.resume();
     }
 
+    @Override protected void onBrowsingChange(Preference key) {
+        if (key == Preference.TOR) homeRoutes.resume();
+    }
+
     @Override protected void onPostCreate(Bundle state) {
         super.onPostCreate(state);
         homeRoutes.restore(state);

@@ -58,6 +58,17 @@ public abstract class AppearanceActivity extends AppCompatActivity {
         return changingLanguage;
     }
 
+    protected enum Preference { TOR, SCRIPTS, SAFE, LANGUAGE }
+
+    // Only the active owners can consume a completion. Paused owners read again on resume.
+    static void publishBrowsingChange(Preference key) {
+        for (var window : new java.util.ArrayList<>(WINDOWS)) {
+            if (window.resumed && liveWindow(window)) window.onBrowsingChange(key);
+        }
+    }
+
+    protected void onBrowsingChange(Preference key) { }
+
     // A user may leave Settings before its worker publishes the new language.
     static void refreshVisibleDraftLanguages() {
         for (var window : new java.util.ArrayList<>(WINDOWS)) {

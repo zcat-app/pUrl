@@ -2912,7 +2912,23 @@ public class WebActivity extends WebViewExportActivity {
         });
     }
 
-    private void configureViewer() {
+    @Override protected void onBrowsingChange(Preference key) {
+        if (!resumed || !entryAdmitted || !viewerShellReady() || !currentRenderer(renderer)
+                || webView == null || renderer.view != webView) return;
+        if (key == Preference.SAFE) {
+            webView.getSettings().setSafeBrowsingEnabled(SharedPreferencesUtils.isAppUseSafeBrowsing(context));
+        } else if (key == Preference.SCRIPTS && !isImport && !isNymViewer()) {
+            // Reuse the current document's restrictions. A setting cannot acquire a route or load a page.
+            configureViewer(false);
+            if (!needsTorJavaScriptChoice()) dismissTorJavaScriptDialog();
+            updateTorPanel();
+            showTorJavaScriptChoice();
+        }
+    }
+
+    private void configureViewer() { configureViewer(true); }
+
+    private void configureViewer(boolean refreshRoute) {
         if (webView == null || renderer == null || renderer.retired) return;
         final boolean globalJavaScript = SharedPreferencesUtils.isAppUseJavascript(context);
         if (!isNymViewer() && lastJavaScriptPreference && !globalJavaScript) sessionJavaScriptEnabled = false;
@@ -2963,7 +2979,11 @@ public class WebActivity extends WebViewExportActivity {
             settings.setAllowUniversalAccessFromFileURLs(false);
             settings.setBlockNetworkLoads(true);
         }
-        refreshNativeForms();
+        if (refreshRoute) refreshNativeForms();
+        else {
+            applyNativeLoadBlock();
+            updateNativeFormsNotice();
+        }
     }
 
     /** After route loss the next document requires explicit Load. */

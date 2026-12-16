@@ -67,7 +67,6 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
         renderScreenCaptureSetting();renderAppearance();renderSharingSummary();renderNamesSummary();
     }
 
-    private enum Preference { TOR, SCRIPTS, SAFE, LANGUAGE }
     private static final java.util.Set<Preference> pending = java.util.EnumSet.noneOf(Preference.class);
     private static boolean browsingFailed, languageFailed;
     private static final java.util.concurrent.ExecutorService writer =
@@ -95,7 +94,10 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
         pending.remove(key);
         if (key == Preference.LANGUAGE) languageFailed = !accepted;
         else if (!accepted) browsingFailed = true;
-        if (key == Preference.LANGUAGE && accepted) refreshVisibleDraftLanguages();
+        if (accepted) {
+            if (key == Preference.LANGUAGE) refreshVisibleDraftLanguages();
+            else publishBrowsingChange(key);
+        }
         refreshPreferenceOwners();
     }
 

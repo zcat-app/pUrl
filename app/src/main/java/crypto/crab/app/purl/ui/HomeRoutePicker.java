@@ -43,6 +43,7 @@ final class HomeRoutePicker implements TextWatcher {
     private int nymRefusal;
     private int override = View.NO_ID;
     private String renderedAddress;
+    private int renderedRoute;
 
     HomeRoutePicker(MainActivity home, EditText field) {
         this.home = home;
@@ -121,7 +122,9 @@ final class HomeRoutePicker implements TextWatcher {
         }
         final var kind = validKind(exact);
         if (kind == ViewerDestination.Kind.INVALID) return;
-        final int route = kind == ViewerDestination.Kind.ORDINARY ? chosenRoute() : View.NO_ID;
+        // A worker can install a new default before the main thread receives its callback.
+        // Dispatch only the route presented for this tap.
+        final int route = kind == ViewerDestination.Kind.ORDINARY ? renderedRoute : View.NO_ID;
         if (route == R.id.visit_route_nym && (!NymDestinationPolicy.permitsExplicitVisit(exact)
                 || !NymVisitActivity.isAvailableForVisit(home))) {
             resume();
@@ -173,6 +176,7 @@ final class HomeRoutePicker implements TextWatcher {
         final boolean invalid = !exact.isEmpty() && kind == ViewerDestination.Kind.INVALID;
         final boolean nymValid = web && NymDestinationPolicy.permitsExplicitVisit(exact);
         final int route = chosenRoute();
+        renderedRoute = route;
         final int routeText = switch (kind) {
             case ORDINARY -> route == R.id.visit_route_nym ? R.string.home_visit_via_nym
                     : route == R.id.visit_route_tor ? R.string.home_visit_via_tor : R.string.design_route_direct_short;

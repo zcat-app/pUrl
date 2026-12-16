@@ -21,6 +21,11 @@ import crypto.crab.app.purl.tor.TorActivity;
 
 
 public class AboutActivity extends TorActivity {
+    // Keep the fallback route for an explicit link, without starting Tor to read About.
+    @Override protected boolean shouldStartTor() {
+        return !crypto.crab.app.purl.utils.SharedPreferencesUtils.didBrowsingLoadFail(this);
+    }
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

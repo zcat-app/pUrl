@@ -67,7 +67,57 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     private View[] errorRows;
     private TextView[] errorTexts, fieldLabels;
     private record Fields(boolean custom, String mailbox, String host, String port) { }
+    // Retain only the exact submission and its worker result across configuration changes.
+    // The replacement can read the old file while the previous executor is still queued.
+    public static final class SaveHandoff extends androidx.lifecycle.ViewModel {
+        private Submission latest;
+    }
+    private static final class Submission {
+        final Fields submitted;
+        final SharingServerConfig target;
+        volatile Boolean accepted;
+        Submission(Fields submitted, SharingServerConfig target) {
+            this.submitted = submitted;
+            this.target = target;
+        }
+    }
+    private SaveHandoff handoff;
+    private Submission outstanding;
     private Fields baseline;
+
+    private static Fields installedFields(SharingServerConfig config) {
+        return new Fields(config.mode() == SharingServerConfig.Mode.CUSTOM, config.mailboxUrl(),
+                config.fileRelay().host(), Integer.toString(config.fileRelay().port()));
+    }
+
+    private boolean reconcileSubmission() {
+        final Submission write = outstanding;
+        if (write == null || write.accepted == null || saving || loading) return false;
+        outstanding = null;
+        pendingFeedback = false;
+        if (!write.accepted) {
+            setStatus(R.string.sharing_save_failed);
+        } else {
+            loadFailed = false;
+            baseline = installedFields(write.target);
+            // Normalize an untouched submission just like the original screen, including
+            // Restore and the hidden fields of Default. Never install over successor edits.
+            if (write.submitted.equals(draftFields())) {
+                setDraft(write.target);
+                showSaved(true);
+                setStatus(R.string.sharing_saved);
+            } else {
+                setStatus(R.string.sharing_draft_notice);
+            }
+        }
+        return true;
+    }
+
+    private boolean changedDraft() {
+        reconcileSubmission();
+        return !saving && baseline != null && !baseline.equals(draftFields());
+    }
+
     private Fields draftFields() {
         return new Fields(customMode, mailbox.getText().toString(), host.getText().toString(), port.getText().toString());
     }
@@ -85,6 +135,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     private final Runnable saveStateChanged = () -> runOnUiThread(() -> {
         if (saveWatch == null || !isSafeContext(this)) return;
         controls();
+        if (reconcileSubmission()) return;
         if (!loading && !saving) {
             if (SharingServerSaveGate.isBusy()) { pendingFeedback = true; setStatus(R.string.sharing_save_pending); }
             else if (pendingFeedback) {
@@ -101,7 +152,8 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         sections = new SharingServersPresentation(this, legacy);
         setContentView(sections.ui.withWideRail(sections.root));
         findViewById(R.id.sharing_back).setOnClickListener(view -> getOnBackPressedDispatcher().onBackPressed());
-        new DraftBack(this, () -> !saving && baseline != null && !baseline.equals(draftFields()));
+        handoff = new androidx.lifecycle.ViewModelProvider(this).get(SaveHandoff.class);
+        new DraftBack(this, this::changedDraft);
         official = findViewById(R.id.sharing_official); custom = findViewById(R.id.sharing_custom);
         officialCard = findViewById(R.id.sharing_official_card); customCard = findViewById(R.id.sharing_custom_card);
         officialAddresses = findViewById(R.id.sharing_official_addresses);
@@ -135,6 +187,8 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
         findViewById(R.id.sharing_save).setOnClickListener(view -> save(false));
         findViewById(R.id.sharing_restore).setOnClickListener(view -> save(true));
         final boolean restored = savedInstanceState != null && savedInstanceState.getBoolean(DRAFT);
+        final boolean wasSaving = restored && savedInstanceState.getBoolean("sharing.wasSaving");
+        if (wasSaving) outstanding = handoff.latest;
         if (restored && savedInstanceState.containsKey("sharing.base.host")) {
             baseline = new Fields(savedInstanceState.getBoolean("sharing.base.custom"),
                     savedInstanceState.getString("sharing.base.mailbox"), savedInstanceState.getString("sharing.base.host"),
@@ -170,18 +224,18 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
                     else { rendering = true; checkMode(true); rendering = false; draftReady = true; }
                 }
                 if (baseline == null) baseline = draftFields();
-                if (restored && savedInstanceState.getBoolean("sharing.wasSaving") && result != null) {
-                    baseline = new Fields(result.mode() == SharingServerConfig.Mode.CUSTOM, result.mailboxUrl(),
-                            result.fileRelay().host(), Integer.toString(result.fileRelay().port()));
-                }
+                // After process loss there is no worker to observe or replay.
+                if (wasSaving && outstanding == null && result != null) baseline = installedFields(result);
                 updateDraft(); pendingFeedback = SharingServerSaveGate.isBusy();
                 setStatus(pendingFeedback ? R.string.sharing_save_pending : savedView ? R.string.sharing_saved
                         : result == null ? R.string.sharing_load_failed : R.string.sharing_local_notice);
+                reconcileSubmission();
                 sections.loadSettled();
             });
         }); } catch (RuntimeException refused) {
             if (baseline == null) baseline = draftFields();
             loading = false; draftReady = true; loadFailed = true; setStatus(R.string.sharing_load_failed); updateDraft();
+            reconcileSubmission();
         }
         sections.restore(savedInstanceState);
         // A refused read settles before restoration runs, so a selector restored over it opens now rather than from the read's completion.
@@ -190,7 +244,7 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     @Override protected void attachBaseContext(Context context) { super.attachBaseContext(updateBaseContextLocale(context)); }
     @Override protected void onSaveInstanceState(Bundle state) {
         if (draftReady) {
-            state.putBoolean("sharing.wasSaving", saving);
+            state.putBoolean("sharing.wasSaving", outstanding != null);
             if (baseline != null) {
                 state.putBoolean("sharing.base.custom", baseline.custom());
                 state.putString("sharing.base.mailbox", baseline.mailbox());
@@ -443,12 +497,15 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     }
     private void save(boolean restore) {
         if (loading || saving) return;
+        reconcileSubmission();
         if (!restore) { updateDraft(); if (candidate == null) return; }
         final var captured = restore ? SharingServerConfig.official() : candidate;
         final Context application = getApplicationContext();
         final var lease = SharingServerSaveGate.tryAcquire();
         if (lease == null) { controls(); pendingFeedback = true; setStatus(R.string.sharing_save_pending); return; }
         try {
+            final var write = new Submission(draftFields(), captured);
+            handoff.latest = outstanding = write;
             saving = true; pendingFeedback = false;
             showSaved(false); // Saving, and any failure, is shown in the form; the saved composition only follows a confirmed install
             controls(); setStatus(R.string.sharing_saving);
@@ -457,17 +514,18 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
                     boolean accepted = false;
                     try { accepted = SharedPreferencesUtils.setSharingServerConfig(application, captured); }
                     catch (RuntimeException failure) { /* Keep the previous atomic authority and show failure. */ }
-                    final boolean result = accepted;
+                    write.accepted = accepted;
                     runOnUiThread(() -> {
                         if (!isSafeContext(this)) return;
                         saving = false;
-                        if (result) { loadFailed = false; setDraft(captured); baseline = draftFields(); showSaved(true); } else controls();
-                        pendingFeedback = false;
-                        setStatus(result ? R.string.sharing_saved : R.string.sharing_save_failed);
+                        reconcileSubmission();
+                        controls();
                     });
                 } finally { lease.close(); }
             });
         } catch (RuntimeException refused) {
+            if (outstanding != null) outstanding.accepted = false;
+            outstanding = null;
             lease.close(); saving = false; controls(); setStatus(R.string.sharing_save_failed);
         }
     }

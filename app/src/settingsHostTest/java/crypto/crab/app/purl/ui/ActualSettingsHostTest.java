@@ -75,6 +75,7 @@ public final class ActualSettingsHostTest {
     @Before public void setup() throws Exception {
         application = ApplicationProvider.getApplicationContext();
         resetScreenCaptureStatics();
+        SettingsWriterFixture.reset();
         assertTrue(SharedPreferencesUtils.setAppLanguage(application, "en"));
         assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> Appearance.defaults()));
     }
@@ -636,15 +637,15 @@ public final class ActualSettingsHostTest {
                 enter(screen, SettingsPresentation.Page.BROWSING);
                 final var tor = (CompoundButton) screen.findViewById(R.id.tor_switch);
                 final boolean torBefore = SharedPreferencesUtils.isAppUseTor(application);
-                tor.performClick();
+                tor.performClick(); SettingsWriterFixture.settle();
                 assertEquals(!torBefore, SharedPreferencesUtils.isAppUseTor(application));
                 final var js = (CompoundButton) screen.findViewById(R.id.js_switch);
                 final boolean jsBefore = SharedPreferencesUtils.isAppUseJavascript(application);
-                js.performClick();
+                js.performClick(); SettingsWriterFixture.settle();
                 assertEquals(!jsBefore, SharedPreferencesUtils.isAppUseJavascript(application));
                 final var sb = (CompoundButton) screen.findViewById(R.id.safe_browsing_switch);
                 final boolean sbBefore = SharedPreferencesUtils.isAppUseSafeBrowsing(application);
-                sb.performClick();
+                sb.performClick(); SettingsWriterFixture.settle();
                 assertEquals(!sbBefore, SharedPreferencesUtils.isAppUseSafeBrowsing(application));
                 // Home: entries start exactly the existing destinations and nothing else.
                 enter(screen, SettingsPresentation.Page.HOME);
@@ -673,23 +674,6 @@ public final class ActualSettingsHostTest {
                     assertNull(skin + ": a menu choice closes the sheet", presentation.ui.dialog);
                 }
                 assertEquals(SettingsPresentation.Page.HOME, presentation.page);
-                // Language: stored, then the screen restarts itself once with the reload marker.
-                for (int i = 0; i < LANGUAGE_ROWS.length; i++) {
-                    final var again = Robolectric.buildActivity(SettingsActivity.class).setup();
-                    try {
-                        final var current = again.get();
-                        final var sheet = settings(current);
-                        sheet.language();
-                        final View row = sheet.languages.findViewById(LANGUAGE_ROWS[i]);
-                        assertTrue("the language row is shown in its sheet", row.isShown() && row.isClickable());
-                        row.performClick();
-                        assertEquals(LANGUAGES[i], SharedPreferencesUtils.getAppLanguage(application));
-                        final Intent restart = Shadows.shadowOf(current).getNextStartedActivity();
-                        assertEquals(SettingsActivity.class.getName(), restart.getComponent().getClassName());
-                        assertTrue(restart.getBooleanExtra("reloadLocale", false));
-                        assertTrue(current.isFinishing());
-                    } finally { again.pause().stop().destroy(); }
-                }
                 // Back: a focused page returns to Home; Back on Home finishes the screen.
                 enter(screen, SettingsPresentation.Page.BROWSING);
                 screen.findViewById(R.id.back_arrow).performClick();
@@ -699,6 +683,9 @@ public final class ActualSettingsHostTest {
                 Shadows.shadowOf(Looper.getMainLooper()).idle();
                 assertTrue(skin + ": Back finishes the screen", screen.isFinishing());
             } finally { owner.pause().stop().destroy(); }
+            // Run one Settings owner at a time so each language refresh has an exact count.
+            for (int i = 0; i < LANGUAGE_ROWS.length; i++)
+                SettingsWriterFixture.chooseLanguage(LANGUAGE_ROWS[i], LANGUAGES[i]);
             // Exit, from the Menu sheet, closes the task's screens.
             final var exit = Robolectric.buildActivity(SettingsActivity.class).setup();
             try {

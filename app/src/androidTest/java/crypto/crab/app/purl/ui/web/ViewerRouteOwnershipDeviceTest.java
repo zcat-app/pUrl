@@ -689,6 +689,27 @@ public class ViewerRouteOwnershipDeviceTest {
             assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
         });
         assertEquals("Notice/script choice never replay a visit",before,count("/one"));
+        final var retained = read(viewer, ViewerRouteOwnershipDeviceTest::web);
+        crypto.crab.app.purl.ui.DelayedSettings.change(viewer, WebActivity.class, false, R.id.js_switch);
+        assertFalse(SharedPreferencesUtils.isAppUseJavascript(context));
+        crypto.crab.app.purl.ui.DelayedSettings.change(viewer, WebActivity.class, false, R.id.js_switch, R.id.tor_switch);
+        assertFalse(SharedPreferencesUtils.isAppUseTor(context));
+        assertTrue(SharedPreferencesUtils.isAppUseJavascript(context));
+        BoundedActivityAction.onActivity(viewer, a -> {
+            assertSame(retained, web(a));
+            assertEquals(WebActivity.ViewerRoute.TOR, a.viewerRoute());
+            assertFalse(web(a).getSettings().getJavaScriptEnabled());
+            var choice = (androidx.appcompat.app.AlertDialog) fieldValue(a, "torJavaScriptDialog");
+            assertNotNull(choice);
+            assertTrue(choice.isShowing());
+            assertTrue(choice.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick());
+        });
+        await(() -> read(viewer, a -> fieldValue(a, "torJavaScriptDialog") == null), "Explicit script choice completed");
+        BoundedActivityAction.onActivity(viewer, a -> {
+            assertSame(retained, web(a));
+            assertFalse("Already committed without scripts", web(a).getSettings().getJavaScriptEnabled());
+        });
+        assertEquals("Delayed preference and consent cannot replay a visit", before, count("/one"));
         closeScenario(viewer); await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE),"Tor notice owner drains");
         SharedPreferencesUtils.setAppUseJavascript(context,false); final var direct=launch(false,"/two"); rendered(direct,"two");
         BoundedActivityAction.onActivity(direct,a -> assertPrivacyNotice(a,false));

@@ -47,7 +47,8 @@ public final class SettingsCycle3HostTest {
     private static final int[] BROWSING = {R.id.tor_switch, R.id.js_switch, R.id.safe_browsing_switch};
     private Application application;
 
-    @Before public void setup() {
+    @Before public void setup() throws Exception {
+        SettingsWriterFixture.reset();
         application = ApplicationProvider.getApplicationContext();
         assertTrue(SharedPreferencesUtils.setAppLanguage(application, "en"));
         assertTrue(SharedPreferencesUtils.updateAppearance(application, old -> Appearance.defaults()));
@@ -276,10 +277,10 @@ public final class SettingsCycle3HostTest {
                 assertTrue(where + ": the switch is a real toggle", sw.isClickable());
                 // The switch changes its own stored preference, twice over, and never opens Info.
                 final boolean before = stored(screen, BROWSING[index]);
-                sw.performClick(); Shadows.shadowOf(Looper.getMainLooper()).idle();
+                sw.performClick(); SettingsWriterFixture.settle();
                 assertEquals(where + ": the switch click changes its own stored preference", !before, stored(screen, BROWSING[index]));
                 assertNull(where + ": the switch click opens no Info", presentation.ui.dialog);
-                sw.performClick(); Shadows.shadowOf(Looper.getMainLooper()).idle();
+                sw.performClick(); SettingsWriterFixture.settle();
                 assertEquals(where + ": the switch restores its stored preference", before, stored(screen, BROWSING[index]));
                 // Info opens its own dialog and changes no preference.
                 final boolean tor = SharedPreferencesUtils.isAppUseTor(screen), js = SharedPreferencesUtils.isAppUseJavascript(screen), safe = SharedPreferencesUtils.isAppUseSafeBrowsing(screen);

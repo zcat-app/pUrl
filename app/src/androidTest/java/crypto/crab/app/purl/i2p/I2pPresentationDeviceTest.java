@@ -102,9 +102,10 @@ public final class I2pPresentationDeviceTest {
         assertNull(connectivity.getNetworkCapabilities(token));
         assertNoNamingProbeWorker(app);
         final var legacy = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(app).getAll());
-        final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(app);
+        final var effectiveBefore = EffectivePreferences.read(app);
         try {
-            SharedPreferencesUtils.setAppUseJavascript(app, false);
+            assertTrue(SharedPreferencesUtils.setAppUseJavascript(app, false));
+            effectiveBefore.checkScriptsOff(app);
             runNamingProbeCallback(handler, () -> {
                 assertNull("No existing default-network observation", parent.snapshot().network.token);
                 callback.onAvailable(token);
@@ -180,8 +181,7 @@ public final class I2pPresentationDeviceTest {
                     Files.delete(namingRoot);
                 }
             } finally {
-                assertTrue(SharedPreferencesUtils.setAppUseJavascript(app, previousScripts));
-                assertEquals(previousScripts, SharedPreferencesUtils.isAppUseJavascript(app));
+                effectiveBefore.restoreScripts(app);
                 assertEquals(legacy, SharedPreferencesUtils.getSharedPreferences(app).getAll());
             }
         }

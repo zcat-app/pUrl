@@ -41,12 +41,39 @@ public final class SettingsReviewRegressionHostTest {
    for(int i=0;i<ids.length;i++){RadioButton row=p.languages.findViewById(ids[i]);var node=row.createAccessibilityNodeInfo();assertTrue(row.isShown());assertEquals(RadioButton.class.getName(),node.getClassName().toString());assertTrue(node.isCheckable());assertEquals(codes[i].equals(locale),node.isChecked());if(node.isChecked())checked++;assertEquals(row.getText().toString(),node.getText().toString());assertNotEquals(a.getString(R.string.appearance_destination),String.valueOf(node.getStateDescription()));for(View child:views(row))if(child!=row&&child instanceof RadioButton)fail("No second radio node");}assertEquals(1,checked);
   });
  }
- @Test public void choosingEachLanguageSavesItAndRestartsExactlyOnceInBothSkins()throws Exception{
+ @org.junit.Before public void resetWriter() throws Exception { SettingsWriterFixture.reset(); }
+ @Test public void rotationDuringSaveKeepsTheReplacementDisabledUntilCompletion() throws Exception {
+  configure("en", Appearance.Skin.CLEAR, Appearance.Mode.LIGHT, 1);
+  var c=Robolectric.buildActivity(SettingsActivity.class).setup();
+  var release=new java.util.concurrent.CountDownLatch(1);
+  try {
+   var original=c.get();
+   settings(original).show(SettingsPresentation.Page.BROWSING);
+   boolean initial=SharedPreferencesUtils.isAppUseTor(original);
+   var hold=SettingsWriterFixture.writer().submit(()->{
+    assertTrue(release.await(10, java.util.concurrent.TimeUnit.SECONDS));
+    return null;
+   });
+   assertTrue(original.findViewById(R.id.tor_switch).performClick());
+   c.recreate();
+   assertNotSame(original,c.get());
+   assertEquals(SettingsPresentation.Page.BROWSING,settings(c.get()).page);
+   CompoundButton replacement=c.get().findViewById(R.id.tor_switch);
+   assertFalse(replacement.isEnabled());
+   assertEquals(initial,replacement.isChecked());
+   release.countDown();
+   hold.get(5, java.util.concurrent.TimeUnit.SECONDS);
+   SettingsWriterFixture.settle();
+   assertTrue(replacement.isEnabled());
+   assertEquals(!initial,replacement.isChecked());
+   assertEquals(!initial,SharedPreferencesUtils.isAppUseTor(c.get()));
+  } finally { release.countDown();SettingsWriterFixture.settle();c.pause().stop().destroy(); }
+ }
+ @Test public void eachLanguageRefreshesOnceOnlyForChangesInBothSkins()throws Exception{
   String[] codes={"cs","es","ru","en"};int[] ids={R.id.czech,R.id.spanish,R.id.russian,R.id.english};
   for(var skin:Appearance.Skin.values())for(String locale:codes)for(int i=0;i<ids.length;i++){
-   configure(locale,skin,Appearance.Mode.LIGHT,1);var c=Robolectric.buildActivity(SettingsActivity.class).setup();
-   try{var a=c.get();var p=settings(a);p.language();RadioButton row=p.languages.findViewById(ids[i]);assertTrue(row.isShown());assertTrue(row.isClickable());row.performClick();assertEquals(codes[i],SharedPreferencesUtils.getAppLanguage(a));var restart=Shadows.shadowOf(a).getNextStartedActivity();assertNotNull(restart);assertEquals(SettingsActivity.class.getName(),restart.getComponent().getClassName());assertTrue(restart.getBooleanExtra("reloadLocale",false));assertTrue(a.isFinishing());assertNull(Shadows.shadowOf(a).getNextStartedActivity());assertTrue(row.createAccessibilityNodeInfo().isChecked());
-   }finally{c.pause().stop().destroy();}
+   configure(locale,skin,Appearance.Mode.LIGHT,1);
+   SettingsWriterFixture.chooseLanguage(ids[i], codes[i]);
   }
  }
  @Test public void everyModeAndSkinRadioNameContainsItsVisibleLabel()throws Exception{

@@ -64,12 +64,13 @@ public final class I2pSharedOwnersDeviceTest {
             acceptedNames = I2pNamingCodec.encode(current.snapshot);
         }
         final var preferences = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
-        final boolean oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
+        final var effectiveBefore = EffectivePreferences.read(context);
         final var frames = new AtomicInteger();
         final var frameThread = new HandlerThread("purl-test-owned-display"); frameThread.start();
-        SharedPreferencesUtils.setAppUseJavascript(context, false);
         try (final var images = ImageReader.newInstance(720, 1280, PixelFormat.RGBA_8888, 2)) {
             try {
+            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
+            effectiveBefore.checkScriptsOff(context);
             images.setOnImageAvailableListener(reader -> {
                 try (final var image = reader.acquireLatestImage()) { if (image != null) frames.incrementAndGet(); }
             }, new Handler(frameThread.getLooper()));
@@ -297,8 +298,7 @@ public final class I2pSharedOwnersDeviceTest {
                 }
             }
             finally {
-                assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, oldJs));
-                assertEquals(oldJs, SharedPreferencesUtils.isAppUseJavascript(context));
+                effectiveBefore.restoreScripts(context);
                 assertEquals(preferences, SharedPreferencesUtils.getSharedPreferences(context).getAll());
             }
         }

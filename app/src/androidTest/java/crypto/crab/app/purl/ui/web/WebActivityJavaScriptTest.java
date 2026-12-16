@@ -235,6 +235,33 @@ public class WebActivityJavaScriptTest {
         }
     }
 
+    @Test public void delayedSettingsUpdateOnlyTheCurrentDocumentPolicyWithoutNavigation() throws Exception {
+        assertTrue(SharedPreferencesUtils.setAppUseSafeBrowsing(context, true));
+        try (var scenario = launchViewer()) {
+            awaitPage(scenario, BLOCKED_TITLE, 1);
+            final var original = new AtomicReference<WebView>();
+            scenario.onActivity(a -> original.set(webView(a)));
+            int count = pageRequests.get();
+            for (boolean old : new boolean[]{false, true}) {
+                for (boolean reject : new boolean[]{true, false}) {
+                    crypto.crab.app.purl.ui.DelayedSettings.change(scenario, WebActivity.class, reject,
+                            R.id.js_switch, R.id.safe_browsing_switch, R.id.tor_switch);
+                    boolean enabled = reject ? old : !old;
+                    assertEquals(enabled, SharedPreferencesUtils.isAppUseJavascript(context));
+                    assertEquals(!enabled, SharedPreferencesUtils.isAppUseSafeBrowsing(context));
+                    assertEquals(enabled, SharedPreferencesUtils.isAppUseTor(context));
+                    scenario.onActivity(a -> {
+                        org.junit.Assert.assertSame(original.get(), webView(a));
+                        assertEquals("DIRECT", a.viewerRoute().name());
+                        assertEquals(enabled, webView(a).getSettings().getJavaScriptEnabled());
+                        assertEquals(!enabled, webView(a).getSettings().getSafeBrowsingEnabled());
+                    });
+                    assertEquals("Settings cannot replay the page", count, pageRequests.get());
+                }
+            }
+        }
+    }
+
     private static String diagnosticHtml() {
         return HTML.replace("var x=new XMLHttpRequest();", "var x=new XMLHttpRequest();" + XHR_OBSERVATION)
                 .replace("x.open('POST','/body');", "x.open('POST','/body');d.stage='opened';")

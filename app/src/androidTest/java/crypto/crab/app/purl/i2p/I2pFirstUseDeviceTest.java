@@ -57,8 +57,8 @@ public final class I2pFirstUseDeviceTest {
             acceptedNames = I2pNamingCodec.encode(I2pNamingCodec.snapshot(1, java.util.List.of()));
         }
         final var preferences = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
-        final boolean oldJs = SharedPreferencesUtils.isAppUseJavascript(context);
-        SharedPreferencesUtils.setAppUseJavascript(context, false);
+        final var effectiveBefore = EffectivePreferences.read(context);
+        assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
         // Readiness is controlled only for the Tor acquisition control. Actual proxy/backend,
         // broker ownership and clearing use the original shared production coordinator.
         try (final var endpoint = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
@@ -67,6 +67,7 @@ public final class I2pFirstUseDeviceTest {
              final ActivityScenario<I2pVisitActivity> scenario = ActivityScenario.launch(new Intent(context, I2pVisitActivity.class)
                      .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, URL));
              final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            effectiveBefore.checkScriptsOff(context);
             BoundedActivityAction.onActivity(scenario, a -> a.getWindow().addFlags(
                     android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
             I2pBrowsingDeviceTest.await(scenario, a -> I2pController.get().startRefusal(a,
@@ -128,9 +129,8 @@ public final class I2pFirstUseDeviceTest {
             assertArrayEquals(identity, I2pLifetimeDeviceTest.boundedIdentity(root.resolve("router.keys.dat")));
             namesUnchanged(context, acceptedNames);
         } finally {
-            I2pLifetimeDeviceTest.awaitControllerRetirement(null);
-            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, oldJs));
-            assertEquals(oldJs, SharedPreferencesUtils.isAppUseJavascript(context));
+            try { I2pLifetimeDeviceTest.awaitControllerRetirement(null); }
+            finally { effectiveBefore.restoreScripts(context); }
         }
         assertEquals(preferences, SharedPreferencesUtils.getSharedPreferences(context).getAll());
     }
@@ -145,6 +145,7 @@ public final class I2pFirstUseDeviceTest {
         final var originalRoutes = routesField.get(session);
         final var previous = I2pLifetimeDeviceTest.main(() -> I2pBrowsingDeviceTest.field(controller, "active"));
         final var preferences = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
+        final var effectiveBefore = EffectivePreferences.read(context);
         final var before = parent.snapshot();
         assertNotNull(before.fence); assertTrue(before.fence.isCurrent());
         final var network = parent.networkFor(before); assertNotNull(network);
@@ -204,6 +205,7 @@ public final class I2pFirstUseDeviceTest {
             for (final var service : manager.getRunningServices(100))
                 assertNotEquals("No preparation service", I2pPreparationService.class.getName(), service.service.getClassName());
             assertEquals(preferences, SharedPreferencesUtils.getSharedPreferences(context).getAll());
+            assertEquals(effectiveBefore, EffectivePreferences.read(context));
         } finally {
             I2pLifetimeDeviceTest.main(() -> {
                 assertTrue("Never discard an outstanding claim", injectedRoutes.isEmpty());

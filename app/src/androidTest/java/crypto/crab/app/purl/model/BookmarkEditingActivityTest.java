@@ -38,6 +38,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.BoundedActivityAction;
+import crypto.crab.app.purl.DraftBackInput;
 import crypto.crab.app.purl.ui.LongUrlEntryTest;
 import crypto.crab.app.purl.ui.addressbook.AddressBookActivity;
 import crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity;
@@ -856,12 +857,77 @@ public class BookmarkEditingActivityTest {
         fail("List-launched bookmark editor did not finish");
     }
 
+    @Test public void realBackExitsUntouchedAndDiscardsConflictingDraftWithoutWriting() {
+        seed(A, "source");
+        seed(B, "destination");
+        for (boolean gesture : DraftBackInput.modes()) {
+            try (var editor = edit(A)) {
+                DraftBackInput.back(editor, gesture);
+                DraftBackInput.finished(editor);
+            }
+            try (var editor = edit(A)) {
+                editor.onActivity(activity -> {
+                    draft(activity, B);
+                    assertTrue(activity.findViewById(R.id.add_save).performClick());
+                    assertError(activity, R.id.address_storage_error, R.string.saved_ui_conflict_body);
+                });
+                DraftBackInput.back(editor, gesture);
+                DraftBackInput.discard();
+                DraftBackInput.finished(editor);
+            }
+            assertOriginal(A, "source");
+            assertOriginal(B, "destination");
+        }
+    }
+
+    @Test public void settingsLanguageReturnPreservesSavedSearchSelectionAndListOffset() throws Exception {
+        for (int i = 0; i < 40; i++) seed(A + i, "needle " + i);
+        final var original = SharedPreferencesUtils.getAppLanguage(context);
+        String next = original.equals("cs") ? "es" : "cs";
+        try (var list = ActivityScenario.launch(AddressBookActivity.class)) {
+            list.onActivity(a -> {
+                EditText search = a.findViewById(R.id.address_search);
+                search.setText("needle");
+                search.setSelection(1, 4);
+                RecyclerView rows = a.findViewById(R.id.address_list);
+                assertEquals(40, rows.getAdapter().getItemCount());
+                ((androidx.recyclerview.widget.LinearLayoutManager) rows.getLayoutManager()).scrollToPositionWithOffset(12, 0);
+            });
+            awaitListPosition(list, 12);
+            crypto.crab.app.purl.ui.DelayedSettings.language(list, AddressBookActivity.class,
+                    next.equals("cs") ? R.id.czech : R.id.spanish, next);
+            awaitListPosition(list, 12);
+            list.onActivity(a -> {
+                EditText search = a.findViewById(R.id.address_search);
+                assertEquals("needle", search.getText().toString());
+                assertEquals(1, search.getSelectionStart());
+                assertEquals(4, search.getSelectionEnd());
+            });
+        } finally { assertTrue(SharedPreferencesUtils.setAppLanguage(context, original)); }
+    }
+
+    private static void awaitListPosition(ActivityScenario<AddressBookActivity> list, int expected) {
+        long deadline = SystemClock.elapsedRealtime() + 5000;
+        var settled = new AtomicBoolean();
+        while (SystemClock.elapsedRealtime() < deadline) {
+            list.onActivity(a -> {
+                RecyclerView rows = a.findViewById(R.id.address_list);
+                var manager = (androidx.recyclerview.widget.LinearLayoutManager) rows.getLayoutManager();
+                settled.set(manager != null && !rows.isLayoutRequested() && manager.findFirstVisibleItemPosition() == expected);
+            });
+            if (settled.get()) return;
+            SystemClock.sleep(25);
+        }
+        fail("Expected first visible Saved result " + expected);
+    }
+
     @Test public void sameKeyVisibleSaveUpdatesFieldsAndSuccessfulTimestamp() {
         seed(A, "source");
         try (final var editor = edit(A)) {
             editor.onActivity(activity -> {
                 draft(activity, A);
                 activity.findViewById(R.id.add_save).performClick();
+                assertTrue(activity.isFinishing());
             });
         }
         assertSaved(A);

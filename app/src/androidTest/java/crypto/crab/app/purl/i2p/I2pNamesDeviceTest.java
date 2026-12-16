@@ -196,7 +196,7 @@ public final class I2pNamesDeviceTest {
     @Test public void existingOverviewAcceptsOnlyPrefilledHostAndReturnsToFreshOneUseStart() throws Exception {
         assertNull("Offline guest only", context.getSystemService(ConnectivityManager.class).getActiveNetwork());
         final var legacy = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
-        final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(context);
+        final var effectiveBefore = EffectivePreferences.read(context);
         final var parent = launch(SettingsActivity.class);
         final Activity settings = read(parent, a -> a);
         final int task = settings.getTaskId();
@@ -204,6 +204,7 @@ public final class I2pNamesDeviceTest {
         final String destination = target(2), source = "Checked synthetic source";
         try {
             assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
+            effectiveBefore.checkScriptsOff(context);
             onView(withId(R.id.i2p_names_open)).perform(scrollTo(), click());
             final var original = awaitResumed(I2pNamesActivity.class);
             await(() -> onUi(() -> readyForChange(original)), "Original overview ready");
@@ -289,8 +290,7 @@ public final class I2pNamesDeviceTest {
                         if (activity.getTaskId() == task && (activity instanceof I2pNamesActivity
                                 || activity instanceof I2pVisitActivity)) activity.finish();
             });
-            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, previousScripts));
-            assertEquals(previousScripts, SharedPreferencesUtils.isAppUseJavascript(context));
+            effectiveBefore.restoreScripts(context);
             assertEquals(legacy, SharedPreferencesUtils.getSharedPreferences(context).getAll());
             await(() -> onUi(() -> settings.hasWindowFocus()
                     && ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(settings) == Stage.RESUMED),
@@ -318,12 +318,13 @@ public final class I2pNamesDeviceTest {
         assertArrayEquals(accepted, Files.readAllBytes(current.toPath()));
 
         final var legacy = new java.util.HashMap<>(SharedPreferencesUtils.getSharedPreferences(context).getAll());
-        final boolean previousScripts = SharedPreferencesUtils.isAppUseJavascript(context);
-        assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
+        final var effectiveBefore = EffectivePreferences.read(context);
         int fixtureTask = -1;
         final var extraNamesCreated = new AtomicInteger();
         final var watcherRef = new AtomicReference<ActivityLifecycleCallback>();
         try {
+            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
+            effectiveBefore.checkScriptsOff(context);
             final var parent = launch(SettingsActivity.class);
             final var settings = read(parent, a -> a);
             fixtureTask = settings.getTaskId();
@@ -414,8 +415,7 @@ public final class I2pNamesDeviceTest {
         } finally {
             final var watcher = watcherRef.get();
             if (watcher != null) ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(watcher);
-            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, previousScripts));
-            assertEquals(previousScripts, SharedPreferencesUtils.isAppUseJavascript(context));
+            effectiveBefore.restoreScripts(context);
             assertEquals(legacy, SharedPreferencesUtils.getSharedPreferences(context).getAll());
             final int ownedTask = fixtureTask;
             onMain(() -> {

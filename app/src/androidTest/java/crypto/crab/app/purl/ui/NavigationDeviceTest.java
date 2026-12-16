@@ -114,6 +114,42 @@ public final class NavigationDeviceTest {
         }
     }
 
+    @Test public void lateRouteCommitsUpdateHomeUnlessAnExplicitChoiceWins() throws Exception {
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        boolean original = SharedPreferencesUtils.isAppUseTor(context);
+        try {
+            assertTrue(SharedPreferencesUtils.setAppUseTor(context, false));
+            try (var home = ActivityScenario.launch(MainActivity.class)) {
+                home.onActivity(a -> a.<EditText>findViewById(R.id.home_field).setText("https://example.invalid/"));
+                for (boolean old : new boolean[]{false, true}) {
+                    for (boolean reject : new boolean[]{true, false}) {
+                        DelayedSettings.change(home, MainActivity.class, reject, R.id.tor_switch);
+                        boolean expected = reject ? old : !old;
+                        assertEquals(expected, SharedPreferencesUtils.isAppUseTor(context));
+                        home.onActivity(a -> assertTrue(a.<TextView>findViewById(R.id.home_visit).getText().toString()
+                                .endsWith(a.getString(expected ? R.string.home_visit_via_tor : R.string.design_route_direct_short))));
+                    }
+                }
+                home.onActivity(a -> {
+                    assertTrue(a.findViewById(R.id.home_route_toggle).performClick());
+                    assertTrue(a.findViewById(R.id.visit_route_direct).performClick());
+                });
+                DelayedSettings.change(home, MainActivity.class, false, R.id.tor_switch);
+                assertTrue(SharedPreferencesUtils.isAppUseTor(context));
+                home.onActivity(a -> {
+                    assertTrue(a.<TextView>findViewById(R.id.home_visit).getText().toString()
+                            .endsWith(a.getString(R.string.design_route_direct_short)));
+                    assertTrue(a.findViewById(R.id.home_visit).performClick());
+                });
+                var visit = resumed(VisitActivity.class);
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                    try { assertTrue(visit.<com.google.android.material.button.MaterialButton>findViewById(R.id.visit_route_direct).isChecked()); }
+                    finally { visit.finish(); }
+                });
+            }
+        } finally { assertTrue(SharedPreferencesUtils.setAppUseTor(context, original)); }
+    }
+
     @Test public void sameHomeResumesEditedDraftAndChangedInputCreatesAnother() {
         exerciseReentry(VisitActivity.class, R.id.home_visit, R.id.visit_url);
         exerciseReentry(PurlActivity.class, R.id.manual, R.id.base_url);
@@ -164,14 +200,18 @@ public final class NavigationDeviceTest {
         }
     }
 
-    private static AppearanceActivity resumed(Class<? extends AppearanceActivity> type) {
+    static AppearanceActivity resumed(Class<? extends AppearanceActivity> type) {
+        return resumedAfter(type, null);
+    }
+
+    static AppearanceActivity resumedAfter(Class<? extends AppearanceActivity> type, AppearanceActivity prior) {
         final var active = new java.util.concurrent.atomic.AtomicReference<AppearanceActivity>();
         final long deadline = android.os.SystemClock.elapsedRealtime() + 5000;
         while (android.os.SystemClock.elapsedRealtime() < deadline) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
                 for (var owner : androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                         .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)) {
-                    if (type.isInstance(owner) && owner.hasWindowFocus()) active.set(type.cast(owner));
+                    if (owner != prior && type.isInstance(owner) && owner.hasWindowFocus()) active.set(type.cast(owner));
                 }
             });
             if (active.get() != null) return active.get();
@@ -180,7 +220,7 @@ public final class NavigationDeviceTest {
         throw new AssertionError("No resumed " + type.getSimpleName());
     }
 
-    @Test public void confirmedLanguageChangeRefreshesRetainedEditorWithSelection() {
+    @Test public void confirmedLanguageChangeRefreshesRetainedEditorWithSelection() throws Exception {
         final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         final String original = SharedPreferencesUtils.getAppLanguage(context);
         final String next = original.equals("cs") ? "es" : "cs";
@@ -193,9 +233,8 @@ public final class NavigationDeviceTest {
                 field.setText(url + "?edited");
                 field.setSelection(4, 8);
             });
-            scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
-            assertTrue(SharedPreferencesUtils.setAppLanguage(context, next));
-            scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+            DelayedSettings.language(scenario, PurlActivity.class,
+                    next.equals("cs") ? R.id.czech : R.id.spanish, next);
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
                 assertEquals(next, activity.getResources().getConfiguration().getLocales().get(0).getLanguage());
@@ -203,6 +242,9 @@ public final class NavigationDeviceTest {
                 assertEquals(url + "?edited", field.getText().toString());
                 assertEquals(4, field.getSelectionStart());
                 assertEquals(8, field.getSelectionEnd());
+                assertTrue(activity.findViewById(R.id.action_undo).isEnabled());
+                assertTrue(activity.findViewById(R.id.action_undo).performClick());
+                assertEquals(url, field.getText().toString());
             });
         } finally { assertTrue(SharedPreferencesUtils.setAppLanguage(context, original)); }
     }

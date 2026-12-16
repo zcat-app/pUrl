@@ -647,7 +647,14 @@ public class ViewerRouteOwnershipDeviceTest {
         assertEquals("Actual SDK must match the selected notice cell",36,android.os.Build.VERSION.SDK_INT);
         android.util.Log.i("P053PrivacyNotice","sdk="+android.os.Build.VERSION.SDK_INT+",abi="+android.os.Build.SUPPORTED_ABIS[0]
                 +",is64Bit="+android.os.Process.is64Bit()+",page="+android.system.Os.sysconf(android.system.OsConstants._SC_PAGESIZE)+",hardware="+android.os.Build.HARDWARE);
-        requireProvider(); controlledTor();
+        requireProvider();
+        // The process coordinator retains its original TorController. Keep that controller
+        // and SOCKS endpoint for the whole test, changing only the owned response fixture.
+        var responses = new AtomicReference<okhttp3.Interceptor>(chain -> chain.proceed(chain.request()));
+        socks = new ViewerOwnedSocksFixture(origin.url("/"));
+        tor = new TorFixtureController(socks.endpoint(), endpoint -> origin.client.newBuilder()
+                .proxy(new Proxy(Proxy.Type.SOCKS, endpoint))
+                .addInterceptor(chain -> responses.get().intercept(chain)).build());
         for(String language:new String[]{"en","cs","es","ru"}) {
             assertTrue(SharedPreferencesUtils.setAppLanguage(context,language)); SharedPreferencesUtils.setAppUseJavascript(context,false);
             final int beforeOff=count("/one"); final var localized=launch(true,"/one"); rendered(localized,"one");
@@ -716,7 +723,7 @@ public class ViewerRouteOwnershipDeviceTest {
         BoundedActivityAction.onActivity(direct,a -> assertPrivacyNotice(a,false));
         closeScenario(direct);
         await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE), "Direct owner drains");
-        acceptedOnionWarning();
+        acceptedOnionWarning(responses);
         android.util.Log.i("P053PrivacyNotice","completed=en,cs,es,ru;scripts=off,pending,on;direct=hidden");
     }
 
@@ -863,20 +870,20 @@ public class ViewerRouteOwnershipDeviceTest {
         try { Field f=WebActivity.class.getDeclaredField(name); f.setAccessible(true); return f.get(owner); }
         catch(ReflectiveOperationException unavailable) { throw new AssertionError(unavailable); }
     }
-    private void acceptedOnionWarning() throws Exception {
+    private void acceptedOnionWarning(AtomicReference<okhttp3.Interceptor> responses) throws Exception {
         final var original = SharedPreferencesUtils.getAppearance(context);
         try {
             for (var skin : new Appearance.Skin[]{Appearance.Skin.CLEAR, Appearance.Skin.ZORRO}) {
                 assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)
                         .mode(skin == Appearance.Skin.ZORRO ? Appearance.Mode.DARK : Appearance.Mode.LIGHT)));
-                checkOnionVisit();
+                checkOnionVisit(responses);
             }
         } finally {
             assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> original));
         }
     }
 
-    private void checkOnionVisit() throws Exception {
+    private void checkOnionVisit(AtomicReference<okhttp3.Interceptor> responses) throws Exception {
         final var direct = new AtomicInteger();
         final var requests = new AtomicInteger();
         final var release = new java.util.concurrent.CountDownLatch(1);
@@ -885,30 +892,26 @@ public class ViewerRouteOwnershipDeviceTest {
             direct.incrementAndGet();
             throw new java.io.IOException("Unexpected Direct request");
         }).build());
-        // Keep the controlled SOCKS endpoint and renderer lease. Answer only inside the
-        // selected Tor client, before any destination DNS lookup or connection.
-        tor.close();
-        tor = null;
-        tor = new TorFixtureController(socks.endpoint(), endpoint -> origin.client.newBuilder()
-                .proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).addInterceptor(chain -> {
-                    var request = chain.request();
-                    int number = requests.incrementAndGet();
-                    if (!destination.equals(request.url().toString()) || !"GET".equals(request.method()))
-                        throw new java.io.IOException("Unexpected onion request");
-                    if (number == 2) {
-                        try {
-                            if (!release.await(15, java.util.concurrent.TimeUnit.SECONDS))
-                                throw new java.io.IOException("Held onion reload timed out");
-                        } catch (InterruptedException interrupted) {
-                            Thread.currentThread().interrupt();
-                            throw new java.io.IOException(interrupted);
-                        }
-                    }
-                    String html = "<!doctype html><title>notice" + number + "</title><link rel='icon' href='data:,'><p>Owned</p>";
-                    return new okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
-                            .code(200).message("OK").header("Content-Type", "text/html").header("Cache-Control", "no-store")
-                            .body(okhttp3.ResponseBody.create(html, okhttp3.MediaType.get("text/html"))).build();
-                }).build());
+        // Install after the preceding viewer and proxy have drained. Answer before DNS or I/O.
+        responses.set(chain -> {
+            var request = chain.request();
+            int number = requests.incrementAndGet();
+            if (!destination.equals(request.url().toString()) || !"GET".equals(request.method()))
+                throw new java.io.IOException("Unexpected onion request");
+            if (number == 2) {
+                try {
+                    if (!release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                        throw new java.io.IOException("Held onion reload timed out");
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new java.io.IOException(interrupted);
+                }
+            }
+            String html = "<!doctype html><title>notice" + number + "</title><link rel='icon' href='data:,'><p>Owned</p>";
+            return new okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(200).message("OK").header("Content-Type", "text/html").header("Cache-Control", "no-store")
+                    .body(okhttp3.ResponseBody.create(html, okhttp3.MediaType.get("text/html"))).build();
+        });
         try {
             assertFalse(SharedPreferencesUtils.isAppUseTor(context));
             var viewer = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)

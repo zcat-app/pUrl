@@ -714,6 +714,9 @@ public class ViewerRouteOwnershipDeviceTest {
         closeScenario(viewer); await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE),"Tor notice owner drains");
         SharedPreferencesUtils.setAppUseJavascript(context,false); final var direct=launch(false,"/two"); rendered(direct,"two");
         BoundedActivityAction.onActivity(direct,a -> assertPrivacyNotice(a,false));
+        closeScenario(direct);
+        await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE), "Direct owner drains");
+        acceptedOnionWarning();
         android.util.Log.i("P053PrivacyNotice","completed=en,cs,es,ru;scripts=off,pending,on;direct=hidden");
     }
 
@@ -860,6 +863,124 @@ public class ViewerRouteOwnershipDeviceTest {
         try { Field f=WebActivity.class.getDeclaredField(name); f.setAccessible(true); return f.get(owner); }
         catch(ReflectiveOperationException unavailable) { throw new AssertionError(unavailable); }
     }
+    private void acceptedOnionWarning() throws Exception {
+        final var original = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (var skin : new Appearance.Skin[]{Appearance.Skin.CLEAR, Appearance.Skin.ZORRO}) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> current.select(skin)
+                        .mode(skin == Appearance.Skin.ZORRO ? Appearance.Mode.DARK : Appearance.Mode.LIGHT)));
+                checkOnionVisit();
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> original));
+        }
+    }
+
+    private void checkOnionVisit() throws Exception {
+        final var direct = new AtomicInteger();
+        final var requests = new AtomicInteger();
+        final var release = new java.util.concurrent.CountDownLatch(1);
+        final String destination = "http://" + ONION + "/notice";
+        directField.set(null, origin.client.newBuilder().addInterceptor(chain -> {
+            direct.incrementAndGet();
+            throw new java.io.IOException("Unexpected Direct request");
+        }).build());
+        // Keep the controlled SOCKS endpoint and renderer lease. Answer only inside the
+        // selected Tor client, before any destination DNS lookup or connection.
+        tor.close();
+        tor = null;
+        tor = new TorFixtureController(socks.endpoint(), endpoint -> origin.client.newBuilder()
+                .proxy(new Proxy(Proxy.Type.SOCKS, endpoint)).addInterceptor(chain -> {
+                    var request = chain.request();
+                    int number = requests.incrementAndGet();
+                    if (!destination.equals(request.url().toString()) || !"GET".equals(request.method()))
+                        throw new java.io.IOException("Unexpected onion request");
+                    if (number == 2) {
+                        try {
+                            if (!release.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                                throw new java.io.IOException("Held onion reload timed out");
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new java.io.IOException(interrupted);
+                        }
+                    }
+                    String html = "<!doctype html><title>notice" + number + "</title><link rel='icon' href='data:,'><p>Owned</p>";
+                    return new okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                            .code(200).message("OK").header("Content-Type", "text/html").header("Cache-Control", "no-store")
+                            .body(okhttp3.ResponseBody.create(html, okhttp3.MediaType.get("text/html"))).build();
+                }).build());
+        try {
+            assertFalse(SharedPreferencesUtils.isAppUseTor(context));
+            var viewer = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
+                    .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, destination));
+            scenarios.add(viewer);
+            onMain(() -> coordinator = NativeFormProxyCoordinator.getInstance(context));
+            await(() -> read(viewer, a -> fieldValue(a, "onionOverrideDialog")
+                    instanceof androidx.appcompat.app.AlertDialog dialog && dialog.isShowing()), "Onion consent from Direct");
+            assertEquals(0, requests.get());
+            BoundedActivityAction.onActivity(viewer, a -> {
+                assertEquals(WebActivity.ViewerRoute.DIRECT, a.viewerRoute());
+                var dialog = (androidx.appcompat.app.AlertDialog) fieldValue(a, "onionOverrideDialog");
+                assertTrue(dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick());
+            });
+            rendered(viewer, "notice1");
+            assertOverrideWarning(viewer, ViewerPageState.Outcome.LOADED);
+            assertEquals(1, requests.get());
+            BoundedActivityAction.onActivity(viewer, a -> assertTrue(a.findViewById(R.id.action_reload).performClick()));
+            await(() -> requests.get() == 2, "Explicit onion reload entered the controlled client");
+            assertOverrideWarning(viewer, ViewerPageState.Outcome.LOADING);
+            release.countDown();
+            rendered(viewer, "notice2");
+            assertOverrideWarning(viewer, ViewerPageState.Outcome.LOADED);
+            BoundedActivityAction.onActivity(viewer, a -> {
+                View dismiss = a.findViewById(R.id.tor_privacy_dismiss_button);
+                assertTrue(dismiss.isShown() && dismiss.performClick());
+                assertFalse(a.findViewById(R.id.tor_privacy_notice).isShown());
+            });
+            viewer.recreate();
+            await(() -> read(viewer, a -> a.findViewById(R.id.tor_load_page).isShown()), "Explicit Load after recreation");
+            BoundedActivityAction.onActivity(viewer, a -> {
+                assertEquals(WebActivity.ViewerRoute.TOR, a.viewerRoute());
+                assertFalse(a.findViewById(R.id.tor_privacy_notice).isShown());
+                assertTrue(a.findViewById(R.id.viewer_network_details_toggle).performClick());
+            });
+            assertFullPrivacyWarning(viewer);
+            closeScenario(viewer);
+            await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE), "Onion owner drains");
+            assertFalse(SharedPreferencesUtils.isAppUseTor(context));
+            assertEquals(0, direct.get());
+            assertEquals("Only initial consent and explicit reload issue GET", 2, requests.get());
+        } finally {
+            release.countDown();
+        }
+    }
+
+    private void assertOverrideWarning(ActivityScenario<WebActivity> viewer, ViewerPageState.Outcome state) {
+        await(() -> read(viewer, a -> fieldValue(a, "displayedPage") instanceof ViewerPageState page
+                && page.outcome() == state && a.findViewById(R.id.viewer_active_warnings).isShown()
+                && !a.findViewById(R.id.viewer_notices).isShown()), "Fixed warning row during " + state);
+        awaitNativeNotice(viewer);
+        BoundedActivityAction.onActivity(viewer, a -> {
+            assertEquals(WebActivity.ViewerRoute.TOR, a.viewerRoute());
+            assertPrivacyNotice(a, true);
+            assertTrue(a.findViewById(R.id.tor_privacy_notice).isClickable());
+            assertNull(a.webDnsAction());
+            assertTrue(a.findViewById(R.id.tor_privacy_notice).performClick());
+        });
+        await(() -> read(viewer, a -> a.findViewById(R.id.viewer_details_connection).isShown()), "Tor Details opened");
+        BoundedActivityAction.onActivity(viewer, a -> {
+            View connection = a.findViewById(R.id.viewer_details_connection);
+            String expanded = a.getString(R.string.design_disclosure_expanded);
+            if (!expanded.equals(connection.getStateDescription())) assertTrue(connection.performClick());
+            assertEquals(expanded, connection.getStateDescription());
+            var actions = new ArrayList<View>();
+            a.findViewById(R.id.viewer_network_details).findViewsWithText(actions,
+                    a.getString(R.string.web_dns_change), View.FIND_VIEWS_WITH_TEXT);
+            for (View action : actions) assertFalse("No Direct DNS shortcut under Tor", action.isShown());
+        });
+        assertFullPrivacyWarning(viewer);
+    }
+
     private void awaitNativeNotice(ActivityScenario<WebActivity> viewer) {
         await(() -> read(viewer,a -> {
             final TextView notice=a.findViewById(R.id.tor_privacy_notice);
@@ -882,6 +1003,10 @@ public class ViewerRouteOwnershipDeviceTest {
 
     private void verifyFullPrivacyWarning(ActivityScenario<WebActivity> viewer) {
         BoundedActivityAction.onActivity(viewer, a -> assertTrue(a.findViewById(R.id.tor_privacy_notice).performClick()));
+        assertFullPrivacyWarning(viewer);
+    }
+
+    private void assertFullPrivacyWarning(ActivityScenario<WebActivity> viewer) {
         await(() -> read(viewer, a -> {
             final TextView warning = a.findViewById(R.id.viewer_privacy_full);
             assertEquals(a.getString(R.string.tor_network_privacy_limits), warning.getText().toString());

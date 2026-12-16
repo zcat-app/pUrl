@@ -941,13 +941,7 @@ public class ViewerRouteOwnershipDeviceTest {
                 assertFalse(a.findViewById(R.id.tor_privacy_notice).isShown());
             });
             viewer.recreate();
-            await(() -> read(viewer, a -> a.findViewById(R.id.tor_load_page).isShown()), "Explicit Load after recreation");
-            BoundedActivityAction.onActivity(viewer, a -> {
-                assertEquals(WebActivity.ViewerRoute.TOR, a.viewerRoute());
-                assertFalse(a.findViewById(R.id.tor_privacy_notice).isShown());
-                assertTrue(a.findViewById(R.id.viewer_network_details_toggle).performClick());
-            });
-            assertFullPrivacyWarning(viewer);
+            checkRecreatedOnion(viewer, requests);
             closeScenario(viewer);
             await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE), "Onion owner drains");
             assertFalse(SharedPreferencesUtils.isAppUseTor(context));
@@ -955,6 +949,65 @@ public class ViewerRouteOwnershipDeviceTest {
             assertEquals("Only initial consent and explicit reload issue GET", 2, requests.get());
         } finally {
             release.countDown();
+        }
+    }
+
+    private void checkRecreatedOnion(ActivityScenario<WebActivity> viewer, AtomicInteger requests) {
+        try {
+            // Like ViewerNetworkDisplayDeviceTest, only the previous broker's BUSY barrier
+            // permits one explicit Retry. Retry must still leave Load to the user.
+            await(() -> read(viewer, a -> a.findViewById(R.id.tor_load_page).isShown()
+                    || a.findViewById(R.id.tor_retry).isShown()), "Recreated Tor viewer offers Load or refusal");
+            boolean refused = read(viewer, a -> {
+                View retry = a.findViewById(R.id.tor_retry);
+                if (!retry.isShown()) return false;
+                assertEquals(NativeFormProxyCoordinator.Failure.BUSY, fieldValue(a, "displayedRouteFailure"));
+                TextView route = a.findViewById(R.id.viewer_route_summary);
+                assertTrue(route.getText().toString().contains(a.getString(R.string.viewer_route_conflict)));
+                assertTrue(retry.isEnabled());
+                assertFalse(a.hasRendererForTests());
+                assertFalse(a.findViewById(R.id.tor_load_page).isShown());
+                return true;
+            });
+            assertEquals("Recreation cannot replay", 2, requests.get());
+            if (refused) {
+                await(() -> onMainRead(coordinator::availability) == NativeFormProxyCoordinator.Availability.IDLE,
+                        "Previous Tor owner drains before explicit Retry");
+                BoundedActivityAction.onActivity(viewer, a -> {
+                    View retry = a.findViewById(R.id.tor_retry);
+                    assertTrue(retry.isShown() && retry.isEnabled() && retry.performClick());
+                });
+            }
+            await(() -> read(viewer, a -> {
+                View load = a.findViewById(R.id.tor_load_page);
+                return load.isShown() && load.isEnabled();
+            }), "Explicit Load after recreation");
+            assertEquals("Route recovery cannot replay", 2, requests.get());
+            BoundedActivityAction.onActivity(viewer, a -> {
+                assertEquals(WebActivity.ViewerRoute.TOR, a.viewerRoute());
+                assertTrue(((InspectorWorkspace) fieldValue(a, "compactDebugger")).torWarningDismissed());
+                assertFalse(a.findViewById(R.id.tor_privacy_notice).isShown());
+                assertTrue(a.findViewById(R.id.viewer_network_details_toggle).performClick());
+            });
+            assertFullPrivacyWarning(viewer);
+        } catch (AssertionError failure) {
+            String state = read(viewer, a -> {
+                View load = a.findViewById(R.id.tor_load_page), retry = a.findViewById(R.id.tor_retry);
+                var inspector = (InspectorWorkspace) fieldValue(a, "compactDebugger");
+                return "route=" + a.viewerRoute() + " proxy=" + coordinator.availability()
+                        + " transport=" + tor.controller().snapshot().state + " renderer=" + a.hasRendererForTests()
+                        + " recovery=" + (fieldValue(a, "routeRecovery") != null)
+                        + " failure=" + fieldValue(a, "displayedRouteFailure")
+                        + " problem=" + fieldValue(a, "displayedRouteProblem")
+                        + " consent=" + (fieldValue(a, "onionOverrideDialog") != null)
+                        + " panel=" + panel(a) + " required=" + fieldValue(a, "needsExplicitLoad")
+                        + " load=" + load.isShown() + "/" + load.isEnabled()
+                        + " retry=" + retry.isShown() + "/" + retry.isEnabled()
+                        + " dock=" + a.findViewById(R.id.action_reload).isShown()
+                        + " dismissed=" + (inspector == null ? "missing" : inspector.torWarningDismissed())
+                        + " gets=" + requests.get();
+            });
+            throw new AssertionError("Recreated onion viewer: " + state, failure);
         }
     }
 

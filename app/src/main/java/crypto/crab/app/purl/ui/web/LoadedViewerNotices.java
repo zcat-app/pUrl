@@ -21,10 +21,11 @@ import crypto.crab.app.purl.ui.web.WebActivity.ViewerRoute;
 final class LoadedViewerNotices {
     private final View root;
     private final boolean zorro;
-    private final TorWarningLead torLead;
+    private TorWarningLead torLead;
     private final ShareScrollView scroller;
     private final ViewerWarningRow warnings;
-    private final Notice dns, script, forms, cookies, inspectionFailure;
+    private Notice dns;
+    private final Notice script, forms, cookies, inspectionFailure;
     private final TextView i2pWarning;
     private Notice i2pLimit, i2pForms, lookupFailure;
     private CharSequence currentI2pLimit = "";
@@ -40,10 +41,7 @@ final class LoadedViewerNotices {
         stage.addView(warnings, stage.indexOfChild(scroller),
                 new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
-        final View banner = root.findViewById(R.id.tor_privacy_banner);
-        torLead = route == ViewerRoute.TOR ? root.findViewById(R.id.tor_privacy_notice) : null;
-        dns = new Notice(route != ViewerRoute.TOR ? null
-                : banner != null ? banner : root.findViewById(R.id.tor_privacy_notice), 0, 0, false);
+        if (route == ViewerRoute.TOR) bindTorWarning();
         script = new Notice(root.findViewById(R.id.tor_javascript_panel), R.id.tor_javascript_notice,
                 R.string.js_title, false, R.id.tor_javascript_choice);
         forms = new Notice(root.findViewById(R.id.native_forms_notice), R.id.native_forms_status,
@@ -53,6 +51,15 @@ final class LoadedViewerNotices {
         inspectionFailure = new Notice(root.findViewById(R.id.request_body_failure_notice), R.id.info_view,
                 R.string.viewer_request_inspection, false);
         i2pWarning = route == ViewerRoute.I2P ? i2pWarning(root.getContext(), zorro, openI2pPrivacy) : null;
+    }
+
+    // A Direct entry can become Tor after onion confirmation. Keep the existing banner,
+    // dismissal owner and warning row when that happens.
+    void bindTorWarning() {
+        if (dns != null) return;
+        torLead = root.findViewById(R.id.tor_privacy_notice);
+        final View banner = root.findViewById(R.id.tor_privacy_banner);
+        dns = new Notice(banner != null ? banner : torLead, 0, 0, false);
     }
 
     void showLookupFailure(TextView action, int message) {
@@ -95,7 +102,7 @@ final class LoadedViewerNotices {
         if (collapsed != isCollapsed()) warnings.showFirst();
         if (torLead != null) torLead.setFixedPreview(collapsed);
         if (i2pWarning != null) updateI2pNotices(collapsed);
-        dns.place(collapsed);
+        if (dns != null) dns.place(collapsed);
         if (lookupFailure != null) lookupFailure.place(collapsed, 0);
         script.place(collapsed && scriptDisclosure);
         forms.place(collapsed && formsDisclosure);

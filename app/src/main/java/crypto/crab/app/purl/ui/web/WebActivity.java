@@ -4361,6 +4361,7 @@ public class WebActivity extends WebViewExportActivity {
                     if (!resumed || dialog != onionOverrideDialog || !onionOverridePending || !destination.equals(url)) return;
                     onionOverridePending = false; onionOverrideDialog = null;
                     isTorEnabled = true; entryAdmitted = true; initialNavigationPending = true;
+                    loadedNotices.bindTorWarning();
                     installPrivateStatusStrip();
                     retireRenderer(renderer);
                     if (ensureRenderer()) configureViewer();

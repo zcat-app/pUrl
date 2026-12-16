@@ -30,7 +30,7 @@ public class AboutActivity extends TorActivity {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        initChromeTabs(context);
+        if (!crypto.crab.app.purl.utils.SharedPreferencesUtils.didBrowsingLoadFail(this)) initChromeTabs(context);
 
         setContentView(R.layout.about_activity);
 

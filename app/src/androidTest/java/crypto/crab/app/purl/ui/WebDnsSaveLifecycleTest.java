@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.nym.WebDnsEditor;
 import crypto.crab.app.purl.nym.WebDnsPreferences;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 import static org.junit.Assert.*;
 
@@ -57,6 +58,22 @@ public final class WebDnsSaveLifecycleTest {
 
     private void exercise(boolean refuse) throws Exception {
         var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String original = SharedPreferencesUtils.getAppLanguage(context);
+        var originalLocale = java.util.Locale.getDefault();
+        try {
+            exercise(refuse, original);
+            if (!"es".equals(original)) {
+                assertTrue(SharedPreferencesUtils.setAppLanguage(context, "es"));
+                exercise(refuse, "es");
+            }
+        } finally {
+            java.util.Locale.setDefault(originalLocale);
+            assertTrue(SharedPreferencesUtils.setAppLanguage(context, original));
+        }
+    }
+
+    private void exercise(boolean refuse, String language) throws Exception {
+        var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         try (var record = new WebDnsTestRecord(context);
              var scenario = ActivityScenario.launch(SettingsActivity.class)) {
             var original = new AtomicReference<Object>();
@@ -66,6 +83,18 @@ public final class WebDnsSaveLifecycleTest {
                 scenario.onActivity(host -> {
                     var dialog = WebDnsPicker.show(host, WebDnsEditor.Scope.SETTINGS, null,
                             () -> fail("Discarded owner received a Save"));
+                    assertEquals(language, host.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                    String summary = host.<TextView>findViewById(R.id.web_dns_summary).getText().toString();
+                    assertEquals(host.getString(R.string.web_dns_defaults_summary), summary);
+                    String label = host.getString(R.string.web_dns_defaults);
+                    if ("es".equals(language)) {
+                        assertEquals("Por defecto", summary);
+                        assertEquals("Usar valores predeterminados", label);
+                    }
+                    var rows = new java.util.ArrayList<View>();
+                    dialog.getWindow().getDecorView().findViewsWithText(rows, label, View.FIND_VIEWS_WITH_TEXT);
+                    assertEquals(1, rows.size());
+                    assertEquals(label, ((TextView) rows.get(0)).getText().toString());
                     dialog.findViewById(R.id.web_dns_advanced).performClick();
                     dialog.<EditText>findViewById(R.id.web_dns_address).setText(ADDRESS);
                     dialog.<EditText>findViewById(R.id.web_dns_ip).setText("11.0.0.82");
@@ -117,7 +146,8 @@ public final class WebDnsSaveLifecycleTest {
                     dialog.dismiss();
                 }
                 TextView summary = host.findViewById(R.id.web_dns_summary);
-                assertEquals(host.getString(refuse ? R.string.web_dns_defaults : R.string.web_dns_custom),
+                assertEquals(language, host.getResources().getConfiguration().getLocales().get(0).getLanguage());
+                assertEquals(host.getString(refuse ? R.string.web_dns_defaults_summary : R.string.web_dns_custom),
                         summary.getText().toString());
             });
             scenario.recreate();

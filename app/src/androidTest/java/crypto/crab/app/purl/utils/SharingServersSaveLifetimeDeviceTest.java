@@ -1,5 +1,11 @@
 package crypto.crab.app.purl.utils;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.*;
 
 import android.app.Activity;
@@ -106,7 +112,13 @@ public class SharingServersSaveLifetimeDeviceTest {
             assertTrue(SharedPreferencesUtils.setAppLanguage(context, language));
         }
     }
-    private enum SaveCase { CUSTOM, DEFAULT, RESTORE, REVERTED, FAILED }
+    private enum SaveCase {
+        CUSTOM, DEFAULT, RESTORE, REVERTED, RESTORE_REVERTED, FAILED, FAILED_REVERTED;
+
+        boolean restore() { return this == RESTORE || this == RESTORE_REVERTED; }
+        boolean reverted() { return this == REVERTED || this == RESTORE_REVERTED || this == FAILED_REVERTED; }
+        boolean refused() { return this == FAILED || this == FAILED_REVERTED; }
+    }
 
     @Test public void rotatedBackUsesOnlyConfirmedSaveOrRestoreWithoutReplacingLaterEdits() throws Exception {
         final var file = new File(context.getFilesDir(), SharedPreferencesUtils.APP_SHARING_SERVERS);
@@ -114,7 +126,11 @@ public class SharingServersSaveLifetimeDeviceTest {
         final var language = SharedPreferencesUtils.getAppLanguage(context);
         try {
             assertTrue(SharedPreferencesUtils.setAppLanguage(context, "en"));
-            for (var test : SaveCase.values()) rotatedBack(file, test);
+            for (var test : SaveCase.values()) {
+                // Keep the post-completion cases, and also exit before the queued install.
+                rotatedBack(file, test, false);
+                if (!test.refused()) rotatedBack(file, test, true);
+            }
             for (boolean gesture : DraftBackInput.modes()) {
                 final byte[] before = Files.readAllBytes(file.toPath());
                 for (boolean dirty : new boolean[]{false, true}) {
@@ -135,7 +151,7 @@ public class SharingServersSaveLifetimeDeviceTest {
         }
     }
 
-    private void rotatedBack(File file, SaveCase test) throws Exception {
+    private void rotatedBack(File file, SaveCase test, boolean exitWhileHeld) throws Exception {
         final var original = SharingServerConfig.custom("wss://before.example/v1", "files.example", "5001");
         assertTrue(SharedPreferencesUtils.setSharingServerConfig(context, original));
         final byte[] before = Files.readAllBytes(file.toPath());
@@ -163,49 +179,80 @@ public class SharingServersSaveLifetimeDeviceTest {
                 scenario.onActivity(a -> {
                     a.<EditText>findViewById(R.id.sharing_port).setText("05002");
                     if (test == SaveCase.DEFAULT) a.<CompoundButton>findViewById(R.id.sharing_official).setChecked(true);
-                    var command = a.findViewById(test == SaveCase.RESTORE ? R.id.sharing_restore : R.id.sharing_save);
+                    var command = a.findViewById(test.restore() ? R.id.sharing_restore : R.id.sharing_save);
                     assertTrue(command.isEnabled() && command.performClick());
                 });
                 for (int pass = 0; pass < 2; pass++) {
                     scenario.recreate();
                     await(() -> read(scenario, a -> !(Boolean) field((SharingServersActivity) a, "loading")), "Read before install");
                     assertFalse(read(scenario, a -> a.findViewById(R.id.sharing_restore).isEnabled()));
-                    if (pass == 0 && test == SaveCase.REVERTED)
+                    if (pass == 0 && test.reverted())
                         scenario.onActivity(a -> a.<EditText>findViewById(R.id.sharing_port).setText("5001"));
                 }
                 assertArrayEquals(before, Files.readAllBytes(file.toPath()));
                 assertEquals(0, moves.get());
-                if (test == SaveCase.FAILED) Files.createDirectory(pending);
+                if (exitWhileHeld || test.reverted()) {
+                    scenario.onActivity(a -> {
+                        assertEquals(test.reverted() ? "5001" : "05002",
+                                a.<EditText>findViewById(R.id.sharing_port).getText().toString());
+                        assertTrue(a.findViewById(R.id.sharing_back).performClick());
+                        assertEquals("Pending Back compares with the submitted fields", !test.reverted(), a.isFinishing());
+                    });
+                    if (test.reverted()) {
+                        if (exitWhileHeld) DraftBackInput.discard();
+                        else {
+                            onView(withId(android.R.id.button1)).inRoot(isDialog())
+                                    .check(matches(withText(R.string.draft_keep_editing))).perform(click());
+                            scenario.onActivity(a -> {
+                                assertFalse(a.isFinishing());
+                                assertEquals("5001", a.<EditText>findViewById(R.id.sharing_port).getText().toString());
+                            });
+                        }
+                    }
+                    if (exitWhileHeld) DraftBackInput.finished(scenario);
+                    assertTrue("Back does not cancel the original submission", SharingServerSaveGate.isBusy());
+                    assertEquals(0, moves.get());
+                    assertArrayEquals(before, Files.readAllBytes(file.toPath()));
+                }
+                if (test.refused()) Files.createDirectory(pending);
             } finally {
                 release.countDown();
                 holder.get(5, TimeUnit.SECONDS);
                 assertTrue(worker.awaitTermination(5, TimeUnit.SECONDS));
             }
-            await(() -> read(scenario, a -> a.findViewById(R.id.sharing_restore).isEnabled()), "Retired write");
+            assertFalse(SharingServerSaveGate.isBusy());
+            if (!exitWhileHeld)
+                await(() -> read(scenario, a -> a.findViewById(R.id.sharing_restore).isEnabled()), "Retired write");
             var installed = SharedPreferencesUtils.getSharingServerConfig(context);
-            if (test == SaveCase.FAILED) {
+            if (test.refused()) {
                 assertArrayEquals(before, Files.readAllBytes(file.toPath()));
                 scenario.onActivity(a -> assertEquals(a.getString(R.string.sharing_save_failed),
                         SharingServersDeviceTest.statusText(a)));
             } else {
                 await(() -> moves.get() > 0, "One actual install");
-                if (test == SaveCase.DEFAULT || test == SaveCase.RESTORE)
-                    assertEquals(SharingServerConfig.Mode.OFFICIAL, installed.mode());
-                else assertEquals(5002, installed.fileRelay().port());
+                var expected = test == SaveCase.DEFAULT || test.restore() ? SharingServerConfig.official()
+                        : SharingServerConfig.custom(original.mailboxUrl(), original.fileRelay().host(), "5002");
+                assertEquals(expected.mode(), installed.mode());
+                assertEquals(expected.mailboxUrl(), installed.mailboxUrl());
+                assertEquals(expected.fileRelay().authority(), installed.fileRelay().authority());
             }
-            boolean dirty = test == SaveCase.REVERTED || test == SaveCase.FAILED;
+            if (exitWhileHeld) {
+                assertEquals("Only the original submission installs", 1, moves.get());
+                return;
+            }
+            boolean dirty = test.refused() ? !test.reverted() : test.reverted();
             scenario.onActivity(a -> {
-                if (dirty) assertEquals(test == SaveCase.REVERTED ? "5001" : "05002",
+                if (test.reverted() || test.refused()) assertEquals(test.reverted() ? "5001" : "05002",
                         a.<EditText>findViewById(R.id.sharing_port).getText().toString());
                 assertTrue(a.findViewById(R.id.sharing_back).performClick());
                 assertEquals(!dirty, a.isFinishing());
             });
             if (dirty) DraftBackInput.discard();
             DraftBackInput.finished(scenario);
-            assertEquals(test == SaveCase.FAILED ? 0 : 1, moves.get());
+            assertEquals(test.refused() ? 0 : 1, moves.get());
         } finally {
             observer.stopWatching();
-            if (test == SaveCase.FAILED) Files.deleteIfExists(pending);
+            if (test.refused()) Files.deleteIfExists(pending);
         }
     }
 

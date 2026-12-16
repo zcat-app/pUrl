@@ -22,6 +22,8 @@ import java.util.Locale;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.tor.TorController;
 import crypto.crab.app.purl.ui.web.ExplicitVisitActivity;
+import crypto.crab.app.purl.ui.web.WebActivity;
+import crypto.crab.app.purl.utils.RequestUtils;
 import crypto.crab.app.purl.utils.Appearance;
 import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
@@ -90,6 +92,97 @@ public final class UnreadableSettingsHostTest {
             Files.deleteIfExists(file);
             SettingsWriterFixture.reset();
         }
+    }
+
+    /** Exercise real Settings writes and About link dispatch without bootstrapping a native service in the host. */
+    public static final class LocalAbout extends AboutActivity {
+        @Override protected boolean shouldStartTor() { return false; }
+    }
+
+    @Test public void aboutLinksUseOnlyTheLatestConfirmedChoiceAtTap() throws Exception {
+        Application app = ApplicationProvider.getApplicationContext();
+        SettingsWriterFixture.reset();
+        try {
+            for (boolean original : new boolean[]{false, true}) {
+                for (boolean refuse : new boolean[]{false, true}) {
+                    assertTrue(SharedPreferencesUtils.setAppUseTor(app, original));
+                    var pending = app.getFilesDir().toPath().resolve("browsing-v1.new");
+                    var release = new java.util.concurrent.CountDownLatch(1);
+                    var settings = Robolectric.buildActivity(SettingsActivity.class).setup();
+                    try {
+                        if (refuse) Files.createDirectory(pending);
+                        var hold = SettingsWriterFixture.writer().submit(() -> {
+                            assertTrue(release.await(15, java.util.concurrent.TimeUnit.SECONDS));
+                            return null;
+                        });
+                        SettingsSectionsHostTest.settings(settings.get()).show(SettingsPresentation.Page.BROWSING);
+                        CompoundButton toggle = settings.get().findViewById(R.id.tor_switch);
+                        assertTrue(toggle.isEnabled());
+                        toggle.performClick();
+                        assertFalse(toggle.isEnabled());
+                        assertEquals(original, SharedPreferencesUtils.isAppUseTor(app));
+                        var about = Robolectric.buildActivity(LocalAbout.class).setup();
+                        try {
+                            assertLink(about.get(), R.id.about_bluesky, RequestUtils.BLUESKY_URL, original);
+                            release.countDown();
+                            hold.get(5, java.util.concurrent.TimeUnit.SECONDS);
+                            SettingsWriterFixture.settle();
+                            boolean confirmed = refuse ? original : !original;
+                            assertTrue(toggle.isEnabled());
+                            assertEquals(confirmed, toggle.isChecked());
+                            assertEquals(confirmed, SharedPreferencesUtils.isAppUseTor(app));
+                            assertLink(about.get(), R.id.about_github, RequestUtils.PROJECT_GITHUB_URL, confirmed);
+                            about.recreate();
+                            assertLink(about.get(), R.id.about_bluesky, RequestUtils.BLUESKY_URL, confirmed);
+                        } finally { about.pause().stop().destroy(); }
+                    } finally {
+                        release.countDown();
+                        SettingsWriterFixture.settle();
+                        settings.pause().stop().destroy();
+                        if (refuse) Files.deleteIfExists(pending);
+                    }
+                }
+            }
+        } finally { SettingsWriterFixture.reset(); }
+    }
+
+    @Test public void restoredDirectAboutUsesUnreadableFallbackForNewLinksWithoutStartingTor() throws Exception {
+        Application app = ApplicationProvider.getApplicationContext();
+        SettingsWriterFixture.reset();
+        var file = app.getFilesDir().toPath().resolve("browsing-v1");
+        byte[] corrupt = {1, 7, 101, 110, 0};
+        try {
+            assertTrue(SharedPreferencesUtils.setAppUseTor(app, false));
+            var state = new android.os.Bundle();
+            var prior = Robolectric.buildActivity(AboutActivity.class).setup();
+            prior.pause().saveInstanceState(state).stop().destroy();
+            assertFalse(state.getBoolean("viewer.withTor", true));
+            SettingsWriterFixture.reset();
+            Files.write(file, corrupt);
+            SharedPreferencesUtils.initializeBrowsing(app);
+            assertTrue(SharedPreferencesUtils.didBrowsingLoadFail(app));
+            var restored = Robolectric.buildActivity(AboutActivity.class).setup(state);
+            try {
+                assertFalse(TorController.get(app).hasStarted());
+                assertLink(restored.get(), R.id.about_github, RequestUtils.PROJECT_GITHUB_URL, true);
+                assertFalse(TorController.get(app).hasStarted());
+                assertArrayEquals(corrupt, Files.readAllBytes(file));
+            } finally { restored.pause().stop().destroy(); }
+        } finally {
+            Files.deleteIfExists(file);
+            SettingsWriterFixture.reset();
+        }
+    }
+
+    private static void assertLink(AboutActivity about, int id, String address, boolean tor) {
+        assertTrue(about.findViewById(id).performClick());
+        var launch = Shadows.shadowOf(about).getNextStartedActivity();
+        assertNotNull(launch);
+        // No external browser is installed in this host. Direct takes the explicit in-app fallback.
+        assertEquals(ExplicitVisitActivity.class.getName(), launch.getComponent().getClassName());
+        assertEquals(tor, launch.getBooleanExtra(ExplicitVisitActivity.WITH_TOR, !tor));
+        assertEquals(address, launch.getStringExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW));
+        assertNull(Shadows.shadowOf(about).getNextStartedActivity());
     }
 
     private static void checkAbout(Intent intent) {

@@ -679,6 +679,7 @@ public class ViewerRouteOwnershipDeviceTest {
             await(() -> onMainRead(() -> coordinator.availability()==NativeFormProxyCoordinator.Availability.IDLE),"Localized on owner drains");
         }
         SharedPreferencesUtils.setAppUseJavascript(context,false); final var viewer=launch(true,"/one"); rendered(viewer,"one");
+        awaitNativeNotice(viewer);
         BoundedActivityAction.onActivity(viewer,a -> assertPrivacyNotice(a,true));
         final int before=count("/one"); SharedPreferencesUtils.setAppUseJavascript(context,true);
         viewer.moveToState(androidx.lifecycle.Lifecycle.State.CREATED); viewer.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);

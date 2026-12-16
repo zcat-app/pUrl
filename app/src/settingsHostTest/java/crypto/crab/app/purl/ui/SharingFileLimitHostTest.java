@@ -201,8 +201,23 @@ public final class SharingFileLimitHostTest {
             assertEquals(saved.mailboxUrl(),installed.mailboxUrl());
             assertEquals(saved.fileRelay().authority(),installed.fileRelay().authority());
             assertSame(help,help(presentation.intro,screen.getText(R.string.settings_section_info)));
+            final var serverFile=screen.getFilesDir().toPath().resolve("sharing-servers-v1");
+            final var prior=Files.exists(serverFile)?Files.readAllBytes(serverFile):null;
             assertTrue(screen.findViewById(R.id.sharing_back).performClick());
+            assertFalse(screen.isFinishing());
+            final var prompt=(AlertDialog)org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            assertNotNull(prompt);
+            assertTrue(prompt.isShowing());
+            assertDraft(mailbox,host,port);
+            assertEquals(screen.getString(R.string.draft_keep_editing),
+                    prompt.getButton(DialogInterface.BUTTON_POSITIVE).getText().toString());
+            final var discard=prompt.getButton(DialogInterface.BUTTON_NEGATIVE);
+            assertEquals(screen.getString(R.string.draft_discard),discard.getText().toString());
+            assertTrue(discard.performClick());
+            await(screen::isFinishing);
             assertTrue(screen.isFinishing());
+            if(prior==null)assertTrue(Files.notExists(serverFile));
+            else assertArrayEquals(prior,Files.readAllBytes(serverFile));
             assertEquals(96,LiveFileSettings.read(screen));
             final var afterBack=SharedPreferencesUtils.getSharingServerConfig(screen);
             assertEquals(saved.mode(),afterBack.mode());

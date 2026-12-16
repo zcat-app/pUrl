@@ -12,9 +12,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 /** Hold the real writer until its caller is again the focused Activity. */
 public final class DelayedSettings {
+    private static boolean confirmed(android.content.Context context, int id) {
+        if (id == R.id.tor_switch) return SharedPreferencesUtils.isAppUseTor(context);
+        if (id == R.id.js_switch) return SharedPreferencesUtils.isAppUseJavascript(context);
+        if (id == R.id.safe_browsing_switch) return SharedPreferencesUtils.isAppUseSafeBrowsing(context);
+        throw new AssertionError("Unexpected browsing switch " + id);
+    }
+
     private static ExecutorService writer() throws Exception {
         var field = SettingsActivity.class.getDeclaredField("writer");
         field.setAccessible(true);
@@ -28,6 +36,9 @@ public final class DelayedSettings {
         var pending = directory.resolve("browsing-v1.new");
         var blocker = pending.resolve("blocker");
         var original = NavigationDeviceTest.resumed(type);
+        var initial = new java.util.LinkedHashMap<Integer, Boolean>();
+        for (int id : ids) initial.put(id, confirmed(instrumentation.getTargetContext(), id));
+        assertEquals(ids.length, initial.size());
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var writer = writer();
@@ -50,10 +61,14 @@ public final class DelayedSettings {
                 try {
                     assertTrue(screen.findViewById(R.id.settings_browsing_open).performClick());
                     for (int id : ids) {
-                        var toggle = screen.findViewById(id);
-                        assertTrue(toggle.isShown() && toggle.isEnabled());
-                        assertTrue(toggle.performClick());
+                        android.widget.CompoundButton toggle = screen.findViewById(id);
+                        assertTrue(toggle.isShown() && toggle.isEnabled() && toggle.isClickable());
+                        boolean before = initial.get(id);
+                        assertEquals(before, toggle.isChecked());
+                        toggle.performClick(); // Check the actual pending transition and the worker's outcome.
                         assertFalse(toggle.isEnabled());
+                        assertEquals(before, toggle.isChecked());
+                        assertEquals(before, confirmed(screen, id));
                     }
                 } finally { screen.finish(); }
             });
@@ -70,6 +85,10 @@ public final class DelayedSettings {
                     Files.deleteIfExists(pending);
                 }
             }
+        }
+        for (int id : ids) {
+            boolean before = initial.get(id);
+            assertEquals(reject ? before : !before, confirmed(instrumentation.getTargetContext(), id));
         }
         // A newly required private script choice may now hold window focus.
         owner.onActivity(a -> {

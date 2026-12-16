@@ -54,7 +54,13 @@ public final class SettingsReviewRegressionHostTest {
     assertTrue(release.await(10, java.util.concurrent.TimeUnit.SECONDS));
     return null;
    });
-   assertTrue(original.findViewById(R.id.tor_switch).performClick());
+   CompoundButton toggle=original.findViewById(R.id.tor_switch);
+   assertTrue(toggle.isShown() && toggle.isEnabled() && toggle.isClickable());
+   assertEquals(initial,toggle.isChecked());
+   toggle.performClick(); // A checked-change listener owns this write, not an OnClickListener.
+   assertFalse(toggle.isEnabled());
+   assertEquals(initial,toggle.isChecked());
+   assertEquals(initial,SharedPreferencesUtils.isAppUseTor(original));
    c.recreate();
    assertNotSame(original,c.get());
    assertEquals(SettingsPresentation.Page.BROWSING,settings(c.get()).page);
@@ -87,7 +93,7 @@ public final class SettingsReviewRegressionHostTest {
   }
  }
  @Test public void clearLandingDividersReachTheirApprovedInnerCardEdge()throws Exception{
-  each(411,891,(a,p)->{if(p.ui.zorro)return;int count=0;for(View line:views(root(a)))if("settings.row.divider".equals(line.getTag())){ViewGroup parent=(ViewGroup)line.getParent();assertEquals(parent.getWidth()-parent.getPaddingRight(),line.getRight());assertEquals(parent.getPaddingLeft()+p.ui.dp(40),line.getLeft());count++;}assertEquals(5,count);});
+  each(411,891,(a,p)->{if(p.ui.zorro)return;int count=0;for(View line:views(root(a)))if("settings.row.divider".equals(line.getTag())){ViewGroup parent=(ViewGroup)line.getParent();assertEquals(parent.getWidth()-parent.getPaddingRight(),line.getRight());assertEquals(parent.getPaddingLeft()+p.ui.dp(40),line.getLeft());count++;}assertEquals(6,count);SettingsFidelityHostTest.assertLandingOrder(a);});
  }
  @Test public void wideLandingGroupsShareAReadableColumnAndRetainNavigation()throws Exception{
   each(900,600,(a,p)->{ViewGroup body=p.root.findViewWithTag("settings.body.HOME");assertTrue(body.getWidth()<=p.ui.dp(720));assertTrue(body.getWidth()>p.ui.dp(400));List<View> sections=new ArrayList<>();for(View v:views(body))if("settings.group.heading".equals(v.getTag()))sections.add(v);assertEquals(2,sections.size());int[] left=new int[2],right=new int[2];sections.get(0).getLocationInWindow(left);sections.get(1).getLocationInWindow(right);assertEquals(left[0],right[0]);assertTrue(right[1]>left[1]);if(!p.ui.zorro){View clean=a.findViewById(R.id.nav_clean);assertNotNull(clean);assertTrue(clean.isShown());}});

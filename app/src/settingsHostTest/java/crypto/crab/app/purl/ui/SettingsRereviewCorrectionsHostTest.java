@@ -147,6 +147,28 @@ public class SettingsRereviewCorrectionsHostTest {
         }
     }
 
+    private static void assertSelectorDraft(SharingServersActivity activity, boolean custom) {
+        assertEquals(custom,customMode(activity));
+        int[] ids={R.id.sharing_mailbox,R.id.sharing_host,R.id.sharing_port};
+        String[] values={VALID_MAILBOX,HOST,"5001"};
+        for(int i=0;i<ids.length;i++){
+            EditText field=activity.findViewById(ids[i]);
+            assertEquals(values[i],field.getText().toString());
+            assertEquals(custom,field.isEnabled());
+            assertEquals(custom,field.isShown());
+        }
+        final var pair=custom?SharingServerConfig.custom(VALID_MAILBOX,HOST,"5001"):SharingServerConfig.official();
+        final TextView official=activity.findViewById(R.id.sharing_official_addresses);
+        final TextView effective=activity.findViewById(R.id.sharing_effective);
+        assertEquals(!custom,official.isShown());
+        assertEquals(custom,effective.isShown());
+        final String expected=activity.getString(R.string.settings_section_mailbox)+"\n"+pair.mailboxUrl()
+                +"\n\n"+activity.getString(R.string.settings_section_mailbox_host)+"\n"+pair.mailbox().authority()
+                +"\n\n"+activity.getString(R.string.settings_section_files)+"\n"+pair.fileRelay().authority();
+        assertEquals(expected,effective.getText().toString());
+        if(!custom)assertEquals(expected,official.getText().toString());
+    }
+
     @Test public void openSelectorNeverShowsAChoiceTheDraftDidNotAccept()throws Exception{
         for(var skin:Appearance.Skin.values()){
             configure("cs",skin,Appearance.Mode.LIGHT,2);Application application=ApplicationProvider.getApplicationContext();
@@ -170,12 +192,13 @@ public class SettingsRereviewCorrectionsHostTest {
                 official.setEnabled(true);custom.setEnabled(true);official.setChecked(true);
                 assertTrue("The open sheet follows the draft",checked(sheet.getChildAt(0)));assertFalse(checked(sheet.getChildAt(1)));
                 assertTrue(sheet.getChildAt(0).isEnabled()&&sheet.getChildAt(1).isEnabled());
-                assertEquals(SharingServerConfig.OFFICIAL_FILE_PORT,Integer.parseInt(((EditText)activity.findViewById(R.id.sharing_port)).getText().toString()));
+                assertSelectorDraft(activity,false);
+                assertStoredPair(application,storedPair,stored);
                 // The next explicit choice is accepted and dismisses the sheet; Custom keeps the fields the user sees.
                 sheet.getChildAt(1).performClick();ShadowLooper.idleMainLooper();
                 assertNull(sections.ui.dialog);assertTrue(customMode(activity));
                 assertTrue(activity.findViewById(R.id.sharing_port).isEnabled());
-                assertEquals(Integer.toString(SharingServerConfig.OFFICIAL_FILE_PORT),((EditText)activity.findViewById(R.id.sharing_port)).getText().toString());
+                assertSelectorDraft(activity,true);
                 assertStoredPair(application,storedPair,stored);
             }finally{controller.pause().stop().destroy();}
         }

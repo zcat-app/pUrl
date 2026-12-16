@@ -3,6 +3,8 @@ package crypto.crab.app.purl.ui;
 import static crypto.crab.app.purl.utils.CustomTabsUtils.initChromeTabs;
 import static crypto.crab.app.purl.utils.RequestUtils.BLUESKY_URL;
 import static crypto.crab.app.purl.utils.RequestUtils.PROJECT_GITHUB_URL;
+import static crypto.crab.app.purl.utils.RequestUtils.websiteVisitRequest;
+import static crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor;
 
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -167,7 +169,8 @@ public class AboutActivity extends TorActivity {
     }
 
     private View.OnClickListener createOnClickOpenUrl(final String url) {
-        return v -> visitLink(url);
+        // Each tap starts a new visit. The route saved with this About window may be stale.
+        return v -> websiteVisitRequest(this, url, isAppUseTor(this));
     }
 
 }

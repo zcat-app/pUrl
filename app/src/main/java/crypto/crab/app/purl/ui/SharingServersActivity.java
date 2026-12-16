@@ -115,13 +115,17 @@ public final class SharingServersActivity extends crypto.crab.app.purl.ui.Appear
     }
 
     private boolean changedDraft() {
-        // Back can arrive before a replacement's initial read callback.
-        if (loading && outstanding != null && Boolean.TRUE.equals(outstanding.accepted)) {
-            final Fields current = draftFields();
-            return !current.equals(outstanding.submitted) && !current.equals(installedFields(outstanding.target));
+        final Fields current = draftFields();
+        final Submission write = outstanding;
+        if (write != null) {
+            // Back may precede the initial read or the UI callback. While queued, only
+            // edits made after submission are unsaved, including a return to the old pair.
+            final Boolean accepted = write.accepted;
+            if (accepted == null) return !current.equals(write.submitted);
+            if (accepted) return !current.equals(write.submitted) && !current.equals(installedFields(write.target));
         }
-        reconcileSubmission();
-        return !saving && baseline != null && !baseline.equals(draftFields());
+        // A refused write leaves the previous baseline in force.
+        return baseline != null && !baseline.equals(current);
     }
 
     private Fields draftFields() {

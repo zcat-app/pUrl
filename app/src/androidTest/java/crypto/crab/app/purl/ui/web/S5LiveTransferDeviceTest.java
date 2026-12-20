@@ -572,6 +572,7 @@ public final class S5LiveTransferDeviceTest {
 
     private void resendReviewedItem(ActivityScenario<PrivateLibraryActivity> screen,
                                     int expectedSize, String expectedDigest, String expectedName, boolean tor) throws Exception {
+        assertTrue("Resend needs the actual peer window size", expectedSize > 0);
         final var returnState = LiveDeliveryDeviceTest.read(screen, s -> s.state);
         final boolean wasKept = LiveDeliveryDeviceTest.read(screen, s -> s.kept);
         assertTrue(returnState == PrivateLibrarySession.State.RAW || returnState == PrivateLibrarySession.State.POST);
@@ -790,16 +791,28 @@ public final class S5LiveTransferDeviceTest {
     @Test
     public void direct128ReceiveReviewKeepAndBoundaries() throws Exception {
         requireS5OptIn("direct128ReceiveReviewKeepAndBoundaries");
+        seedDirect128(true);
+    }
+
+    @Test
+    public void direct128ReceiveReviewKeepOnly() throws Exception {
+        requireS5OptIn("direct128ReceiveReviewKeepOnly");
+        seedDirect128(false);
+    }
+
+    private void seedDirect128(boolean boundaries) throws Exception {
         assertEquals("128 MiB candidate APK required", 128 * MIB, targetArchiveInputBytes());
         try (final var screen = live.open(); final var finish = BoundedActivityAction.finishBeforeClose(screen)) {
-            setFileLimitFromLibrary(screen, 256);
-            refuseOverLimitBeforeAcceptance(screen, "mht", 128 * MIB + 1, false, 128L * MIB);
-            receiveMhtFileOnly(screen, 128 * MIB + 1, false);
-
+            if (boundaries) {
+                setFileLimitFromLibrary(screen, 256);
+                refuseOverLimitBeforeAcceptance(screen, "mht", 128 * MIB + 1, false, 128L * MIB);
+                receiveMhtFileOnly(screen, 128 * MIB + 1, false);
+            }
             setFileLimitFromLibrary(screen, 128);
-            receiveValidMht(screen, "send", 128 * MIB - 1, false);
-            deleteItem(screen);
-
+            if (boundaries) {
+                receiveValidMht(screen, "send", 128 * MIB - 1, false);
+                deleteItem(screen);
+            }
             receiveValidMht(screen, "send", 128 * MIB, false);
             keepRaw(screen);
         } finally {
@@ -810,7 +823,18 @@ public final class S5LiveTransferDeviceTest {
     @Test
     public void direct128ColdReopenAndResend() throws Exception {
         requireS5OptIn("direct128ColdReopenAndResend");
+        coldDirect128(true);
+    }
+
+    @Test
+    public void direct128ColdReopenAndResendOnly() throws Exception {
+        requireS5OptIn("direct128ColdReopenAndResendOnly");
+        coldDirect128(false);
+    }
+
+    private void coldDirect128(boolean boundaries) throws Exception {
         final int inputBytes = targetArchiveInputBytes();
+        if (!boundaries) assertEquals(128 * MIB, inputBytes);
         assertTrue("128 MiB or 64 MiB candidate APK required (proves 128 MiB kept item survives lowering intake to 64 MiB)",
                 inputBytes == 128 * MIB || inputBytes == 64 * MIB);
         final String expectedDigest = S5MhtFixture.sha256(128 * MIB);
@@ -820,7 +844,7 @@ public final class S5LiveTransferDeviceTest {
                 refuseOverLimitBeforeAcceptance(screen, "mht", 64 * MIB + 1, false, 64L * MIB);
             }
             openKeptRaw(screen, 128 * MIB, expectedDigest);
-            verifyLowerSenderLimitBlocksBeforeCode(screen, 64);
+            if (boundaries) verifyLowerSenderLimitBlocksBeforeCode(screen, 64);
             resendReviewedItem(screen, 128 * MIB, expectedDigest, "raw-saved-page.mht", false);
             deleteItem(screen);
         } finally {

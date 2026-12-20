@@ -8,11 +8,14 @@ between seed and cold-reopen steps, and refuses skipped/masked instrumentation r
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import secrets
 import signal
 import subprocess
 import sys
+
+from verify_instrumentation import verify
 
 PACKAGE = 'crypto.crab.app.purl'
 TEST_CLASS = PACKAGE + '.ui.web.S5LiveTransferDeviceTest'
@@ -45,6 +48,13 @@ PROFILES = {
         'steps': [
             ('direct128ReceiveReviewKeepAndBoundaries', 'first'),
             ('direct128ColdReopenAndResend', 'first'),
+        ],
+    },
+    'direct-128-retry': {
+        'tor': False,
+        'steps': [
+            ('direct128ReceiveReviewKeepOnly', 'first'),
+            ('direct128ColdReopenAndResendOnly', 'first'),
         ],
     },
     'direct-128-to-64': {
@@ -111,19 +121,55 @@ def force_stop(adb: str, serial: str) -> None:
     run_adb(adb, serial, 'shell', 'am', 'force-stop', PACKAGE + '.test', timeout=15)
 
 
-def verify_instrument_output(raw: str, method: str) -> None:
-    if 'OK (1 test)' not in raw or 'FAILURES!!!' in raw or 'shortMsg=' in raw:
-        raise RuntimeError(f'Instrumentation did not pass cleanly for {method}')
-    if f'INSTRUMENTATION_STATUS: class={TEST_CLASS}' not in raw:
-        raise RuntimeError(f'Missing exact class status for {method}')
-    if f'INSTRUMENTATION_STATUS: test={method}' not in raw:
-        raise RuntimeError(f'Missing exact method status for {method}')
-    if 'INSTRUMENTATION_STATUS_CODE: 0' not in raw:
-        raise RuntimeError(f'Missing passing status code 0 for {method}')
-    for forbidden in ('INSTRUMENTATION_STATUS_CODE: -1', 'INSTRUMENTATION_STATUS_CODE: -2',
-                      'INSTRUMENTATION_STATUS_CODE: -3', 'INSTRUMENTATION_STATUS_CODE: -4'):
-        if forbidden in raw:
-            raise RuntimeError(f'Forbidden instrumentation status ({forbidden}) for {method}')
+def verify_instrument_output(raw: str, method: str, cls: str = TEST_CLASS) -> None:
+    verify(raw, f'{cls}#{method}')
+
+
+def check_peer(peer, env, out):
+    # Exercise the exact executable used by the live bridge, without a code or network.
+    mib = 1024 * 1024
+    receipts = []
+    for size, seconds in ((16 * mib, 350), (16 * mib + 1, 2400), (128 * mib, 2400), (0, None)):
+        request = {'Mode': 'receive-window', 'Kind': 'opaque', 'Size': size}
+        proc = subprocess.run([str(peer)], input=json.dumps(request), capture_output=True,
+                              text=True, timeout=10, env=env)
+        result = json.loads(proc.stdout)
+        if seconds is None:
+            if proc.returncode != 1 or result != {'done': True, 'error': 'synthetic peer failed'}:
+                raise RuntimeError('S5 peer did not refuse missing resend size')
+            receipts.append({'size': size, 'refused': True})
+        else:
+            if proc.returncode or result != {'size': size, 'seconds': seconds}:
+                raise RuntimeError(f'S5 peer window mismatch for {size} bytes')
+            receipts.append(result)
+    (out / 'peer-windows.json').write_text(json.dumps(receipts, indent=2) + '\n')
+
+
+def install_slot(args, slot, *apks):
+    force_stop(args.adb, args.serial)
+    for phase in ('before', 'after'):
+        directory = args.output / f'{slot}-{phase}-install'
+        directory.mkdir()
+        subprocess.run([sys.executable, str(Path(__file__).with_name('emulator-health.py')),
+                        args.adb, args.serial, str(directory), '--require-home'],
+                       check=True, timeout=60)
+        if phase == 'before':
+            for apk in apks:
+                install_apk(args.adb, args.serial, apk)
+            force_stop(args.adb, args.serial)
+
+
+def activate_retry(args):
+    # Start on a fresh default-64 installation. Exercise the real Settings editor.
+    cls = PACKAGE + '.ui.web.RawLargeDeviceTest'
+    method = 'a13Select128'
+    cmd = [args.adb, '-s', args.serial, 'shell', 'am', 'instrument', '-w', '-r',
+           '-e', 'class', f'{cls}#{method}', '-e', 'purlS6', 'true', RUNNER]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    (args.output / f'{method}.txt').write_text(proc.stdout + proc.stderr)
+    proc.check_returncode()
+    verify_instrument_output(proc.stdout, method, cls)
+    force_stop(args.adb, args.serial)
 
 
 def main() -> int:
@@ -174,10 +220,11 @@ def main() -> int:
         manifest['second_app_apk_sha256'] = sha256_file(args.second_app_apk)
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
-    force_stop(args.adb, args.serial)
-    install_apk(args.adb, args.serial, args.app_apk)
-    install_apk(args.adb, args.serial, args.test_apk)
-    force_stop(args.adb, args.serial)
+    peer_env = dict(os.environ, PURL_S5_REQUIRE_SIZE='1')
+    check_peer(args.peer, peer_env, out)
+    install_slot(args, 'first', args.app_apk, args.test_apk)
+    if args.profile == 'direct-128-retry':
+        activate_retry(args)
 
     peer_script = Path(__file__).with_name('live-transfer-peer.py')
     peer_log = (out / 'live-peer.log').open('wb')
@@ -190,17 +237,18 @@ def main() -> int:
          '--peer', str(args.peer),
          '--output', str(out / 'live-peer-results')],
         stdout=peer_log,
+        env=peer_env,
         stderr=subprocess.STDOUT,
     )
     try:
         installed_slot = 'first'
         for index, (method, slot) in enumerate(spec['steps']):
             if index > 0:
-                force_stop(args.adb, args.serial)
-                if slot != installed_slot:
-                    assert slot == 'second' and args.second_app_apk is not None
-                    install_apk(args.adb, args.serial, args.second_app_apk)
+                if slot == installed_slot:
                     force_stop(args.adb, args.serial)
+                else:
+                    assert slot == 'second' and args.second_app_apk is not None
+                    install_slot(args, slot, args.second_app_apk)
                     installed_slot = slot
             cmd = [
                 args.adb, '-s', args.serial, 'shell', 'am', 'instrument', '-w', '-r',

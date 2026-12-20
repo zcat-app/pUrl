@@ -263,16 +263,15 @@ func setupFailureKind(err error) string {
 	return "send_setup_failed"
 }
 
-func run() error {
-	var r request
-	if json.NewDecoder(io.LimitReader(os.Stdin, 4096)).Decode(&r) != nil {
-		return errors.New("request")
+func peerWindow(r request, requireSize bool) (time.Duration, error) {
+	if requireSize && r.Mode == "receive" && r.Size <= 0 {
+		return 0, errors.New("S5 resend requires the reviewed size")
 	}
 	if r.Mode == "send-slow" && (r.Kind != "opaque" || r.Size != 16*1024*1024) {
-		return errors.New("partial slow fixture only")
+		return 0, errors.New("partial slow fixture only")
 	}
 	if r.Mode == "send-beyond-short" && (r.Kind != "mht" || r.Size < 256*1024 || r.Size > 16*1024*1024) {
-		return errors.New("beyond-short fixture only")
+		return 0, errors.New("beyond-short fixture only")
 	}
 	duration := 350 * time.Second
 	if r.Mode == "send-beyond-short" {
@@ -281,6 +280,27 @@ func run() error {
 	if r.Size > 16*1024*1024 {
 		duration = 40 * time.Minute
 	} // Large counterparts cover the bounded slow-Tor test window.
+	return duration, nil
+}
+
+func run() error {
+	var r request
+	if json.NewDecoder(io.LimitReader(os.Stdin, 4096)).Decode(&r) != nil {
+		return errors.New("request")
+	}
+	// Only the offline harness requests this mode. Older peers cannot start
+	// a transfer for it, and this peer returns before creating a client.
+	preflight := r.Mode == "receive-window"
+	if preflight {
+		r.Mode = "receive"
+	}
+	duration, err := peerWindow(r, os.Getenv("PURL_S5_REQUIRE_SIZE") == "1")
+	if err != nil {
+		return err
+	}
+	if preflight {
+		return json.NewEncoder(os.Stdout).Encode(map[string]int{"size": r.Size, "seconds": int(duration / time.Second)})
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), duration)
 	defer cancel()
 	var admitted, closed, payloadWrites atomic.Int32

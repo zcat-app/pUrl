@@ -25,6 +25,13 @@ fi
 
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
+queue_sdk=${PURL_QUEUE_SDK:-}
+if [[ -n "$queue_sdk" ]]; then
+    [[ "$mode" == --full && "$focused_class" == *#* && "${PURL_TEST_READ_ONLY:-}" == 1 &&
+        ( "$queue_sdk" == 30 || "$queue_sdk" == 36 ) &&
+        "${PURL_TEST_AVD:-}" == "Purl_P053_API${queue_sdk}_ReadOnly" ]] ||
+        fail 'Queue requires an exact method on its read-only API 30 or 36 guest.'
+fi
 live_recovery_sdk=
 case "$focused_class" in
     crypto.crab.app.purl.model.OwnedLiveRecoveryDeviceTest\#exactOverLimitRefusalLeavesOriginalClientReadyForNewReservation|\
@@ -590,7 +597,7 @@ cleanup() {
         fi
         wait "$emulator_pid" 2>/dev/null || true
     fi
-    if [[ -n "$p065_suffix" && -n "$emulator_pid" ]]; then
+    if [[ ( -n "$p065_suffix" || -n "$queue_sdk" ) && -n "$emulator_pid" ]]; then
         # ADB can list its old transport briefly after the owned emulator exits.
         # Wait for removal before another matrix cell runs the normal device guard.
         p065_transport_gone=false
@@ -642,6 +649,16 @@ cleanup() {
     if [[ -n "$p065_suffix" ]]; then
         # A monitor child can briefly retain its inherited descriptor after cleanup.
         flock -u 9 || result=1
+    fi
+    if [[ -n "$queue_sdk" ]]; then
+        # A successful adb query and a reaped guest are required even after a failed test.
+        if [[ -n "$emulator_pid" && "$p065_transport_gone" == true ]] && ! kill -0 "$emulator_pid" 2>/dev/null &&
+            remaining=$(timeout 5 "$adb" devices) && [[ "$remaining" == "List of devices attached" ]]; then
+            flock -u 9 && touch "$run_dir/queue-cleanup.ok" || result=1
+        else
+            echo "Queue cleanup unconfirmed." >&2
+            result=1
+        fi
     fi
     {
         echo "exit_code=$result"
@@ -754,7 +771,12 @@ if [[ "$mode" == --viewer-lab ]]; then
     extra_build+=(:viewerLab:assembleDebug)
 fi
 printf 'expanded_seed_observation=%s\n' "$seed_observation" > "$run_dir/dns-seed-observation-mode.txt"
-if [[ -n "$p065_suffix" ]]; then
+if [[ -n "$queue_sdk" ]]; then
+    [[ "$prefetch_trial" == false && "$http_bounds" == false && "$owned_debugger" == false &&
+        "$i2p_names" == false ]] || fail 'Use the dedicated runner for diagnostic source sets.'
+    echo 'Phase 1: focused queue APK assembly only. JVM and lint evidence must be recorded separately.'
+    gradle+=(--offline)
+elif [[ -n "$p065_suffix" ]]; then
     echo 'Phase 1: build disposable Debug APKs and verify a clean ordinary APK; emulator is off.'
 else
     echo "Phase 1: build ($variant), JVM tests, and lint; emulator is off."
@@ -782,7 +804,11 @@ if [[ "$owned_debugger" == true ]]; then
     fi
     lint_task=":$module:lintDebug"
 fi
-if [[ -n "$p065_suffix" ]]; then
+if [[ -n "$queue_sdk" ]]; then
+    timeout --kill-after=15s 10m "${gradle[@]}" "-Dorg.gradle.jvmargs=$build_jvmargs" \
+        :app:assembleDebug :app:assembleDebugAndroidTest > "$run_dir/build.log" 2>&1
+    sha256sum app/build/outputs/apk/{debug/app-debug,androidTest/debug/app-debug-androidTest}.apk > "$run_dir/queue-apks.sha256"
+elif [[ -n "$p065_suffix" ]]; then
     p065_property=purlScreenCapture
     [[ "$mode" != --sharing-servers ]] || p065_property=purlSharingServers
     p065_gradle=("${gradle[@]}" --offline "-Dorg.gradle.jvmargs=$build_jvmargs")
@@ -887,13 +913,17 @@ done
 # These owned API30/36 images expose modern responsive-window evidence without
 # injecting input. A MENU probe before a focused window exists can itself cause
 # an input-dispatch ANR. Preserve the original post-probe and later event gates.
-if [[ -n "$p065_suffix" || ( "$mode" == --live-delivery && ( "$avd" == Purl_P053_API30_ReadOnly || "$avd" == Purl_P053_API36_ReadOnly ) ) ]]; then
+if [[ -n "$queue_sdk" || -n "$p065_suffix" || ( "$mode" == --live-delivery && ( "$avd" == Purl_P053_API30_ReadOnly || "$avd" == Purl_P053_API36_ReadOnly ) ) ]]; then
     mkdir "$run_dir/pre-input-health"
     echo "Waiting for the original responsive window before the first input."
     pre_input_options=()
-    [[ -z "$p065_suffix" ]] || pre_input_options+=(--require-home)
+    [[ -z "$p065_suffix" && -z "$queue_sdk" ]] || pre_input_options+=(--require-home)
     python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir/pre-input-health" "${pre_input_options[@]}" \
         || fail "Emulator window is unhealthy before input; device tests were not started."
+fi
+if [[ -n "$queue_sdk" ]]; then
+    [[ $(timeout 5 "$adb" -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r') == "$queue_sdk" ]] ||
+        fail 'Queue guest SDK mismatch.'
 fi
 # sys.boot_completed can precede launcher/input Java readiness on a fresh image.
 # One bounded command only; the independent responsive-window/ANR gate still follows.
@@ -1298,6 +1328,26 @@ else
 fi
 if [[ "$mode" == --smoke ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.tor.IsolatedTorProbe')
+fi
+if [[ -n "$queue_sdk" ]]; then
+    # Keep isolated profiles out and never translate arbitrary Gradle arguments into adb flags.
+    isolation=crypto.crab.app.purl.tor.IsolatedTorProbe
+    [[ ${#test_args[@]} == 2 &&
+        "${test_args[0]}" == "-Pandroid.testInstrumentationRunnerArguments.class=$focused_class" &&
+        "${test_args[1]}" == "-Pandroid.testInstrumentationRunnerArguments.notAnnotation=$isolation" ]] ||
+        fail 'The queue accepts ordinary isolated-probe-excluding methods only.'
+    sha256sum --quiet -c "$run_dir/queue-apks.sha256"
+    for apk in app/build/outputs/apk/{debug/app-debug,androidTest/debug/app-debug-androidTest}.apk; do
+        timeout 120 "$adb" -s "$serial" install -t "$apk" || fail 'Queue APK install failed.'
+    done
+    mkdir "$run_dir/post-install"
+    python3 scripts/emulator-health.py "$adb" "$serial" "$run_dir/post-install" --require-home ||
+        fail 'Emulator UI is unhealthy after install.'
+    timeout --kill-after=15s 15m "$adb" -s "$serial" shell am instrument -w -r \
+        -e class "$focused_class" -e notAnnotation "$isolation" \
+        crypto.crab.app.purl.test/androidx.test.runner.AndroidJUnitRunner > "$run_dir/device-tests.log" 2>&1
+    python3 scripts/verify_instrumentation.py "$run_dir/device-tests.log" "$focused_class"
+    exit 0
 fi
 export ANDROID_SERIAL="$serial"
 device_timeout=10m

@@ -1,5 +1,7 @@
 # Resource-aware local Android tests
 
+See [focused verification](focused-verification.md) for behavior selection, serial device checks and the Direct transfer retry.
+
 On this workstation, use the ordinary user account only. The user prohibits root,
 `sudo`, administrator prompts and privileged GPU/power changes. Host execution
 permission does not authorize elevation to root.

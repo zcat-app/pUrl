@@ -73,7 +73,9 @@ explicitly changes it.
    launch a separate pre-review agent. Preserve preview and spec approval gates.
 2. Run affected checks and close missing gates. Reuse valid results with their
    candidate, artifact, environment and dependency evidence. Record why they
-   still apply. Repeat checks whose inputs or assumptions changed.
+   still apply. Use the [verification register](#verification-register)
+   to record shared-cause checks and justify broad reruns before launching them.
+   Repeat checks whose inputs or assumptions changed.
 3. Initial independent review covers the whole slice and affected interactions.
    Freeze base, candidate, tree, inventory and evidence. Use fresh read-only
    contexts for each round. The default reviewer is GPT-6.2 Astra high unless
@@ -94,6 +96,35 @@ explicitly changes it.
    changes, cross-slice interactions and original acceptance. For v2.0.0 this
    covers all seven slices, all 42 findings and Web DNS with both reviewers.
    Apply the same corrective review rule to any follow-up.
+
+## Verification register
+
+For substantive work, keep one register in the ticket or evidence packet.
+An existing coverage map is sufficient. Group checks with identical inputs and
+decisions. Link logs and record the candidate, artifact hashes where applicable,
+environment and configuration once per batch. Update affected rows before each
+batch and when results arrive.
+
+| Behavior and check | Required stage | Prior result and evidence | Decision and reason | Current result and evidence |
+| --- | --- | --- | --- | --- |
+| Entry point and expected outcome | Focused, slice or group | Batch reference or first run | Run, rerun, reuse or blocked | Batch reference or missing prerequisite |
+
+- **Before a broad rerun**, record what changed, which results are invalid,
+  why focused checks are insufficient and which results still apply. Cite any
+  acceptance requirement that mandates a fresh run. A review round alone
+  does not justify a full rerun. No extra sign-off is needed for this decision.
+- **Consolidate corrections by cause.** Collect independent results, distinguish
+  product, test and environment failures, then trace each verified cause across
+  related actions and shared state. Record affected paths, why others are
+  unaffected and the regression checks. For example, check a stale Receive
+  limit against Send at setup, confirmation and worker admission. Fix proven
+  in-scope issues together within the authorized round.
+- **Reuse passing evidence** only when relevant inputs still match or their
+  changes demonstrably leave the result valid. Include defaults, fixtures and
+  runtime dependencies. Run focused regressions during iteration, close required
+  slice checks and schedule shared full qualification once at the group boundary.
+  Preserve earlier mandatory gates, dependency order and device coverage.
+  Reopen invalidated checks and include the register in the review packet.
 
 ## Repository map
 

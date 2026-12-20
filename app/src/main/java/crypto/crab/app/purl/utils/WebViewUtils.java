@@ -1,8 +1,8 @@
 package crypto.crab.app.purl.utils;
 
-import static java.lang.Math.min;
 import static crypto.crab.app.purl.utils.TextUtils.EXPORT_DATE_FORMAT;
 
+import java.net.URI;
 import java.util.Date;
 
 /**
@@ -11,31 +11,24 @@ import java.util.Date;
 public final class WebViewUtils {
 
     public static String getExportFileName(final String url, final String extension) {
-        final var startIndex = url.indexOf("//")+2;
-        if (startIndex < 0) {
-            return createFileName(url)  + "." + extension;
-        }
-
-        final var endIndex = getMaxIndex(url, startIndex);
-        return createFileName(url.substring(startIndex, endIndex)) + "." + extension;
-    }
-
-    private static String createFileName(final String url) {
-        final var cleanUrl = url.replaceAll("\\.", "_");
         final var dateTimePrint = EXPORT_DATE_FORMAT.format(new Date().getTime());
-        return "website-" + cleanUrl + "-v_" + dateTimePrint;
+        return "website-" + exportHost(url) + "-v_" + dateTimePrint + "." + extension;
     }
 
-    private static int getMaxIndex(final String base, final int startIndex) {
-        var endDivIndex = base.indexOf("/", startIndex);
-        endDivIndex = endDivIndex < startIndex ? base.length() : endDivIndex;
-        var endParamIndex = base.indexOf("?", startIndex);
-        endParamIndex = endParamIndex < startIndex ? base.length() : endParamIndex;
-        var endRefIndex = base.indexOf("#", startIndex);
-        endRefIndex = endRefIndex < startIndex ? base.length() : endRefIndex;
-
-
-        return min(endDivIndex, min(endParamIndex, endRefIndex));
+    private static String exportHost(final String url) {
+        if (url == null) return "page";
+        try {
+            final var uri = URI.create(url);
+            final String host = uri.getHost();
+            if (("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getPort() <= 65535 && host != null && host.length() <= 128
+                    && host.matches("[a-zA-Z0-9.-]+")) {
+                return host.replace('.', '_');
+            }
+        } catch (IllegalArgumentException malformed) {
+            // Never use the raw authority as a fallback. It can contain credentials.
+        }
+        return "page";
     }
 
     private WebViewUtils() {

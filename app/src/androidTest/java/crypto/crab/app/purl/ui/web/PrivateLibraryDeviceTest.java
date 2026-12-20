@@ -85,7 +85,7 @@ public class PrivateLibraryDeviceTest {
         await(()->read(scenario,a->{final var view=find(LibraryControlViews.scope(a,id),id,tag);return view!=null && view.isShown();}),"Native row/pinned control is reachable: "+id+" row "+position);
         BoundedActivityAction.onActivity(scenario,a->{final var view=find(LibraryControlViews.scope(a,id),id,tag);assertNotNull(view);view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()),true);});
     }
-    private static void tap(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id) throws Exception {
+    static void tap(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id) throws Exception {
         row(scenario,position,id,null);onView(withId(id)).perform(click());
     }
     private static void tap(ActivityScenario<PrivateLibraryActivity> scenario,int position,int id,Object tag) throws Exception {
@@ -125,7 +125,9 @@ public class PrivateLibraryDeviceTest {
             button.requestRectangleOnScreen(new android.graphics.Rect(0,0,button.getWidth(),button.getHeight()),true);
             final var visible=new android.graphics.Rect();return button.getGlobalVisibleRect(visible) && visible.width()==button.getWidth() && visible.height()==button.getHeight();}),"Add selected range is fully visible after scrolling");
         BoundedActivityAction.onActivity(scenario,a->{final var button=(TextView)find(a.findViewById(R.id.library_rows),R.id.library_add_range,candidate);
-            assertEquals(a.getString(R.string.library_add_range_short),button.getText().toString());assertEquals(a.getString(R.string.library_add_range),button.getContentDescription().toString());});
+            assertEquals(a.getString(R.string.library_add_range_short),button.getText().toString());assertEquals(
+                    a.getString(R.string.composer_action,a.getString(R.string.library_add_range),candidate+1),
+                    button.getContentDescription().toString());});
         tap(scenario,position,R.id.library_add_range,candidate);
     }
     private static void cleanOwnDecision(ActivityScenario<PrivateLibraryActivity> scenario) throws Exception {
@@ -289,6 +291,98 @@ public class PrivateLibraryDeviceTest {
             }}
         }
     }
+    private static byte[] largeRawSourceFixture() {
+        // Original cold-start reproducer. The per-item charge fits, but exceeds remaining aggregate capacity.
+        final var ascii=java.nio.charset.StandardCharsets.US_ASCII;
+        final byte[] head=("MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=BOUND\r\n\r\n"
+                +"--BOUND\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Location: https://example.org/\r\n\r\n"
+                +"<html><body>small</body></html>\r\n--BOUND\r\nContent-Type: application/octet-stream\r\n"
+                +"Content-Transfer-Encoding: base64\r\nContent-Location: https://example.org/test\r\n\r\n").getBytes(ascii);
+        final byte[] row=("QUJD".repeat(19)+"\r\n").getBytes(ascii);
+        final byte[] tail="--BOUND--\r\n".getBytes(ascii);
+        final byte[] bytes=java.util.Arrays.copyOf(head,11_691_599);
+        assertEquals(0,(bytes.length-head.length-tail.length)%row.length);
+        for(int i=head.length;i<bytes.length-tail.length;i+=row.length)System.arraycopy(row,0,bytes,i,row.length);
+        System.arraycopy(tail,0,bytes,bytes.length-tail.length,tail.length);
+        return bytes;
+    }
+    private static void assertSourceRows(ActivityScenario<PrivateLibraryActivity> screen,
+            java.util.Map<Long,OwnedLibraryClient.Item> own, boolean unavailable) {
+        BoundedActivityAction.onActivity(screen,a->{
+            final var session=owner(a);
+            assertEquals(PrivateLibrarySession.Notice.NONE,session.notice);
+            for(final var exact:own.values()) {
+                final var displayed=session.items.stream().filter(item->item.id()==exact.id()).findFirst().orElseThrow();
+                assertEquals(exact.length(),displayed.length());
+                assertArrayEquals(exact.digest(),displayed.digest());
+                assertTrue(session.sourceRows.get(exact.id()).matches(displayed));
+                final var source=LibrarySourceProjection.source(session.sourceRows,displayed);
+                if(unavailable && exact.length()==11_691_599)assertNull(source);
+                else assertEquals(crypto.crab.app.purl.utils.ViewerDestination.Kind.ORDINARY,source);
+            }
+        });
+    }
+    @Test public void rawSourceMemoryLimitPreservesListAndOrdinarySource() throws Exception {
+        final var own=new java.util.LinkedHashMap<Long,OwnedLibraryClient.Item>();
+        try {
+            for(final byte[] bytes:new byte[][]{largeRawSourceFixture(),labelFixture("https://example.invalid/")}) {
+                try(final var client=new OwnedLibraryClient(context)) {
+                    final var exact=client.store(OwnedLibraryClient.Kind.RAW_PAGE,bytes);
+                    own.put(exact.id(),exact);
+                    boolean kept=false;
+                    try{assertEquals(exact.id(),client.keep(client.review(exact,1)));kept=true;}
+                    finally{if(!kept)client.delete(exact);}
+                }
+            }
+            assertEquals(2,own.size());
+            try(final var client=new OwnedLibraryClient(context);
+                    final var metadata=client.reserveMemory(LibrarySourceProjection.METADATA_BYTES)) {
+                final long charge=8L*1024*1024+5L*11_691_599;
+                assertTrue(charge<64L*1024*1024);
+                try(final var unexpected=client.reserveMemory(charge)){fail("Expected aggregate capacity refusal");}
+                catch(OwnedLibraryClient.MemoryLimit expected){assertTrue(client.isAlive());}
+            }
+            try(final var screen=ActivityScenario.launch(PrivateLibraryActivity.class);
+                    final var finish=BoundedActivityAction.finishBeforeClose(screen)) {
+                state(screen,PrivateLibrarySession.State.LIBRARY);
+                assertSourceRows(screen, own, false);
+                final var session = read(screen, PrivateLibraryDeviceTest::owner);
+                final var worker = (java.util.concurrent.ExecutorService) field(session, "worker");
+                final var client = (OwnedLibraryClient) field(session, "client");
+                final var baseline = worker.submit(client::refresh).get(10, java.util.concurrent.TimeUnit.SECONDS);
+                final var held = worker.submit(() -> client.reserveMemory(56L * 1024 * 1024))
+                        .get(10, java.util.concurrent.TimeUnit.SECONDS);
+                try {
+                    // Force a real cold category read for the larger page only. The 8 MiB
+                    // storage workspace no longer fits, while the other label stays cached.
+                    BoundedActivityAction.onActivity(screen, a -> {
+                        final var cached = new java.util.LinkedHashMap<>(session.sourceRows);
+                        assertNotNull(cached.remove(own.keySet().iterator().next()));
+                        session.sourceRows = java.util.Collections.unmodifiableMap(cached);
+                        session.reload();
+                    });
+                    state(screen, PrivateLibrarySession.State.LIBRARY);
+                    assertSourceRows(screen, own, true);
+                } finally {
+                    worker.submit(() -> { held.close(); return null; }).get(10, java.util.concurrent.TimeUnit.SECONDS);
+                }
+                BoundedActivityAction.onActivity(screen, a -> session.reload());
+                state(screen, PrivateLibrarySession.State.LIBRARY);
+                assertSourceRows(screen, own, false);
+                assertEquals(baseline, worker.submit(client::refresh).get(10, java.util.concurrent.TimeUnit.SECONDS));
+            }
+        } finally {
+            await(()->!hasOwner(),"Library owner retired before fixture cleanup");
+            try(final var client=new OwnedLibraryClient(context)) {
+                for(final var current:client.list())if(own.containsKey(current.id())) {
+                    final var exact=own.get(current.id());
+                    assertEquals(exact.length(),current.length());
+                    assertArrayEquals(exact.digest(),current.digest());
+                    client.delete(current);
+                }
+            }
+        }
+    }
     @Test public void rawSourceLabelsComeFromExactKeptBytesAcrossColdLocalesAndReload() throws Exception {
         final var oldLanguage=crypto.crab.app.purl.utils.SharedPreferencesUtils.getAppLanguage(context);
         final boolean oldTor=crypto.crab.app.purl.utils.SharedPreferencesUtils.isAppUseTor(context);
@@ -445,6 +539,46 @@ public class PrivateLibraryDeviceTest {
             } finally {cleanOwnDecision(screen);}
         }
     }
+    @Test public void rawSetupBackAndCloseReusePageAndMemoryUntilDiscard() throws Exception {
+        try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            for(String fixture:new String[]{"raw-http","raw-large"}){
+                try {
+                    importFixture(screen,fixture);state(screen,PrivateLibrarySession.State.CHOICE);
+                    tap(screen,0,R.id.library_choose_raw);state(screen,PrivateLibrarySession.State.RAW);
+                    await(()->read(screen,a->owner(a).rawReady),"Raw display ready");
+                    final var page=read(screen,a->owner(a).raw);
+                    final Object memory=read(screen,a->field(owner(a),"rawMemory"));
+                    assertNotNull(memory);
+                    for(int i=0;i<3;i++){
+                        BoundedActivityAction.onActivity(screen,a->assertTrue(a.findViewById(R.id.live_send).performClick()));
+                        state(screen,PrivateLibrarySession.State.LIVE);
+                        assertTrue(read(screen,a->!owner(a).liveRunning && !owner(a).liveConsent && !page.hasRenderer()));
+                        if(i==1){row(screen,0,R.id.live_back,null);BoundedActivityAction.onActivity(screen,a->assertTrue(a.findViewById(R.id.live_back).performClick()));}
+                        else BoundedActivityAction.onActivity(screen,a->a.getOnBackPressedDispatcher().onBackPressed());
+                        state(screen,PrivateLibrarySession.State.RAW);
+                        await(()->read(screen,a->owner(a).rawReady),"Raw renderer rebound");
+                        assertSame(page,read(screen,a->owner(a).raw));
+                        assertSame(memory,read(screen,a->field(owner(a),"rawMemory")));
+                    }
+                } finally {cleanOwnDecision(screen);}
+                assertNull(read(screen,a->field(owner(a),"rawMemory")));
+                assertNull(read(screen,a->owner(a).raw));
+            }
+        }
+    }
+
+    @Test public void archiveNamesUseOnlyBoundedHostOrNeutralFallback() {
+        for(String[] pair:new String[][]{
+            {"https://example.org/path?key=private#hidden","example_org"},
+            {"http://demo:sample@example.org:8080/a","example_org"},
+            {"https://[::1]:8080/","page"},{"https://bad host/","page"},
+            {"https://example.org:65536/","page"},{"file:///tmp/private","page"},
+            {"https://"+"a.".repeat(65)+"org/","page"},{null,"page"}}){
+            String name=crypto.crab.app.purl.utils.WebViewUtils.getExportFileName(pair[0],"mht");
+            assertTrue(name,name.startsWith("website-"+pair[1]+"-v_") && name.endsWith(".mht"));
+        }
+    }
+
     @Test public void rawHttpIdentifiersStaySavedResourcesWithoutAnOnlineLease() throws Exception {
         try(final var screen=launch();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
             try {
@@ -464,7 +598,10 @@ public class PrivateLibraryDeviceTest {
                 importFixture(screen,"bad-format");state(screen,PrivateLibrarySession.State.LIBRARY);assertEquals(PrivateLibrarySession.Notice.SOURCE,read(screen,a->owner(a).notice));
                 importFixture(screen,"empty");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
                 assertTrue(read(screen,a->owner(a).draft.candidates().isEmpty()));assertEquals(PrivateLibrarySession.Notice.NONE,read(screen,a->owner(a).notice));
-                assertTrue(read(screen,a->containsText(a.findViewById(R.id.library_rows),a.getString(R.string.library_no_candidates))));
+                // The availability message lives in the chapter after the metadata and selection.
+                BoundedActivityAction.onActivity(screen,a->((RecyclerView)a.findViewById(R.id.library_rows)).scrollToPosition(1));
+                await(()->read(screen,a->containsText(a.findViewById(R.id.library_rows),a.getString(R.string.library_no_candidates))),
+                        "The empty available-content chapter explains why nothing can be added");
                 tap(screen,0,R.id.library_delete);state(screen,PrivateLibrarySession.State.LIBRARY);
                 importFixture(screen,"ambiguous");state(screen,PrivateLibrarySession.State.CHOICE);tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.CHOICE);
                 assertEquals(PrivateLibrarySession.Notice.SOURCE,read(screen,a->owner(a).notice));assertNull(read(screen,a->owner(a).draft));
@@ -515,7 +652,7 @@ public class PrivateLibraryDeviceTest {
                 BoundedActivityAction.onActivity(screen,a->{
                     final var links=(ArchiveLinksController)field(a,"rawLinks");final var dialog=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
                     final View consent=rawConsentScope(dialog);
-                    assertEquals(a.getString(R.string.archive_online_confirmation,"https://purl.invalid/fixture",a.getString(R.string.archive_route_direct)),((TextView)consent.findViewById(android.R.id.message)).getText().toString());
+                    assertEquals(a.getString(R.string.archive_online_confirmation,"https://purl.invalid/fixture",a.getString(R.string.archive_route_direct)),visibleRawConsent(consent));
                     final View yes=consent.findViewById(android.R.id.button1);assertTrue(yes.performClick());yes.performClick();
                 });
                 child=(WebActivity)instrumentation.waitForMonitorWithTimeout(monitor,10000);assertNotNull("Separate real child Activity",child);
@@ -641,7 +778,7 @@ public class PrivateLibraryDeviceTest {
             catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
         });return value.get();
     }
-    private static void rawI2pConfirmation(ActivityScenario<PrivateLibraryActivity> screen,String target,boolean positive) throws Exception {
+    static void rawI2pConfirmation(ActivityScenario<PrivateLibraryActivity> screen,String target,boolean positive) throws Exception {
         tap(screen,0,R.id.archive_links);
         BoundedActivityAction.onActivity(screen,a->{
             final var links=(ArchiveLinksController)field(a,"rawLinks");final var list=(androidx.appcompat.app.AlertDialog)field(links,"dialog");
@@ -654,7 +791,7 @@ public class PrivateLibraryDeviceTest {
             final var current = (androidx.appcompat.app.AlertDialog) field(links, "dialog");
             final View consent = rawConsentScope(current);
             assertEquals(a.getString(R.string.archive_i2p_confirmation,target,a.getString(R.string.i2p_visit_start),a.getString(R.string.load_page)),
-                    ((TextView)consent.findViewById(android.R.id.message)).getText().toString());
+                    visibleRawConsent(consent));
             return current;
         });
         final int command = positive ? android.R.id.button1 : android.R.id.button2;
@@ -730,6 +867,20 @@ public class PrivateLibraryDeviceTest {
         }
     }
 
+    private static String visibleRawConsent(View scope) {
+        // AppCompat can keep a hidden default message before the custom consent view.
+        final var matches=new java.util.ArrayList<ViewerUrlTextView>();
+        collectConsent(scope,matches);
+        assertEquals("One displayed Raw destination and route",1,matches.size());
+        return matches.get(0).getText().toString();
+    }
+    private static void collectConsent(View view,java.util.List<ViewerUrlTextView> matches) {
+        if(!view.isShown())return;
+        if(view instanceof ViewerUrlTextView text && text.getId()==android.R.id.message
+                && text.getGlobalVisibleRect(new android.graphics.Rect()))matches.add(text);
+        if(view instanceof ViewGroup group)
+            for(int i=0;i<group.getChildCount();i++)collectConsent(group.getChildAt(i),matches);
+    }
     private static View rawConsentScope(androidx.appcompat.app.AlertDialog dialog) {
         final View inline=dialog.findViewById(R.id.library_raw_links_list);
         return inline==null?dialog.getWindow().getDecorView():inline;

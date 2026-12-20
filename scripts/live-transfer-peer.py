@@ -38,7 +38,7 @@ while budget.accepting():
  try:request=json.loads(row.stdout)
  except (ValueError,UnicodeError):time.sleep(.1);continue
  nonce=request.pop('nonce');assert re.fullmatch('[a-f0-9]{32}',nonce)
- assert request['Mode'] in ('send','send-cancel','send-expire','send-stall','send-slow','receive','decline') and request.get('Kind','opaque') in ('opaque','post','raw','postmax','malformed')
+ assert request['Mode'] in ('send','send-cancel','send-expire','send-stall','send-slow','send-beyond-short','receive','decline') and request.get('Kind','opaque') in ('opaque','post','raw','postmax','malformed','mht','mht-malformed')
  # Bound the synthetic generator separately from the product receive ceiling.
  assert 0<=request.get('Size',0)<=256*1024*1024
  adb('rm',request_name)

@@ -4,14 +4,17 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 import static crypto.crab.app.purl.model.ReceivedContentClassifier.*;
 import static crypto.crab.app.purl.model.OwnedContentJournal.*;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.zip.CRC32;
 import crypto.crab.app.purl.ui.web.ArchiveDocument;
 
@@ -205,6 +208,133 @@ public class ReceivedContentClassifierTest {
         assertTrue("Available monotonic allocation counter required",after>=before);
         final long allocated=after-before;
         assertTrue("Known parser-producer regression allocated "+allocated,allocated<=PARSER_PAYLOAD_BYTES);
+    }
+    @Test public void streamingMatchesInMemoryAcrossShortReadsAndHtmlHeaderOrdering() throws Exception {
+        final var post=SelectedPostCodec.create("https://saved.invalid/p","Author","2026",
+                List.of(SelectedPostCodec.text("hello"),SelectedPostCodec.png(1,1,png()))).getWireBytes();
+        assertEquals(ContentClass.SELECTED_POST,classifyShortStream(post,ArchiveLimits.current()));
+        // HTML starting with header-shaped syntax followed by ambiguous MIME name must still classify as RAW_HTML.
+        final var htmlTricky=bytes("<html>:foo\r\nContent-Type\r\n");
+        assertEquals(ContentClass.RAW_HTML,classify(htmlTricky));
+        assertEquals(ContentClass.RAW_HTML,classifyShortStream(htmlTricky,ArchiveLimits.current()));
+        final var validMht=mime("Content-Type: text/html\r\n\r\n<html>ok");
+        assertEquals(ContentClass.RAW_MHT,classifyShortStream(validMht,ArchiveLimits.current()));
+        assertEquals(ContentClass.OPAQUE,classifyShortStream(new byte[0],ArchiveLimits.current()));
+        assertEquals(ContentClass.OPAQUE,classifyShortStream(bytes("PURLPOSX"),ArchiveLimits.current()));
+        assertEquals(ContentClass.OPAQUE,classifyShortStream(bytes("https://saved.invalid/archive.mht"),ArchiveLimits.current()));
+        assertEquals(Refusal.AMBIGUOUS,assertThrows(Refused.class,()->classifyShortStream(bytes("PURL"),ArchiveLimits.current())).reason);
+        assertEquals(Refusal.AMBIGUOUS,assertThrows(Refused.class,()->classifyShortStream(bytes("Content-Type text/html\r\n"),ArchiveLimits.current())).reason);
+        assertEquals(Refusal.INVALID_RAW_PAGE,assertThrows(Refused.class,()->classifyShortStream(bytes("Content-Type: text/plain\r\n\r\nplain"),ArchiveLimits.current())).reason);
+    }
+    @Test public void streamingArchiveProfilesAdmit64And128MiBWhileRefusingOversizedPostsAndMalformedSpecials() throws Exception {
+        final int mib=1024*1024;
+        assertEquals(STREAMING_WORKING_BYTES,streamingWorkingBytes(0));
+        assertEquals(workingBytes(SelectedPostCodec.MAX_PACKAGE_BYTES),streamingWorkingBytes(SelectedPostCodec.MAX_PACKAGE_BYTES));
+        assertEquals(STREAMING_WORKING_BYTES,streamingWorkingBytes(SelectedPostCodec.MAX_PACKAGE_BYTES+1L));
+        assertEquals(STREAMING_WORKING_BYTES,streamingWorkingBytes(64L*mib));
+        assertEquals(STREAMING_WORKING_BYTES,streamingWorkingBytes(128L*mib));
+        assertThrows(IllegalArgumentException.class,()->streamingWorkingBytes(128L*mib+1L));
+
+        final var current=ArchiveLimits.LEGACY;
+        final var cap64=ArchiveLimits.current();
+        final var cap128=ArchiveLimits.future(128);
+        assertEquals(ContentClass.RAW_MHT,identifyStream(()->syntheticMhtStream(16*mib,"binary"),16L*mib,current,()->false));
+        assertEquals(Refusal.LIMIT,assertThrows(Refused.class,()->identifyStream(()->syntheticMhtStream(16*mib+1,"binary"),16L*mib+1L,current,()->false)).reason);
+        assertEquals(ContentClass.RAW_MHT,identifyStream(()->syntheticMhtStream(64*mib,"binary"),64L*mib,cap64,()->false));
+        assertEquals(Refusal.LIMIT,assertThrows(Refused.class,()->identifyStream(()->syntheticMhtStream(64*mib+1,"binary"),64L*mib+1L,cap64,()->false)).reason);
+        assertEquals(ContentClass.RAW_MHT,identifyStream(()->syntheticMhtStream(128*mib,"binary"),128L*mib,cap128,()->false));
+        assertEquals(Refusal.LIMIT,assertThrows(Refused.class,()->identifyStream(()->syntheticMhtStream(128*mib+1,"binary"),128L*mib+1L,cap128,()->false)).reason);
+
+        // Oversized PURLPOST (>16 MiB) must fail as INVALID_SELECTED_POST without reading/allocating full payload or falling back to OPAQUE.
+        final var postReads=new AtomicLong();
+        final long overPost=SelectedPostCodec.MAX_PACKAGE_BYTES+1L;
+        for(final var profile:new ArchiveLimits[]{cap64,cap128}) {
+            postReads.set(0);
+            assertEquals(Refusal.INVALID_SELECTED_POST,assertThrows(Refused.class,()->identifyStream(
+                    ()->prefixThenZeroStream(bytes("PURLPOST"),overPost,postReads),overPost,profile,()->false)).reason);
+            assertEquals(8L,postReads.get());
+        }
+        // Standalone HTML above 2 MiB still refuses in 128 MiB profile without relabeling opaque.
+        assertEquals(Refusal.INVALID_RAW_PAGE,assertThrows(Refused.class,()->identifyStream(
+                ()->prefixThenZeroStream(bytes("<html>"),ArchiveDocument.HTML_LIMIT+1L,new AtomicLong()),
+                ArchiveDocument.HTML_LIMIT+1L,cap128,()->false)).reason);
+        // Malformed base64 in a non-HTML resource part refuses in future archive profile.
+        final var badBase64=bytes("MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=x\r\n\r\n"
+                +"--x\r\nContent-Type: text/html\r\n\r\n<html>ok\r\n"
+                +"--x\r\nContent-Type: image/png\r\nContent-Transfer-Encoding: base64\r\n\r\n!!!bad!!!\r\n--x--\r\n");
+        assertEquals(Refusal.INVALID_RAW_PAGE,assertThrows(Refused.class,()->identifyStream(
+                ()->new ByteArrayInputStream(badBase64),badBase64.length,cap64,()->false)).reason);
+        // Huge ambiguous header line fails boundedly at byte 13 without scanning the full 64 MiB stream.
+        final var headerReads=new AtomicLong();
+        assertEquals(Refusal.AMBIGUOUS,assertThrows(Refused.class,()->identifyStream(
+                ()->prefixThenZeroStream(bytes("Content-Type bad"),64L*mib,headerReads),64L*mib,cap64,()->false)).reason);
+        assertTrue("Ambiguous header should stop within sniff prefix, read "+headerReads.get(),headerReads.get()<=4096L);
+    }
+    private static ContentClass classifyShortStream(byte[] data,ArchiveLimits limits)throws IOException {
+        return identifyStream(()->new InputStream() {
+            int pos;
+            @Override public int read() { return pos>=data.length?-1:(data[pos++]&0xff); }
+            @Override public int read(byte[] b,int off,int len) {
+                if(len==0)return 0;if(pos>=data.length)return -1;
+                final int n=Math.min(Math.min(len,3),data.length-pos);
+                System.arraycopy(data,pos,b,off,n);pos+=n;return n;
+            }
+        },data.length,limits,()->false);
+    }
+    private static InputStream syntheticMhtStream(int totalLength,String partEncoding) {
+        final var head=bytes("MIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=x\r\n\r\n"
+                +"--x\r\nContent-Type: text/html\r\n\r\n<html>ok\r\n"
+                +"--x\r\nContent-Type: application/octet-stream\r\nContent-Transfer-Encoding: "+partEncoding+"\r\n\r\n");
+        final var tail=bytes("\r\n--x--\r\n");
+        final int bodyLen=totalLength-head.length-tail.length;
+        if(bodyLen<0)throw new IllegalArgumentException("MHT length too small");
+        return new InputStream() {
+            int pos;
+            @Override public int read() { final var one=new byte[1];return read(one,0,1)==-1?-1:(one[0]&0xff); }
+            @Override public int read(byte[] b,int off,int len) {
+                if(len==0)return 0;if(pos>=totalLength)return -1;
+                int written=0;
+                while(written<len && pos<totalLength) {
+                    if(pos<head.length) {
+                        final int n=Math.min(len-written,head.length-pos);
+                        System.arraycopy(head,pos,b,off+written,n);pos+=n;written+=n;
+                    } else if(pos<head.length+bodyLen) {
+                        final int bodyPos=pos-head.length;
+                        final int n=Math.min(len-written,head.length+bodyLen-pos);
+                        Arrays.fill(b,off+written,off+written+n,(byte)'A');
+                        for(int i=0;i<n;i++) {
+                            final int bp=bodyPos+i;
+                            if((bp&1023)==1023 && bp<bodyLen-1)b[off+written+i]='\n';
+                        }
+                        pos+=n;written+=n;
+                    } else {
+                        final int tailPos=pos-head.length-bodyLen;
+                        final int n=Math.min(len-written,tail.length-tailPos);
+                        System.arraycopy(tail,tailPos,b,off+written,n);pos+=n;written+=n;
+                    }
+                }
+                return written;
+            }
+        };
+    }
+    private static InputStream prefixThenZeroStream(byte[] prefix,long totalLength,AtomicLong readCounter) {
+        return new InputStream() {
+            long pos;
+            @Override public int read() { final var one=new byte[1];return read(one,0,1)==-1?-1:(one[0]&0xff); }
+            @Override public int read(byte[] b,int off,int len) {
+                if(len==0)return 0;if(pos>=totalLength)return -1;
+                final int n=(int)Math.min(len,totalLength-pos);
+                int out=0;
+                if(pos<prefix.length) {
+                    final int take=(int)Math.min(n,prefix.length-pos);
+                    System.arraycopy(prefix,(int)pos,b,off,take);out+=take;pos+=take;
+                }
+                if(out<n) {
+                    Arrays.fill(b,off+out,off+n,(byte)' ');pos+=(n-out);out=n;
+                }
+                readCounter.addAndGet(out);return out;
+            }
+        };
     }
     private record Staged(OwnedContentStore.InboundReceipt receipt,OwnedContentLedger.Operation action) { }
     private static Staged stage(OwnedContentStore store,byte[] b)throws Exception {

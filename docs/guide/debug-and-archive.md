@@ -35,22 +35,18 @@ In **Direct** or **Tor** viewers, tap **Debugging** on the bottom bar (the badge
 
 ## Part 2 — Save a Webpage as an Offline MHT Archive
 
-Want to keep a webpage permanently to read offline — or import into your **Private library**?
+1. Load a page in **Direct**, **Tor**, **I2P** or **Nym**. Wait for it to finish loading.
+2. Tap **Save**, then **Download MHT archive**. pURL captures the page and opens Android’s file picker so you can choose where to save the `.mht` file. Archives can contain private text and account details.
+3. If the file is too large, check **Settings → Size limits → Web archive limit**. The default is **64 MiB**. You can choose **128 MiB** and try again. The main HTML must still fit within 2 MiB.
 
-1. Load the page in any online viewer (**Direct**, **Tor**, **I2P**, or **Nym**).
-2. Tap **Save** on the bottom bar to open the **Save this page** sheet:
-
-<img src="../images/guide/archive-01-save.png" alt="Save this page sheet annotated with 1 Add To Address Book, 2 Download MHT archive" width="260">
-
-- **① Add To Address Book**: Opens a prefilled form to save the page's URL and title to your **Saved** bookmarks.
-- **② Download MHT archive**: Captures the loaded page into a single `.mht` file on your phone, then opens Android's file picker so you can choose where to save it. *(Reminder: Archives can contain private text or account details visible on the page.)*
+To save just the link, choose **Add To Address Book** on the Save sheet. To keep only selected text and images, choose **Extract selected content**. This opens a temporary private copy in the [Library composer](library-and-wormhole.md#part-1--keep-a-saved-webpage-in-private-library) without exporting a file.
 
 ---
 
 ## Part 3 — Reopen a Saved Snapshot Offline
 
 1. Open **Visit → Tools → Saved page, offline** (or Home **Menu → Saved page, offline**).
-2. Tap **Choose snapshot file** and select any `.mht`, `.mhtml` (up to 16 MiB), or standalone `.html` file (up to 2 MiB).
+2. Tap **Choose snapshot file** and select an `.mht` or `.mhtml` file within your **Web archive limit** (64 or 128 MiB), or a standalone `.html` file up to 2 MiB.
 3. The page opens as a **Saved snapshot**: **page scripts, forms, redirects, and document network fetches are blocked** *(not an all-process offline guarantee)*. Missing external images stay missing.
 4. **Want to open a link found inside the snapshot?**
    - Tapping links directly inside the saved page is blocked so nothing connects by accident.

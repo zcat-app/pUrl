@@ -33,10 +33,10 @@ public final class ArchiveTransferProvider extends ContentProvider {
         if (!(getContext().getPackageName() + AUTHORITY_SUFFIX).equals(uri.getAuthority()))
             throw new IllegalArgumentException();
         String path = uri.getLastPathSegment();
-        if (!"import".equals(path) && !"blocked".equals(path) && !"export".equals(path)
+        if (!"s4-overflow".equals(path) && !"s4-mime-dup".equals(path) && !"s4-mime-bad".equals(path) && !"s4-inline-near".equals(path) && !"s4-captured".equals(path) && !"s4-513".equals(path) && !"s4-512".equals(path) && !"s4-4m-over".equals(path) && !"s4-4m-ok".equals(path) && !"s4-over".equals(path) && !"s4-128".equals(path) && !"s4-64".equals(path) && !"s4-16".equals(path) && !"s4-1".equals(path) && !"s3-legacy".equals(path) && !"s3-links".equals(path) && !"s3-128-over".equals(path) && !"s3-over".equals(path) && !"s3-128".equals(path) && !"s3-64".equals(path) && !"s3-16".equals(path) && !"s3-1".equals(path) && !"import".equals(path) && !"blocked".equals(path) && !"export".equals(path)
                 && !"fail-export".equals(path) && !"post".equals(path) && !"raw-links".equals(path)
                 && !"empty".equals(path) && !"ambiguous".equals(path) && !"bad-format".equals(path)
-                && !"raw-i2p-b32".equals(path) && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path) && !"generic-max".equals(path) && !"generic-empty".equals(path) && !"generic-limit-edge".equals(path)) throw new IllegalArgumentException();
+                && !"raw-i2p-b32".equals(path) && !"raw-i2p-links".equals(path) && !"post-large".equals(path) && !"raw-large".equals(path) && !"raw-http".equals(path) && !"post-jpeg".equals(path) && !"generic-max".equals(path) && !"generic-empty".equals(path) && !"generic-limit-edge".equals(path)) throw new IllegalArgumentException();
         return path;
     }
     @Override public Bundle call(String method, String arg, Bundle extras) {
@@ -51,6 +51,7 @@ public final class ArchiveTransferProvider extends ContentProvider {
         if ("reset".equals(method)) {
             gate.countDown(); gate = new CountDownLatch(1); opened.set(0); closed.set(0); queried.set(0);
             new File(getContext().getCacheDir(), "transfer-output.mht").delete();
+            new File(getContext().getCacheDir(), "s4-captured.mht").delete();
         }
         result.putInt("opened", opened.get()); result.putInt("closed", closed.get()); result.putInt("queried",queried.get());
         return result;
@@ -73,8 +74,32 @@ public final class ArchiveTransferProvider extends ContentProvider {
             } catch (InterruptedException error) { throw new FileNotFoundException("Synthetic gate interrupted"); }
         }
         try {
-            File file = new File(getContext().getCacheDir(), "export".equals(path) ? "transfer-output.mht" : "transfer-input.mht");
-            if(path.startsWith("generic-")) {
+            File file = new File(getContext().getCacheDir(), "export".equals(path) ? "transfer-output.mht"
+                    : "s4-captured".equals(path) ? "s4-captured.mht" : "transfer-input.mht");
+            if("s4-captured".equals(path)){
+                if(!mode.contains("w") && !file.isFile())throw new FileNotFoundException("Missing captured S4 fixture");
+            }else if(path.startsWith("s4-")){
+                try(var output=new java.io.FileOutputStream(file)){
+                    if(path.equals("s4-over")){ExtractLargeFixture.write(output,64);output.write(0);}
+                    else if(path.equals("s4-4m-ok"))ExtractLargeFixture.writeRasterBoundary(output,SelectedPostSource.RASTER_BYTE_LIMIT);
+                    else if(path.equals("s4-4m-over"))ExtractLargeFixture.writeRasterBoundary(output,SelectedPostSource.RASTER_BYTE_LIMIT+1);
+                    else if(path.equals("s4-512"))ExtractLargeFixture.writeEntries(output,512);
+                    else if(path.equals("s4-513"))ExtractLargeFixture.writeEntries(output,513);
+                    else if(path.equals("s4-inline-near"))ExtractLargeFixture.writeInlineNearCeiling(output);
+                    else if(path.equals("s4-mime-bad"))output.write(ExtractLargeFixture.mimeVersionMht(false));
+                    else if(path.equals("s4-mime-dup"))output.write(ExtractLargeFixture.mimeVersionMht(true));
+                    else if(path.equals("s4-overflow"))ExtractLargeFixture.writeOverflowFixture(output);
+                    else ExtractLargeFixture.write(output,Integer.parseInt(path.substring(3)));
+                }
+            }else if(path.startsWith("s3-")){
+                try(var output=new java.io.FileOutputStream(file)){
+                    if(path.equals("s3-legacy"))RawLargeFixture.write(output,1,true);
+                    else if(path.equals("s3-links"))RawLargeFixture.write(output,1,false,true);
+                    else if(path.equals("s3-128-over")){RawLargeFixture.write(output,128);output.write(0);}
+                    else if(path.equals("s3-over")){RawLargeFixture.write(output,64);output.write(0);}
+                    else RawLargeFixture.write(output,Integer.parseInt(path.substring(3)));
+                }
+            }else if(path.startsWith("generic-")) {
                 try(final var output=new java.io.FileOutputStream(file)) {
                     final var chunk=new byte[32768];
                     final int length=switch(path){
@@ -88,6 +113,13 @@ public final class ArchiveTransferProvider extends ContentProvider {
                 case "post"->post();
                 case "post-large"->post(true);
                 case "post-jpeg"->orientedPost(uri);
+                // Keep the HTML root below its independent 2 MiB limit. The saved resource
+                // takes the complete MHT above the threshold for two renderer reservations.
+                case "raw-large"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("--archive-research--", "--archive-research\r\nContent-Type: application/octet-stream\r\n"
+                        +"Content-Location: https://archive.purl.invalid/data.bin\r\nContent-Transfer-Encoding: binary\r\n\r\n"
+                        +("x".repeat(510)+"\r\n").repeat(12288)+"\r\n--archive-research--")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "raw-http"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)
                     .replace("https://archive.purl.invalid","http://archive.purl.invalid").getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 case "raw-links"->new String(ArchiveResearchProvider.bytes(true),java.nio.charset.StandardCharsets.UTF_8)

@@ -51,7 +51,7 @@
     <string name="guide_e2_s4_d">Tor, I2P and Nym still ask before running JavaScript. The “^1” button is the safer choice. Consent does not make browsing anonymous. Online, JavaScript also enables automatic image loading and site storage.</string>
     <string name="guide_e3_intro">Keeping pages and posts, offline and private.</string>
     <string name="guide_e3_s1_t">Save a page</string>
-    <string name="guide_e3_s1_d">Add it to the address book, or download an MHT archive.</string>
+    <string name="guide_e3_s1_d">Save a bookmark, download an MHT archive or select parts of the page.</string>
     <string name="guide_e3_s2_t">Snapshots stay offline</string>
     <string name="guide_e3_s2_d">Scripts, forms and online resources are blocked. Archives may contain sensitive information.</string>
     <string name="guide_e3_s3_t">Keep or delete</string>
@@ -94,7 +94,7 @@
     <string name="guide_archive_t">Save and reopen an archive</string>
     <string name="guide_archive_d">In the viewer, open Save and choose the MHT archive option when available, then pick the output file.\nFrom “^1”, open “^2” and choose “^3” to reopen a supported HTML or MHT file.\nIt stays local: scripts, forms and online resources are blocked.\nDetails explains the restrictions; Links lists extracted destinations.\nOpening one online requires a new destination and route confirmation.\nOpen chooses another file; Load displays the current snapshot again.\nArchives can contain sensitive data.</string>
     <string name="guide_library_t">Keep a post in the Library</string>
-    <string name="guide_library_d">Import a saved HTML or MHT file into the private Library.\nReview the extracted text and images; select what to keep.\nDirect selection from a live page is currently unavailable.\nThe native preview and Raw source are different views; Raw is original, untrusted content.\nKeep stores the selected item; Delete removes it.\nNothing is scanned for malware.\nOpening a link online still needs confirmation.</string>
+    <string name="guide_library_d">On a loaded page, choose “^1” → “^2”. Pick text and images from the temporary copy. You can also import an HTML or MHT file into the Library.\nThe native preview and Raw source are different views; Raw is original, untrusted content.\nKeep stores the selected item; Delete removes it.\nNothing is scanned for malware.\nOpening a link online still needs confirmation.</string>
     <string name="guide_saved_t">Saved links and transfer</string>
     <string name="guide_saved_d">Save a cleaned link in Saved, then edit its name, address or notes there. Import and Export transfer bookmarks, not trusted I2P names. Review an import before accepting it; cancelling changes nothing. Exported files may reveal the addresses and notes you kept.\n\nIn “^1”, use “^2” to filter by one or more topics. Open “^3” for both import and export.</string>
     <string name="guide_route_example_cd">Example routes in pURL. ^1, ^2, ^3 and ^4.</string>

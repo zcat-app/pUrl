@@ -3,7 +3,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:layout_marginTop="12dp" app:contentPadding="16dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.TitleSmall"
+<TextView style="@style/B.Text.GuideSection"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:accessibilityHeading="true" android:text="@string/guide_opening_title" />
 <TextView style="@style/B.Text.Body"
@@ -16,7 +16,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:layout_marginTop="12dp" app:contentPadding="16dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.TitleSmall"
+<TextView style="@style/B.Text.GuideSection"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:accessibilityHeading="true" android:text="@string/guide_nym_title" />
 <TextView style="@style/B.Text.Body"
@@ -26,14 +26,14 @@
 </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
 <com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_i2p_t" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.GuideSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_i2p_t" android:accessibilityHeading="true" />
 <TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:id="@+id/guide_i2p_body" android:text="@string/guide_i2p_d" />
 </LinearLayout></com.google.android.material.card.MaterialCardView>
 <com.google.android.material.card.MaterialCardView style="@style/B.Card"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:layout_marginTop="12dp" app:contentPadding="16dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.TitleSmall"
+<TextView style="@style/B.Text.GuideSection"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:accessibilityHeading="true" android:text="@string/guide_inspect_title" />
 <TextView style="@style/B.Text.Body"
@@ -43,23 +43,23 @@
 </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
 <com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_names_t" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.GuideSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_names_t" android:accessibilityHeading="true" />
 <TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:id="@+id/guide_names_body" android:text="@string/guide_names_d" />
 </LinearLayout></com.google.android.material.card.MaterialCardView>
 <com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_debug_t" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.GuideSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_debug_t" android:accessibilityHeading="true" />
 <TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:id="@+id/guide_debug_body" android:text="@string/guide_debug_d" />
 </LinearLayout></com.google.android.material.card.MaterialCardView>
 <com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_forms_t" android:accessibilityHeading="true" />
+<TextView style="@style/B.Text.GuideSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_forms_t" android:accessibilityHeading="true" />
 <TextView style="@style/B.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_forms_d" />
 </LinearLayout></com.google.android.material.card.MaterialCardView>
-<com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><TextView style="@style/B.Text.TitleSmall" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_i2p_debug_t" android:accessibilityHeading="true" /><TextView style="@style/B.Text.Body" android:id="@+id/guide_i2p_debug_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_i2p_debug_d" /></LinearLayout></com.google.android.material.card.MaterialCardView>
+<com.google.android.material.card.MaterialCardView style="@style/B.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:contentPadding="16dp"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><TextView style="@style/B.Text.GuideSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_i2p_debug_t" android:accessibilityHeading="true" /><TextView style="@style/B.Text.Body" android:id="@+id/guide_i2p_debug_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_i2p_debug_d" /></LinearLayout></com.google.android.material.card.MaterialCardView>
 <com.google.android.material.card.MaterialCardView style="@style/B.Card"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:layout_marginTop="12dp" app:contentPadding="16dp">
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<TextView style="@style/B.Text.TitleSmall"
+<TextView style="@style/B.Text.GuideSection"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:accessibilityHeading="true" android:text="@string/guide_settings_title" />
 <TextView style="@style/B.Text.Body"

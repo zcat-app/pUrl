@@ -4,6 +4,7 @@
     <item type="id" name="library_warning_title" />
     <item type="id" name="library_warning_message" />
     <item type="id" name="live_review_file_scan_status" />
+    <item type="id" name="live_review_details" />
     <item type="id" name="live_offer_session_details" />
     <item type="id" name="library_preview_storage_details" />
     <item type="id" name="library_warning_dismiss_action" />

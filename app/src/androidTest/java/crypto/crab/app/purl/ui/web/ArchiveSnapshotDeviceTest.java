@@ -137,7 +137,7 @@ public class ArchiveSnapshotDeviceTest {
         try (var scenario = launch();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             select(scenario, Uri.fromFile(source));
-            await(() -> "SNAPSHOT".equals(read(scenario, a -> web(a).getTitle())), "Snapshot rendered");
+            await(() -> "SNAPSHOT".equals(read(scenario, ArchiveSnapshotDeviceTest::currentTitle)), "Snapshot rendered");
             final WebView originalPage = read(scenario, ArchiveSnapshotDeviceTest::web);
             File stage = new File(Uri.parse(read(scenario, a -> web(a).getUrl())).getPath());
             assertTrue(stage.exists());
@@ -167,7 +167,7 @@ public class ArchiveSnapshotDeviceTest {
                 assertNotNull("Actual separate viewer launched", child);
                 WebActivity shown = child;
                 await(() -> fixture.receipts().contains("GET /chosen?q=1&q=2"), "Confirmed GET reached fixture");
-                await(() -> onMainRead(shown, a -> "ONLINE".equals(web(a).getTitle())), "Online document rendered");
+                await(() -> onMainRead(shown, a -> "ONLINE".equals(currentTitle(a))), "Online document rendered");
                 assertEquals(destination, onMainRead(shown, a -> web(a).getUrl()));
                 ArchivePolicyFixture.WireRequest wire = fixture.wireRequests.stream()
                         .filter(r -> r.path.equals("/chosen?q=1&q=2")).findFirst().orElseThrow();
@@ -203,7 +203,7 @@ public class ArchiveSnapshotDeviceTest {
         try (var scenario = launch();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             select(scenario, Uri.fromFile(source));
-            await(() -> "SNAPSHOT".equals(read(scenario, a -> web(a).getTitle())), "Snapshot rendered");
+            await(() -> "SNAPSHOT".equals(read(scenario, ArchiveSnapshotDeviceTest::currentTitle)), "Snapshot rendered");
             showLinks(scenario, "touch");
             onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
             AtomicReference<androidx.appcompat.app.AlertDialog> old = new AtomicReference<>();
@@ -239,24 +239,25 @@ public class ArchiveSnapshotDeviceTest {
 
     @Test public void rejectedFormatAndAcceptedUnavailableOrUnresolvedIndexesDiffer() throws Exception {
         String first = ArchiveLinksCorpus.part("<one>", "https://saved.invalid/one", "<title>FIRST</title>");
+        final int limitMiB = crypto.crab.app.purl.model.ArchiveLimitSettings.read(context);
         File ambiguous = file(ArchiveLinksCorpus.multipart("; start=\"<two>\"", first,
                 ArchiveLinksCorpus.part("<two>", "https://saved.invalid/two", "<title>SECOND</title>")));
         try (var scenario = launch();
              var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
             select(scenario, Uri.fromFile(ambiguous));
             await(() -> read(scenario, a -> archiveDialog(a) != null
-                    && context.getString(R.string.archive_import_failed).contentEquals(
+                    && context.getString(R.string.size_import_failed, limitMiB).contentEquals(
                     ((TextView) archiveDialog(a).findViewById(R.id.info_label)).getText())), "Rejected format feedback");
             assertNull(read(scenario, a -> web(a).getUrl()));
             BoundedActivityAction.onActivity(scenario, a -> archiveDialog(a).dismiss());
             File unavailable = file(ArchiveLinksCorpus.archive("<meta charset='windows-1252'><title>UNAVAILABLE</title><a href='/a'>A</a>", "https://saved.invalid/"));
             select(scenario, Uri.fromFile(unavailable));
-            await(() -> "UNAVAILABLE".equals(read(scenario, a -> web(a).getTitle())), "Accepted snapshot still rendered");
+            await(() -> "UNAVAILABLE".equals(read(scenario, ArchiveSnapshotDeviceTest::currentTitle)), "Accepted snapshot still rendered");
             assertEquals(context.getString(R.string.archive_links_unavailable), read(scenario, a ->
                     ((TextView) a.findViewById(R.id.archive_links_status)).getText().toString()));
             File unresolved = file("<!doctype html><title>UNRESOLVED</title><a href='relative'>Unknown</a>".getBytes(StandardCharsets.UTF_8));
             select(scenario, Uri.fromFile(unresolved));
-            await(() -> "UNRESOLVED".equals(read(scenario, a -> web(a).getTitle())), "Unresolved link snapshot rendered");
+            await(() -> "UNRESOLVED".equals(read(scenario, ArchiveSnapshotDeviceTest::currentTitle)), "Unresolved link snapshot rendered");
             assertEquals(context.getString(R.string.archive_links_count, 0, 1, 0), read(scenario, a ->
                     ((TextView) a.findViewById(R.id.archive_links_status)).getText().toString()));
         }
@@ -273,20 +274,23 @@ public class ArchiveSnapshotDeviceTest {
              var finish = BoundedActivityAction.finishBeforeClose(source)) {
             try {
                 settled(source);
-                await(() -> "IMAGE".equals(read(source, a -> web(a).getTitle())) && pixels(17, 203, 119) > 100, "Visible source image positive");
+                await(() -> "IMAGE".equals(read(source, ArchiveSnapshotDeviceTest::currentTitle)) && pixels(17, 203, 119) > 100, "Visible source image positive");
             } catch (AssertionError failure) {
                 android.util.Log.i("PurlArchiveSnapshot", "IMAGE_DIAGNOSTIC receipts=" + fixture.receipts()
                         + " pixels=" + pixels(17, 203, 119) + " view=" + read(source, a ->
-                        "title=" + web(a).getTitle() + " url=" + web(a).getUrl() + " progress=" + web(a).getProgress()
+                        web(a) == null ? ViewerTestReadiness.describe(a) : "title=" + web(a).getTitle() + " url=" + web(a).getUrl() + " progress=" + web(a).getProgress()
                         + " height=" + web(a).getHeight() + " content=" + web(a).getContentHeight()
                         + " js=" + web(a).getSettings().getJavaScriptEnabled()
                         + " images=" + web(a).getSettings().getLoadsImagesAutomatically()
                         + " status=" + ((TextView)a.findViewById(R.id.status)).getText()));
                 logScreen();
                 var dom = new java.util.concurrent.CountDownLatch(1);
-                BoundedActivityAction.onActivity(source, a -> web(a).evaluateJavascript(
+                BoundedActivityAction.onActivity(source, a -> {
+                    if (web(a) == null) { dom.countDown(); return; }
+                    web(a).evaluateJavascript(
                         "JSON.stringify({image:[...document.images].map(i=>[i.complete,i.naturalWidth,i.naturalHeight,i.currentSrc]),body:document.body.innerHTML})",
-                        result -> { android.util.Log.i("PurlArchiveSnapshot", "IMAGE_DOM " + result);dom.countDown(); }));
+                        result -> { android.util.Log.i("PurlArchiveSnapshot", "IMAGE_DOM " + result);dom.countDown(); });
+                });
                 dom.await(3, java.util.concurrent.TimeUnit.SECONDS);
                 throw failure;
             }
@@ -302,7 +306,7 @@ public class ArchiveSnapshotDeviceTest {
         try (var archive = launch();
              var finish = BoundedActivityAction.finishBeforeClose(archive)) {
             select(archive, Uri.fromFile(saved));
-            await(() -> "IMAGE".equals(read(archive, a -> web(a).getTitle())) && pixels(17, 203, 119) > 100, "Embedded image rendered in production snapshot");
+            await(() -> "IMAGE".equals(read(archive, ArchiveSnapshotDeviceTest::currentTitle)) && pixels(17, 203, 119) > 100, "Embedded image rendered in production snapshot");
             assertTrue(read(archive, a -> web(a).getSettings().getLoadsImagesAutomatically()));
             assertFalse(read(archive, a -> web(a).getSettings().getJavaScriptEnabled()));
             SystemClock.sleep(500);
@@ -333,7 +337,7 @@ public class ArchiveSnapshotDeviceTest {
         try (var archive = launch();
              var finish = BoundedActivityAction.finishBeforeClose(archive)) {
             select(archive, Uri.fromFile(source));
-            await(() -> "BLOCKED_RESOURCES".equals(read(archive, a -> web(a).getTitle())) && pixels(17, 203, 119) > 100, "HTML and data image rendered");
+            await(() -> "BLOCKED_RESOURCES".equals(read(archive, ArchiveSnapshotDeviceTest::currentTitle)) && pixels(17, 203, 119) > 100, "HTML and data image rendered");
             SystemClock.sleep(1800);
             assertEquals("Automatic navigation cannot replace snapshot", "BLOCKED_RESOURCES", read(archive, a -> web(a).getTitle()));
             assertEquals("Local image is not read", 0, pixels(219, 23, 55));
@@ -362,7 +366,7 @@ public class ArchiveSnapshotDeviceTest {
         try (var archive = launch();
              var finish = BoundedActivityAction.finishBeforeClose(archive)) {
             select(archive, Uri.fromFile(source));
-            await(() -> "CONFLICT".equals(read(archive, a -> web(a).getTitle())), "Local snapshot under foreign route");
+            await(() -> "CONFLICT".equals(read(archive, ArchiveSnapshotDeviceTest::currentTitle)), "Local snapshot under foreign route");
             settled(archive);
             showLinks(archive, "touch");
             onView(withId(android.R.id.text1)).inRoot(isDialog()).perform(click());
@@ -539,7 +543,7 @@ public class ArchiveSnapshotDeviceTest {
         await(() -> read(scenario, a -> linksDialog(a) != null && linksDialog(a).isShowing()), "Links dialog shown");
     }
     private static void settled(ActivityScenario<WebActivity> scenario) throws Exception {
-        await(() -> read(scenario, a -> web(a).getProgress() == 100 && a.hasWindowFocus()), "Page and foreground window ready");
+        await(() -> read(scenario, a -> web(a) != null && web(a).getProgress() == 100 && a.hasWindowFocus()), "Page and foreground window ready");
         var painted = new java.util.concurrent.CountDownLatch(1);
         BoundedActivityAction.onActivity(scenario, a -> web(a).postVisualStateCallback(1, new WebView.VisualStateCallback() {
             @Override public void onComplete(long id) { painted.countDown(); }
@@ -648,6 +652,9 @@ public class ArchiveSnapshotDeviceTest {
         catch (Exception failure) { throw new AssertionError(failure); }
     }
     private static void select(ActivityScenario<WebActivity> scenario, Uri uri) {
+        // Cold launch can mount the shell before archive ownership and the WebView provider are ready.
+        await(() -> read(scenario, a -> a.snapshotOwners() != null && a.viewerProviderAvailable()),
+                "Archive ownership and viewer provider ready");
         BoundedActivityAction.onActivity(scenario, a -> a.onArchiveSelected(uri));
     }
     private static <T> T read(ActivityScenario<WebActivity> scenario, Function<WebActivity,T> fn) {

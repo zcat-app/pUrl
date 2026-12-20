@@ -64,4 +64,15 @@
     <string name="live_setup_servers_back">Este borrador sigue usando las direcciones anteriores. Para usar los nuevos servidores guardados, pulsa el botón «%1$s», cierra la configuración de la transferencia y vuelve a abrirla.</string>
     <string name="live_receive_check_guide">Comprueba cómo recibirás el archivo y quién te envió el código.</string>
     <string name="live_receive_review_guide">Revisa la conexión.</string>
+    <string name="live_opening_receive">Preparando la recepción…</string>
+    <string name="live_opening_send">Preparando el envío…</string>
+    <string name="live_mode_preview_short">Vista previa</string>
+    <string name="live_mode_file_short">Solo archivo</string>
+    <string name="live_mode_preview_limit">Páginas y publicaciones hasta %1$d MiB</string>
+    <string name="live_mode_preview_limit_split">Páginas hasta %1$d MiB · publicaciones hasta %2$d MiB</string>
+    <string name="live_mode_file_limit">Hasta %1$d MiB · sin vista previa · sin guardar en la biblioteca</string>
+    <string name="live_mode_compact_preview">Vista previa · hasta %1$d MiB</string>
+    <string name="live_mode_compact_preview_split">Vista previa · páginas %1$d MiB · publicaciones %2$d MiB</string>
+    <string name="live_mode_compact_file">Solo archivo · hasta %1$d MiB</string>
+    <string name="live_review_details">Detalles técnicos</string>
 </resources>

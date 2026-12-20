@@ -17,8 +17,7 @@
     <string name="live_cancel_risk">Zůstaňte v aplikaci. Zrušením nelze odvolat už odeslaná data.</string>
     <string name="live_expires_clock">Platnost skončí za %1$s</string>
     <string name="live_how_receive">Způsob příjmu</string>
-    <string name="live_mode_preview">Náhled podporovaných příspěvků a uložených stránek · limit %1$d MiB</string>
-    <string name="live_mode_file">Pouze soubor · limit %1$d MiB. Bez náhledu a uložení do knihovny.</string>
+    <string name="live_offer_limit_split">Uložené stránky do %1$d MiB · příspěvky do %2$d MiB</string>
     <string name="live_review_security">Android ověřuje certifikát TLS schránky. Wormhole soubor šifruje mezi oběma zařízeními. Přenosový server nemá vnější TLS ani vlastní certifikát.</string>
     <string name="live_direct_visibility">Při přímém spojení vidí provozovatelé vaši IP adresu, čas a objem provozu i okamžik spojení zařízení na serveru.</string>
 </resources>

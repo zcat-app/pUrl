@@ -9,5 +9,5 @@ abstract class ArchiveCapture {
     abstract void complete(String result);
     abstract void refuseBeforeInvocation();
     abstract void invocationFailed(RuntimeException error);
-    abstract void collect() throws IOException;
+    abstract ArchiveTransferWorker.Receipt collect() throws IOException;
 }

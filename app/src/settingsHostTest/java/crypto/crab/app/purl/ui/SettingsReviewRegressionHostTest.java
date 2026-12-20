@@ -93,10 +93,19 @@ public final class SettingsReviewRegressionHostTest {
   }
  }
  @Test public void clearLandingDividersReachTheirApprovedInnerCardEdge()throws Exception{
-  each(411,891,(a,p)->{if(p.ui.zorro)return;int count=0;for(View line:views(root(a)))if("settings.row.divider".equals(line.getTag())){ViewGroup parent=(ViewGroup)line.getParent();assertEquals(parent.getWidth()-parent.getPaddingRight(),line.getRight());assertEquals(parent.getPaddingLeft()+p.ui.dp(40),line.getLeft());count++;}assertEquals(6,count);SettingsFidelityHostTest.assertLandingOrder(a);});
+  each(411,891,(a,p)->{int count=0;for(View line:views(root(a)))if("settings.row.divider".equals(line.getTag())){ViewGroup parent=(ViewGroup)line.getParent();assertEquals(parent.getWidth()-parent.getPaddingRight(),line.getRight());assertEquals(parent.getPaddingLeft()+p.ui.dp(40),line.getLeft());count++;}assertEquals(7,count);SettingsFidelityHostTest.assertLandingOrder(a);});
  }
  @Test public void wideLandingGroupsShareAReadableColumnAndRetainNavigation()throws Exception{
-  each(900,600,(a,p)->{ViewGroup body=p.root.findViewWithTag("settings.body.HOME");assertTrue(body.getWidth()<=p.ui.dp(720));assertTrue(body.getWidth()>p.ui.dp(400));List<View> sections=new ArrayList<>();for(View v:views(body))if("settings.group.heading".equals(v.getTag()))sections.add(v);assertEquals(2,sections.size());int[] left=new int[2],right=new int[2];sections.get(0).getLocationInWindow(left);sections.get(1).getLocationInWindow(right);assertEquals(left[0],right[0]);assertTrue(right[1]>left[1]);if(!p.ui.zorro){View clean=a.findViewById(R.id.nav_clean);assertNotNull(clean);assertTrue(clean.isShown());}});
+  each(900,600,(a,p)->{ViewGroup body=p.root.findViewWithTag("settings.body.HOME");assertTrue(body.getWidth()<=p.ui.dp(720));assertTrue(body.getWidth()>p.ui.dp(400));List<View> sections=new ArrayList<>();for(View v:views(body))if("settings.group.heading".equals(v.getTag()))sections.add(v);assertEquals(3,sections.size());
+   SettingsFidelityHostTest.assertLandingOrder(a);
+   int[] first=new int[2],next=new int[2];
+   sections.get(0).getLocationInWindow(first);
+   int previous=first[1];
+   for(int i=1;i<sections.size();i++){
+    sections.get(i).getLocationInWindow(next);
+    assertEquals(first[0],next[0]);assertTrue(next[1]>previous);previous=next[1];
+   }
+   if(!p.ui.zorro){View clean=a.findViewById(R.id.nav_clean);assertNotNull(clean);assertTrue(clean.isShown());}});
  }
  @Test public void zorroKeepsApprovedRowOrderSeparatorsAndMenuWithoutExtraRules()throws Exception{
   each(411,891,(a,p)->{if(!p.ui.zorro)return;View names=a.findViewById(R.id.i2p_names_open),servers=a.findViewById(R.id.sharing_servers_open);ViewGroup list=(ViewGroup)names.getParent();assertSame(list,servers.getParent());assertEquals(list.indexOfChild(names)+2,list.indexOfChild(servers));assertEquals("settings.row.divider",list.getChildAt(list.indexOfChild(names)+1).getTag());a.findViewById(R.id.settings_sections_menu).performClick();View decor=p.ui.dialog.getWindow().getDecorView();assertNotNull(decor.findViewById(R.id.exit));for(View v:views(decor))assertNotEquals("settings.row.divider",v.getTag());});

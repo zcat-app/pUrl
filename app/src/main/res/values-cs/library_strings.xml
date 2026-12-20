@@ -23,6 +23,7 @@
     <string name="library_storage_error">Operace soukromého úložiště selhala nebo její výsledek není jistý. Obnova může být blokována; uchované položky se zobrazí po jejím dokončení.</string>
     <string name="library_format_error">Vyberte platný úsek textu nebo uložený obrázek a zkontrolujte formát a velikost upravených polí.</string>
     <string name="library_limit_error">Byl dosažen limit soukromého obsahu. Odstraňte obsah nebo počkejte na dokončení úklidu a zkuste to znovu.</string>
+    <string name="library_post_limit_error">Příspěvek přesahuje 16 MiB. Odeberte obrázek nebo zkraťte text a zkuste to znovu. Váš výběr zůstává zachován.</string>
     <string name="library_cleanup_error">Úklid není dokončen. Data se stále započítávají do limitu a nová práce nemusí být dostupná.</string>
     <string name="library_cancelled">Čekající akce byla zrušena. Úklid může ještě pokračovat.</string>
     <string name="library_lost">Předchozí výběr již není dostupný. Pro nový výběr soubor znovu importujte. Uchované položky se zobrazí po obnově.</string>

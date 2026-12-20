@@ -46,7 +46,7 @@ public final class OwnedContentRecoveryFixtureService extends Service {
     private final Binder endpoint = new Binder() {
         @Override protected synchronized boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
             if (Binder.getCallingUid() != Process.myUid() || data.hasFileDescriptors() || data.dataSize() != 0
-                    || !OwnedContentService.synchronousFlags(flags) || reply == null || code < 1 || code > 23) return false;
+                    || !OwnedContentService.synchronousFlags(flags) || reply == null || code < 1 || code > 33) return false;
             try {
                 if(code==22){reply.writeLongArray(fenceHeldIncomingFinish());return true;}
                 final var task = worker.submit(() -> command(code));
@@ -247,7 +247,13 @@ public final class OwnedContentRecoveryFixtureService extends Service {
         if(!next.delete())throw new IOException("Exact fresh diagnostic marker cleanup failed");
         return new long[]{Process.myPid(),refused,held.status().pendingBytes,held.status().scopes,held.status().externalWorkers,1};
     }
+    private ArchiveStorageFixture archiveFixture;
     private long[] command(int code) throws Exception {
+        if (code >= 24) {
+            if (held != null || archiveFixture != null) throw new IOException("Fresh archive owner required");
+            archiveFixture = new ArchiveStorageFixture();
+            return archiveFixture.run(this, code);
+        }
         if (android.os.Build.VERSION.SDK_INT < 28) throw new IllegalStateException("Current-Android diagnostic only");
         if(code==16)return incomingPreparation();
         if(code==17)return incomingStorageSetup();

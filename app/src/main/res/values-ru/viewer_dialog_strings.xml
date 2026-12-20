@@ -9,6 +9,7 @@
   <string name="save_limit_e">Архивы могут содержать конфиденциальные данные.</string>
   <string name="save_limit_label">Ограничение</string>
   <string name="save_archive_unavailable">Архив недоступен</string>
+  <string name="save_archive_load_page">Загрузите страницу, чтобы сохранить файл MHT или извлечь содержимое. Ссылку можно сохранить уже сейчас.</string>
   <string name="save_file_name_description">Предлагаемое имя файла: %1$s</string>
   <string name="console_subtitle_tor">Просмотр через Tor · новые внизу</string>
   <string name="console_subtitle_direct">Прямой просмотр · новые внизу</string>
@@ -28,4 +29,13 @@
     <string name="onion_route_cancel_close">Отменить и закрыть просмотрщик</string>
   <string name="debug_prompt_run_effect">Пуск снимает всё с паузы и выключает отладку.</string>
   <string name="debug_prompt_drop_description">Отказ: отбросить этот запрос или ответ на паузе; отправленное не вернуть</string>
+  <string name="save_extract_selected">Извлечь выбранное содержимое</string>
+  <string name="save_extract_note">Выберите текст и изображения из временной копии страницы.</string>
+  <string name="save_extract_progress">Подготовка личной копии</string>
+  <string name="save_extract_size_limit">Размер архива превышает 16 МиБ.</string>
+  <string name="save_extract_text_limit">На странице более 512 КиБ текста для выбора.</string>
+  <string name="save_extract_item_limit">На странице более 512 элементов.</string>
+  <string name="save_extract_structure_limit">Содержимое архива превышает допустимые пределы обработки.</string>
+  <string name="save_extract_failed">Не удалось подготовить страницу для выбора содержимого.</string>
+  <string name="save_extract_failure_title">Не удалось извлечь содержимое</string>
 </resources>

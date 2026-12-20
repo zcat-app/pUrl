@@ -5,7 +5,7 @@
 </LinearLayout>
 <LinearLayout style="@style/E.Purl.Panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical">
 <TextView style="@style/E.Purl.Text.Section" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/guide_library_t" android:accessibilityHeading="true" />
-<TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/guide_library_d" />
+<TextView style="@style/E.Purl.Text.Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:id="@+id/guide_library_body" android:text="@string/guide_library_d" />
 </LinearLayout>
 <LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
     android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">

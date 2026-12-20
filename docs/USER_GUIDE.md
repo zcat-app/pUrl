@@ -86,10 +86,11 @@ Curious what a webpage loads in the background, or want to save a page to read o
 
 ## 5. Private Library & Live File Sharing (`Library` + Magic Wormhole)
 
-- **Private library**: Import a saved webpage to keep either the whole **Raw saved page** or a cleaned **Selected post** (text you pick plus freshly re-encoded PNG images with EXIF/GPS container metadata stripped). Stored in Android's no-backup app storage (deleted if you uninstall pURL).
-- **Magic Wormhole (`Send live` / `Receive live`)**: Send **any file** (up to your **File limit**, default 128 MiB) or a kept Library item end-to-end encrypted through a relay server to a friend using a one-time 6-word code — no account or cloud upload needed, as long as both phones are open at the same time.
+On Home, open **Menu → Library** in either skin. Clear also has a **Library** tab. For live sharing, **Menu → Transfer** opens the send and receive choices directly.
 
-<img src="images/07-library-clear.png" alt="Private library with Import, Receive live, Send live, and storage quota" width="220">
+- On a loaded page, choose **Save → Extract selected content** to open a temporary private copy in the composer. Select a text range and tap **Add**, or choose **Add saved image**. Edit and arrange the items, then tap **Preview**. Only **Keep** adds the post to the Library. No separate file export or import is needed.
+- **Library → Import saved HTML/MHT** lets you keep the whole **Raw saved page**, including hidden data, or create a **Selected post**. pURL converts selected images to fresh PNGs without EXIF/GPS metadata. Details visible in the picture remain visible. Android excludes Library items from backup and removes them when you uninstall pURL.
+- For Magic Wormhole, choose **Send a file** or **Receive a file**. Both devices must stay active. The sender shares a fresh code privately after **Create code**. Before connecting, the recipient chooses **Preview** for supported pages and posts or **File only** to save a copy without preview or Library storage.
 
 👉 **[Step-by-step walkthrough: Private library & Magic Wormhole live file sharing](guide/library-and-wormhole.md)**
 
@@ -97,10 +98,11 @@ Curious what a webpage loads in the background, or want to save a page to read o
 
 ## 6. Settings at a Glance
 
-- **Connection**: **Browsing** (**Tor** default-route switch — off by default, **JavaScript** for Direct viewers, and **Site checks** / Safe Browsing — enabled by default with unverified lookup routing), **Nym Mixnet** (Entry & Exit defaults), **I2P addresses**, and **Transfer servers** (Official or Custom Magic Wormhole servers + **File limit**).
+- **Connection**: **Browsing** (**Tor** default-route switch — off by default, **JavaScript** for Direct viewers, and **Site checks** / Safe Browsing — enabled by default with unverified lookup routing), **Nym Mixnet** (Entry & Exit defaults), **I2P addresses**, and **Transfer servers** (Official or Custom Magic Wormhole servers).
+- **Size limits** has two independent settings.
+  - **Web archive limit** starts at **64 MiB**. Choose **128 MiB** for larger new archives. Lowering it later leaves kept pages available.
+  - **File transfer limit** sets the largest file you can send or receive through Magic Wormhole. The **File limit** shortcut in Library changes the same setting.
 - **App**: **Appearance** (**Clear cards** or **Zorro**, each remembering its own light/dark/system mode), **Language** (`English`, `Čeština`, `Español`, `Русский`), and **Screen protection** (**Protect screen content**, enabled by default to help block screenshots and app previews — *turned off only while capturing these screenshots*).
-
-<img src="images/09-settings-clear.png" alt="Settings screen showing Connection and App sections" width="220">
 
 ---
 
@@ -114,6 +116,11 @@ Curious what a webpage loads in the background, or want to save a page to read o
 | **Nym** | Public `https` (port 443) | Foreground + unmetered only; idle data use | Off (asks first) | Yes | Yes |
 | **Saved snapshot** | Local MHT/MHTML/HTML | Offline (network blocked) | Always off | N/A | N/A |
 
-**Key limits**: Cleaning Undo `20 steps` · Bookmark JSON import `8 MiB / 10,000 rows` · Offline archive / Selected post `16 MiB` (HTML `2 MiB`) · Private library `256 MiB / 128 items` · Live file sharing `1–2047 MiB` (default `128 MiB`; `5 min` for sends ≤16 MiB and preview-mode receives, `2 h` for larger sends and file-only receives, `60 s` no-progress).
+### Key limits
 
-**Not available in 2.0.0**: **Receive later** (offline/async Wormhole transfers) · Direct post selection from a live web page (save as MHT first) · Active DNS/WebRTC leak tests (shown as **Not tested**) · Nym in debuggable builds.
+- Cleaning Undo retains 20 steps. Bookmark JSON import accepts up to 8 MiB and 10,000 rows.
+- MHT/MHTML archives can be up to 64 MiB by default or 128 MiB by choice. Standalone HTML and the main HTML in an archive are limited to 2 MiB. A Selected post can be up to 16 MiB. Library holds up to 256 MiB across 128 items.
+- Live file transfers accept **1–2047 MiB** as the configured limit, with **128 MiB** as the default. **Preview** uses the lower of the file and archive limits for pages, and the lower of the file limit and 16 MiB for posts.
+- Sending up to 16 MiB allows five minutes. Larger sends allow two hours. **Preview** receives allow five minutes when the displayed page limit is at most 16 MiB and two hours above that. **File only** receives allow two hours. Transfers stop after 60 seconds without progress.
+
+**Not available in 2.0.0**: **Receive later** (offline/async Wormhole transfers) · Active DNS/WebRTC leak tests (shown as **Not tested**) · Nym in debuggable builds.

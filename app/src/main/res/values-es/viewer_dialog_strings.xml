@@ -9,6 +9,7 @@
   <string name="save_limit_e">Los archivos pueden contener información sensible.</string>
   <string name="save_limit_label">Límite</string>
   <string name="save_archive_unavailable">Archivo no disponible</string>
+  <string name="save_archive_load_page">Carga la página para guardar un archivo MHT o extraer contenido. Puedes guardar el enlace ahora.</string>
   <string name="save_file_name_description">Nombre de archivo sugerido: %1$s</string>
   <string name="console_subtitle_tor">Visor Tor · lo más reciente al final</string>
   <string name="console_subtitle_direct">Visor directo · lo más reciente al final</string>
@@ -28,4 +29,13 @@
     <string name="onion_route_cancel_close">Cancelar y cerrar el visor</string>
   <string name="debug_prompt_run_effect">Sigue reanuda todo lo pausado y desactiva la depuración.</string>
   <string name="debug_prompt_drop_description">Anula esta solicitud o respuesta en pausa; no deshace lo enviado</string>
+  <string name="save_extract_selected">Extraer contenido seleccionado</string>
+  <string name="save_extract_note">Elige texto e imágenes de una copia temporal de la página.</string>
+  <string name="save_extract_progress">Preparando una copia privada</string>
+  <string name="save_extract_size_limit">El archivo supera los 16 MiB.</string>
+  <string name="save_extract_text_limit">La página contiene más de 512 KiB de texto seleccionable.</string>
+  <string name="save_extract_item_limit">La página contiene más de 512 elementos.</string>
+  <string name="save_extract_structure_limit">El contenido del archivo supera los límites de procesamiento.</string>
+  <string name="save_extract_failed">No se pudo preparar la página para seleccionar contenido.</string>
+  <string name="save_extract_failure_title">No se pudo extraer el contenido</string>
 </resources>

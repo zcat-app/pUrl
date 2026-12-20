@@ -39,11 +39,13 @@ public class OwnedContentLedgerTest {
     @Test public void everyContentClassUsesTheSamePendingCapWithoutEviction() {
         final var ledger = new OwnedContentLedger();
         final var genericKinds = java.util.Arrays.stream(Kind.values())
-                .filter(kind -> kind != Kind.TRANSFER_SCRATCH && kind != Kind.INBOUND_WORKSPACE
+                .filter(kind -> kind != Kind.ARCHIVE_TEMPORARY
+                        && kind != Kind.TRANSFER_SCRATCH && kind != Kind.INBOUND_WORKSPACE
                         && kind != Kind.INBOUND_QUARANTINE).toList();
         refuse(Reason.INVALID, () -> ledger.reserve(operation(ledger), Kind.TRANSFER_SCRATCH, 1));
         refuse(Reason.INVALID, () -> ledger.reserve(operation(ledger), Kind.INBOUND_WORKSPACE, 1));
         refuse(Reason.INVALID, () -> ledger.reserve(operation(ledger), Kind.INBOUND_QUARANTINE, 1));
+        refuse(Reason.INVALID, () -> ledger.reserve(operation(ledger), Kind.ARCHIVE_TEMPORARY, 1));
         final var all = new ArrayList<Allocation>();
         for (final var kind : genericKinds) all.add(ledger.reserve(operation(ledger), kind, MIB));
         final long initial = genericKinds.size() * MIB;

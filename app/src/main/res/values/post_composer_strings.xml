@@ -1,0 +1,11 @@
+<resources>
+    <string name="composer_info">Post information</string>
+    <string name="composer_selection">Your selection</string>
+    <string name="composer_available">Available content</string>
+    <string name="composer_empty">Add content below. You can edit text and change the order here.</string>
+    <string name="composer_hint">Select a passage before adding it. You can also add saved images.</string>
+    <string name="composer_text">Selected text %1$d</string>
+    <string name="composer_image">Selected image %1$d</string>
+    <string name="composer_action">%1$s, item %2$d</string>
+    <string name="composer_candidate">Saved text %1$d</string>
+</resources>

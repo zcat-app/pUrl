@@ -34,6 +34,85 @@ final class OwnedLibrary {
     }
     private final OwnedContentStore store;
     private Decision decision;
+    private OwnedRawPage raw;
+
+    int category(Allocation allocation,long length,byte[] digest,java.util.function.BooleanSupplier cancelled)throws IOException{
+        var original=item(allocation);
+        if(original.kind()!=Kind.RAW_PAGE || !store.usage(allocation).kept || original.length()!=length
+                || !MessageDigest.isEqual(original.digest(),digest))throw new IOException("Wrong Raw source");
+        final OwnedRawPage projection;
+        try{projection=new OwnedRawPage(store,OwnedRawPage.Purpose.CATEGORY,cancelled);}
+        catch(Refused refused){if(refused.reason==Reason.LIMIT)return -1;throw refused;}
+        try(projection){
+            try{return projection.read(allocation).kind().ordinal();}
+            catch(FormatRefused unavailable){
+                // Failed reader closure must never become an unavailable label.
+                if(unavailable.getSuppressed().length!=0 || cancelled.getAsBoolean()
+                        || Thread.currentThread().isInterrupted())throw new IOException("Raw label failed",unavailable);
+                return -1;
+            }
+        }
+    }
+
+    int openRaw(Decision exact,java.util.function.BooleanSupplier cancelled)throws IOException{
+        if(raw!=null || exact!=decision || exact.cancelled)throw new IOException("Raw page still owned");
+        exact.receipt.checkCurrent();
+        raw=new OwnedRawPage(store,OwnedRawPage.Purpose.DISPLAY,cancelled);
+        boolean prepared=false;
+        try{
+            raw.read(exact.allocation);
+            exact.receipt.checkCurrent();
+            prepared=true;return raw.indexLength();
+        }finally{if(!prepared)closeRaw();}
+    }
+    record SelectionOpen(Decision decision,int indexLength) {}
+    SelectionOpen reviewAndOpenSelection(Allocation allocation,long revision,java.util.function.BooleanSupplier cancelled)throws IOException{
+        if(revision<1)throw new IOException("Invalid preview generation");
+        invalidate();
+        final var action=store.operation();final var identity=store.storedIdentity(allocation,action);
+        if(identity.kind!=Kind.RAW_PAGE || store.storedLimits().supportedBytes==ArchiveLimits.CURRENT_BYTES)
+            throw new IOException("Not a streamed raw selection source");
+        raw=new OwnedRawPage(store,OwnedRawPage.Purpose.SELECTION,cancelled);
+        boolean prepared=false;
+        try{
+            final var result=raw.read(allocation);
+            checkCancelled(action,cancelled);
+            result.receipt().checkCurrent();
+            decision=new Decision(revision,allocation,result.receipt(),new byte[0][],null,null,null);
+            prepared=true;return new SelectionOpen(decision,raw.indexLength());
+        }finally{if(!prepared)closeRaw();}
+    }
+    int openSelection(Decision exact,java.util.function.BooleanSupplier cancelled)throws IOException{
+        if(raw!=null || exact!=decision || exact.cancelled)throw new IOException("Raw page still owned");
+        exact.receipt.checkCurrent();
+        raw=new OwnedRawPage(store,OwnedRawPage.Purpose.SELECTION,cancelled);
+        boolean prepared=false;
+        try{
+            raw.read(exact.allocation);
+            exact.receipt.checkCurrent();
+            prepared=true;return raw.indexLength();
+        }finally{if(!prepared)closeRaw();}
+    }
+    void releaseSelectionIndex(Decision exact)throws IOException{
+        if(raw==null || exact!=decision || exact.cancelled)throw new IOException("No Raw page");
+        exact.receipt.checkCurrent();
+        raw.releaseSelectionIndex();
+        exact.receipt.checkCurrent();
+    }
+    byte[] frame(Decision exact,boolean metadata,int number)throws IOException{
+        if(raw==null || exact!=decision || exact.cancelled)throw new IOException("No Raw page");
+        exact.receipt.checkCurrent();
+        return raw.frame(metadata,number);
+    }
+    void drainRaw(Decision exact)throws IOException{
+        if(raw==null || exact!=decision || exact.cancelled)throw new IOException("No Raw page");
+        exact.receipt.checkCurrent();
+        raw.drain();
+        exact.receipt.checkCurrent();
+    }
+    void closeRaw()throws IOException{
+        if(raw!=null){raw.close();raw=null;}
+    }
     private OwnedFinalPixels.Result pixels;
     private OwnedFinalPixels pixelWork;
     private Operation pixelAction;
@@ -59,6 +138,14 @@ final class OwnedLibrary {
         invalidate();
         final var action=store.operation();final var identity=store.storedIdentity(allocation,action);
         if(identity.kind!=Kind.SELECTED_POST && identity.kind!=Kind.RAW_PAGE)throw new IOException("Not a library content class");
+        if(identity.kind==Kind.RAW_PAGE && store.storedLimits().supportedBytes>ArchiveLimits.CURRENT_BYTES){
+            final OwnedContentStore.ReadReceipt receipt;
+            try(var page=new OwnedRawPage(store,OwnedRawPage.Purpose.CATEGORY,cancelled)){
+                receipt=page.read(allocation).receipt();
+            }
+            checkCancelled(action,cancelled);receipt.checkCurrent();
+            return decision=new Decision(revision,allocation,receipt,new byte[0][],null,null,null);
+        }
         final var workspace=store.reserve(action,Kind.PIXEL_WORKSPACE,Math.addExact(identity.length,2L*1024*1024));
         final var actor=store.memoryActor(workspace,action);byte[] bytes=null;
         boolean workspaceReleased=false,descriptionTransferred=false;Throwable failed=null;
@@ -183,11 +270,25 @@ final class OwnedLibrary {
     }
     void invalidate() throws IOException {
         if(decision!=null)decision.cancelled=true;
-        closePixels();
+        Throwable failure=null;
+        try{closeRaw();}catch(IOException|RuntimeException|Error error){failure=error;}
+        try{closePixels();}catch(IOException|RuntimeException|Error error){failure=combine(failure,error);}
         if(decision!=null && !decision.metadataGone) {
-            decision.description=null;decision.metadataActor.close();
-            store.discard(decision.metadata);store.cleanup(decision.metadata);decision.metadataGone=true;
+            decision.description=null;
+            try{decision.metadataActor.close();}catch(RuntimeException|Error error){failure=combine(failure,error);}
+            try{store.discard(decision.metadata);store.cleanup(decision.metadata);decision.metadataGone=true;}
+            catch(IOException|RuntimeException|Error error){failure=combine(failure,error);}
         }
+        if(failure!=null)rethrow(failure);
         decision=null;
+    }
+    private static Throwable combine(Throwable first,Throwable next){
+        if(first==null)return next;if(first!=next)first.addSuppressed(next);return first;
+    }
+    private static void rethrow(Throwable failure)throws IOException{
+        if(failure instanceof IOException io)throw io;
+        if(failure instanceof RuntimeException runtime)throw runtime;
+        if(failure instanceof Error error)throw error;
+        throw new IOException("Library invalidation failed",failure);
     }
 }

@@ -27,7 +27,6 @@
     <string name="live_review_scan_risk">Škodlivý obsah může zůstat neodhalen. Ověření formátu ani převod obrázků nezaručují bezpečnost.</string>
     <string name="live_received_short_risk">Škodlivý obsah může zůstat neodhalen.</string>
     <string name="live_review_route">Trasa</string>
-    <string name="live_review_next">Dále · Zkontrolovat a vytvořit kód</string>
     <string name="library_warning_file_limit_title">Soubor překračuje limit</string>
     <string name="live_received_local_title">Přijato v tomto zařízení</string>
     <string name="live_verified_size">Ověřená velikost</string>

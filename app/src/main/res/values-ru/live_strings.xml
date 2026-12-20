@@ -64,4 +64,15 @@
     <string name="live_setup_servers_back">Для этого черновика по-прежнему действуют адреса выше. Чтобы использовать новые сохранённые серверы, нажмите кнопку «%1$s», затем закройте и снова откройте экран подготовки передачи.</string>
     <string name="live_receive_check_guide">Проверьте, как вы получите файл и кто прислал код.</string>
     <string name="live_receive_review_guide">Проверьте подключение.</string>
+    <string name="live_opening_receive">Подготовка к получению…</string>
+    <string name="live_opening_send">Подготовка к отправке…</string>
+    <string name="live_mode_preview_short">Предпросмотр</string>
+    <string name="live_mode_file_short">Только файл</string>
+    <string name="live_mode_preview_limit">Страницы и публикации до %1$d МиБ</string>
+    <string name="live_mode_preview_limit_split">Страницы до %1$d МиБ · публикации до %2$d МиБ</string>
+    <string name="live_mode_file_limit">До %1$d МиБ · без предпросмотра · без сохранения в библиотеке</string>
+    <string name="live_mode_compact_preview">Предпросмотр · до %1$d МиБ</string>
+    <string name="live_mode_compact_preview_split">Предпросмотр · страницы %1$d МиБ · публикации %2$d МиБ</string>
+    <string name="live_mode_compact_file">Только файл · до %1$d МиБ</string>
+    <string name="live_review_details">Технические сведения</string>
 </resources>

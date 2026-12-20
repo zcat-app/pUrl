@@ -11,10 +11,11 @@ import static org.junit.Assert.*;
 /** Actual private-file handoff; worker authentication/death is synthetic here, never Android proof. */
 public final class OwnedLiveHandoffTest {
     private static final class Disk implements OwnedContentStore.Files,AutoCloseable {
-        final OwnedInboundStorageTest.Disk raw=new OwnedInboundStorageTest.Disk(LIVE_SERVICE);
+        final OwnedInboundStorageTest.Disk raw;
         boolean retirement;
-        Disk() throws IOException { }
-        public int ownershipVersion(){return LIVE_SERVICE;}
+        Disk() throws IOException { this(LIVE_SERVICE); }
+        Disk(int version)throws IOException{raw=new OwnedInboundStorageTest.Disk(version);}
+        public int ownershipVersion(){return raw.version;}
         public ProcessIdentity processIdentity(){return raw.processIdentity();}
         public boolean initialize(){return raw.initialize();}
         public byte[] readCurrent()throws IOException{return raw.readCurrent();}
@@ -38,7 +39,7 @@ public final class OwnedLiveHandoffTest {
     }
     private record Incoming(OwnedContentStore store,InboundReservation reservation,OwnedContentStore.InboundReceipt receipt) { }
     private Incoming received(Disk disk,byte[] bytes)throws Exception {
-        final var store=new OwnedContentStore(disk);final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);store.reserveInboundStorageProfile(r.worker);
+        final var store=new OwnedContentStore(disk, disk.ownershipVersion()==CONFIG_SERVICE ? ArchiveLimits.LEGACY : ArchiveLimits.current());final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);store.reserveInboundStorageProfile(r.worker);
         store.acceptInboundStorage(r.worker,bytes.length);final var w=store.inboundWriter(r.worker);
         for(int at=0;at<bytes.length;at+=32768)w.write(at,bytes,at,Math.min(32768,bytes.length-at));
         final var receipt=w.closeVerified(bytes.length,sha256().digest(bytes));w.retireArena();return new Incoming(store,r,receipt);
@@ -91,6 +92,28 @@ public final class OwnedLiveHandoffTest {
             assertEquals(in.receipt.allocationId(),a.id);assertEquals(Kind.INBOUND_QUARANTINE,in.store.storedIdentity(a,in.store.operation()).kind);
             assertEquals(before,in.store.status().pendingBytes);assertThrows(IOException.class,()->new OwnedLibrary(in.store).review(a,1));
             assertEquals(0,disk.raw.openHandles());
+        }
+    }
+    @Test public void typedRawAfterV12WorkerRetirementBatchesAndSealsExactTail()throws Exception{
+        try(var disk=new Disk(CONFIG_SERVICE)){
+            var bytes=("<!doctype html><html>"+"z".repeat(1024*1024)+"</html>").getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            var incoming=received(disk,bytes);
+            assertThrows(IOException.class,()->incoming.store.admitIncoming(incoming.receipt));
+            retire(disk,incoming);
+            var typed=incoming.store.admitIncoming(incoming.receipt);
+            var identity=incoming.store.storedIdentity(typed,incoming.store.operation());
+            assertEquals(Kind.RAW_PAGE,identity.kind);
+            assertNotEquals(incoming.receipt.allocationId(),typed.id);
+            assertFalse(java.nio.file.Files.exists(disk.raw.payload(incoming.receipt.allocationId())));
+            assertEquals(CONFIG_SERVICE,disk.raw.current().version);
+            assertEquals(bytes.length,identity.length);
+            assertArrayEquals(sha256().digest(bytes),identity.digest());
+            assertArrayEquals(bytes,java.nio.file.Files.readAllBytes(disk.raw.payload(typed.id)));
+            var library=new OwnedLibrary(incoming.store);
+            assertEquals(typed.id,library.keep(library.review(typed,1)));
+            library.delete(typed);
+            assertEquals(0,disk.raw.openHandles());assertEquals(0,incoming.store.status().scopes);
+            assertEquals(capacity(CONFIG_SERVICE),incoming.store.status().pendingBytes);
         }
     }
     @Test public void actualRawBoundsAreAppliedBeforeTypedLibraryReview()throws Exception {

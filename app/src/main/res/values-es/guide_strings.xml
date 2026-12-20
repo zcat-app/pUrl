@@ -51,7 +51,7 @@
     <string name="guide_e2_s4_d">Tor, I2P y Nym piden permiso antes de ejecutar JavaScript. «^1» es la opción más segura. El permiso no garantiza el anonimato. En línea, JavaScript también activa la carga automática de imágenes y el almacenamiento de los sitios.</string>
     <string name="guide_e3_intro">Guardar páginas y publicaciones, sin conexión y en privado.</string>
     <string name="guide_e3_s1_t">Guarda una página</string>
-    <string name="guide_e3_s1_d">Añádela a la libreta de direcciones o descarga un archivo MHT.</string>
+    <string name="guide_e3_s1_d">Guarda un marcador, descarga un archivo MHT o selecciona partes de la página.</string>
     <string name="guide_e3_s2_t">Las copias siguen sin conexión</string>
     <string name="guide_e3_s2_d">Los scripts, formularios y recursos en línea están bloqueados. Los archivos pueden contener información sensible.</string>
     <string name="guide_e3_s3_t">Conservar o eliminar</string>
@@ -90,7 +90,7 @@
     <string name="guide_archive_t">Guardar y abrir un archivo</string>
     <string name="guide_archive_d">En el visor, abre Guardar y elige el archivo MHT si está disponible; después selecciona el fichero de salida.\nEn «^1», abre «^2» y elige «^3» para volver a abrir un archivo HTML o MHT compatible.\nPermanece local: scripts, formularios y recursos de red están bloqueados.\nDetalles explica las restricciones; Enlaces muestra destinos extraídos.\nAbrir uno en línea exige confirmar otra vez el destino y la ruta.\nAbrir elige otro fichero; Carga vuelve a mostrar la captura actual.\nLos archivos pueden contener datos sensibles.</string>
     <string name="guide_library_t">Conservar una publicación</string>
-    <string name="guide_library_d">Importa un HTML o MHT guardado en la biblioteca privada.\nRevisa el texto y las imágenes extraídos y elige qué conservar.\nLa selección directa de una página en vivo no está disponible.\nLa vista nativa y el código original son vistas distintas; el código conserva contenido original no fiable.\nConservar guarda la selección; Eliminar la borra.\nNo se analiza malware.\nAbrir un enlace en línea sigue requiriendo confirmación.</string>
+    <string name="guide_library_d">Una vez cargada la página, elige «^1» → «^2». Selecciona texto e imágenes de la copia temporal. También puedes importar un archivo HTML o MHT en la biblioteca.\nLa vista nativa y el código original son vistas distintas; el código conserva contenido original no fiable.\nConservar guarda la selección; Eliminar la borra.\nNo se analiza malware.\nAbrir un enlace en línea sigue requiriendo confirmación.</string>
     <string name="guide_saved_t">Enlaces guardados y transferencia</string>
     <string name="guide_saved_d">Guarda un enlace limpio en Guardados; allí puedes editar nombre, dirección y notas. Importar y Exportar transfieren marcadores, no nombres de confianza I2P. Revisa una importación antes de aceptarla; cancelar no cambia nada. La exportación puede revelar tus direcciones y notas.\n\nEn «^1», usa «^2» para filtrar por uno o más temas. Abre «^3» para importar o exportar.</string>
     <string name="guide_route_example_cd">Ejemplos de rutas en pURL. ^1, ^2, ^3 e ^4.</string>

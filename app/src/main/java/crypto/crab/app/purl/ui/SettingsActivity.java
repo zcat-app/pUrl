@@ -45,13 +45,13 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
         torSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)savePreference(Preference.TOR,app -> SharedPreferencesUtils.setAppUseTor(app,checked));});
         jsSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)savePreference(Preference.SCRIPTS,app -> SharedPreferencesUtils.setAppUseJavascript(app,checked));});
         safeBrowsingSwitch.setOnCheckedChangeListener((v,checked)->{if(!renderingPreferences)savePreference(Preference.SAFE,app -> SharedPreferencesUtils.setAppUseSafeBrowsing(app,checked));});
-        initAppearance();renderScreenCaptureSetting();sections.restore(state);
+        initAppearance();renderScreenCaptureSetting();sections.restore(state);sections.sizes.restore(state);
     }
     I2pNamingSession namingSession(){return AndroidI2pNamingSession.get(this);}
     @Override protected void onStart(){super.onStart();APPEARANCE_OWNERS.add(this);if(skinChoices!=null)renderAppearance();namesWatch=namingSession().observe(namesChanged);renderNamesSummary();}
     @Override protected void onStop(){APPEARANCE_OWNERS.remove(this);if(namesWatch!=null){namesWatch.close();namesWatch=null;}super.onStop();}
-    @Override protected void onDestroy(){if(sections!=null)sections.close();super.onDestroy();}
-    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);sections.save(state);}
+    @Override protected void onDestroy(){if(sections!=null){sections.sizes.close();sections.close();}super.onDestroy();}
+    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);sections.save(state);sections.sizes.save(state);}
     @Override protected void onRestoreInstanceState(Bundle state){renderingAppearance=true;try{super.onRestoreInstanceState(state);}finally{renderingAppearance=false;}renderAppearance();renderScreenCaptureSetting();}
     private void renderNamesSummary(){
         TextView summary=findViewById(R.id.i2p_names_summary);if(summary==null||!isSafeContext(this))return;
@@ -60,6 +60,7 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
     }
     @Override protected void onResume(){
         super.onResume();if(!isSafeContext(this)||sections==null)return;
+        sections.sizes.refresh();
         sections.refreshWebDns();
         WebDnsPicker.resumeSave(this, crypto.crab.app.purl.nym.WebDnsEditor.Scope.SETTINGS,
                 () -> null, sections::refreshWebDns);
@@ -148,8 +149,26 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
         }
     }
     private void renderSharingSummary(){
-        TextView summary=findViewById(R.id.sharing_servers_summary);if(summary==null)return;Context application=getApplicationContext();
-        SUMMARY_READER.execute(()->{int text;try{text=SharedPreferencesUtils.getSharingServerConfig(application).mode()==crypto.crab.app.purl.utils.SharingServerConfig.Mode.OFFICIAL?R.string.settings_section_official:R.string.settings_section_custom;}catch(java.io.IOException|RuntimeException unreadable){text=R.string.settings_sharing_summary;}int shown=text;runOnUiThread(()->{if(isSafeContext(this)){summary.setText(shown);summary.setVisibility(View.VISIBLE);}});});
+        final TextView summary=findViewById(R.id.sharing_servers_summary);
+        if(summary==null)return;
+        final Context application=getApplicationContext();
+        SUMMARY_READER.execute(()->{
+            int mode;
+            try {
+                mode=SharedPreferencesUtils.getSharingServerConfig(application).mode()
+                        ==crypto.crab.app.purl.utils.SharingServerConfig.Mode.OFFICIAL
+                        ? R.string.settings_section_official : R.string.settings_section_custom;
+            } catch(java.io.IOException|RuntimeException unreadable) {
+                mode=0;
+            }
+            final int savedMode=mode;
+            runOnUiThread(()->{
+                if(!isSafeContext(this))return;
+                summary.setText(savedMode==0 ? getString(R.string.settings_sharing_summary)
+                        : getString(R.string.settings_server_mode,getString(savedMode)));
+                summary.setVisibility(View.VISIBLE);
+            });
+        });
     }
     @Override public void renderScreenCaptureSetting(){
         if(screenCaptureSwitch==null||!isSafeContext(this))return;

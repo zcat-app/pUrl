@@ -24,6 +24,7 @@ final class ArchiveLinksController {
     private final Activity activity;
     private final BooleanSupplier interactive;
     private final BiConsumer<String, NativeRouteIdentity.Policy> open;
+    private final Runnable onShow;
     private final boolean tor;
     private final View links;
     private final TextView status;
@@ -36,16 +37,20 @@ final class ArchiveLinksController {
     private long generation;
 
     ArchiveLinksController(Activity activity, boolean tor, BooleanSupplier interactive, BiConsumer<String, NativeRouteIdentity.Policy> open) {
-        this(activity,tor,interactive,open,activity.findViewById(R.id.archive_links),activity.findViewById(R.id.archive_links_status),false);
+        this(activity,tor,interactive,open,null,activity.findViewById(R.id.archive_links),activity.findViewById(R.id.archive_links_status),false);
     }
     ArchiveLinksController(Activity activity,boolean tor,BooleanSupplier interactive,BiConsumer<String, NativeRouteIdentity.Policy> open,View links,TextView status) {
-        this(activity, tor, interactive, open, links, status, true);
+        this(activity, tor, interactive, open, null, links, status, true);
+    }
+    ArchiveLinksController(Activity activity,boolean tor,BooleanSupplier interactive,BiConsumer<String, NativeRouteIdentity.Policy> open,Runnable onShow,View links,TextView status) {
+        this(activity, tor, interactive, open, onShow, links, status, true);
     }
 
     private ArchiveLinksController(Activity activity, boolean tor, BooleanSupplier interactive,
-                                   BiConsumer<String, NativeRouteIdentity.Policy> open, View links, TextView status, boolean raw) {
+                                   BiConsumer<String, NativeRouteIdentity.Policy> open, Runnable onShow,
+                                   View links, TextView status, boolean raw) {
         this.activity = activity; this.tor = tor; this.interactive = interactive; this.open = open;
-        this.raw=raw;this.links=links;this.status=status;links.setOnClickListener(v -> show());
+        this.onShow = onShow; this.raw=raw;this.links=links;this.status=status;links.setOnClickListener(v -> show());
     }
 
     void replace(ArchiveDocument next) {
@@ -73,6 +78,8 @@ final class ArchiveLinksController {
     }
 
     private void show() {
+        if (!interactive.getAsBoolean() || document == null) return;
+        if (onShow != null) onShow.run();
         if (!interactive.getAsBoolean() || document == null) return;
         dismiss();
         final ArchiveDocument selected = document;

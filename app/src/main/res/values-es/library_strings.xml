@@ -23,6 +23,7 @@
     <string name="library_storage_error">La operación del almacenamiento privado falló o su resultado es incierto. La recuperación puede seguir bloqueada; los elementos conservados aparecerán cuando termine.</string>
     <string name="library_format_error">Selecciona un fragmento de texto o una imagen válidos y revisa el formato y el tamaño de los campos editados.</string>
     <string name="library_limit_error">Se alcanzó un límite de contenido privado. Elimina contenido o espera a que termine la limpieza pendiente y vuelve a intentarlo.</string>
+    <string name="library_post_limit_error">La publicación supera los 16 MiB. Quita una imagen o acorta el texto y vuelve a intentarlo. Tu selección se conserva.</string>
     <string name="library_cleanup_error">La limpieza está incompleta. Los datos siguen contando para el límite y las nuevas operaciones pueden estar bloqueadas.</string>
     <string name="library_cancelled">La operación pendiente se canceló. La limpieza puede seguir pendiente.</string>
     <string name="library_lost">La selección anterior ya no está disponible. Importa de nuevo para crear otra selección. Los elementos guardados aparecerán tras la recuperación.</string>

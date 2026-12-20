@@ -19,8 +19,7 @@
     <string name="live_cancel_risk">Stay in the app. Cancelling can’t take back bytes already sent.</string>
     <string name="live_expires_clock">Expires in %1$s</string>
     <string name="live_how_receive">How to receive</string>
-    <string name="live_mode_preview">Preview supported posts and saved pages · %1$d MiB limit</string>
-    <string name="live_mode_file">File only · %1$d MiB limit. No preview or Library copy.</string>
+    <string name="live_offer_limit_split">Saved pages up to %1$d MiB · posts up to %2$d MiB</string>
     <string name="live_review_security">Android checks the mailbox TLS certificate. Wormhole encrypts the file end to end. The file relay has no outer TLS or relay certificate.</string>
     <string name="live_direct_visibility">With Direct, operators can see your IP address, timing, traffic size and when your devices meet on the server.</string>
 </resources>

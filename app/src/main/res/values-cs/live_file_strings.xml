@@ -7,7 +7,6 @@
     <string name="live_file_limit">Limit souboru: %1$d MiB. Pro náhledy archivů dál platí samostatný limit 16 MiB.</string>
     <string name="live_limit_title">Limit souboru</string>
     <string name="live_limit_action">Limit souboru: %1$d MiB</string>
-    <string name="live_limit_help">Největší velikost souboru v MiB. Doporučeno: 128 MiB. Zvolte 1–2047 MiB. Dostupné úložiště může vyžadovat nižší hodnotu. Změna platí pro další přípravu nebo připojení. Přenos velkého souboru může trvat až dvě hodiny; po 60 sekundách bez postupu skončí.</string>
     <string name="live_limit_invalid">Zadejte celé číslo od 1 do 2047.</string>
     <string name="live_limit_read_error">Limit souboru se nepodařilo načíst. Uložte novou hodnotu.</string>
     <string name="live_offer_over_limit">Nabídka překračuje aktuální limit příjmu %1$d MiB. Odmítněte ji a po změně limitu souboru nebo režimu příjmu se znovu připojte.</string>
@@ -18,6 +17,4 @@
     <string name="live_limit_loading">Načítání…</string>
     <string name="live_limit_unavailable">Nedostupný</string>
     <string name="live_limit_saving">Ukládá se limit souboru…</string>
-    <string name="live_limit_save_failed">Limit souboru se nepodařilo uložit.</string>
-    <string name="live_limit_save_failed_old">Limit souboru se nepodařilo uložit. Uložený limit zůstává %1$s.</string>
 </resources>

@@ -1,5 +1,7 @@
 package crypto.crab.app.purl.ui.web;
 
+import crypto.crab.app.purl.model.ArchiveLimits;
+
 import android.content.ContentResolver;
 import android.net.Uri;
 import android.os.Handler;
@@ -32,22 +34,38 @@ final class ArchiveContentCapture extends ArchiveCapture {
     private final Uri uri;
     private final long limit;
     private final BooleanSupplier cancellation;
-    private final FileOutputStream output;
+    private final java.io.OutputStream output;
     private final FileDescriptor outputDescriptor;
     private boolean invoked, revoked, callbackSeen, openClaimed, opening, writerIssued, writerReleased;
     private long stored;
+    private final java.security.MessageDigest digest = ArchiveWalk.sha256();
     private IOException failure;
 
     ArchiveContentCapture(String packageName, File stage, long limit, BooleanSupplier cancellation) throws IOException {
+        this(packageName, stage, null, limit, cancellation);
+    }
+
+    ArchiveContentCapture(String packageName, File stage, java.io.OutputStream pending, long limit,
+                          BooleanSupplier cancellation) throws IOException {
+        this(packageName, stage, pending, limit, ArchiveLimits.current(), cancellation);
+    }
+
+    ArchiveContentCapture(String packageName, File stage, java.io.OutputStream pending, ArchiveLimits limits,
+                          BooleanSupplier cancellation) throws IOException {
+        this(packageName, stage, pending, limits.inputBytes, limits, cancellation);
+    }
+
+    private ArchiveContentCapture(String packageName, File stage, java.io.OutputStream pending, long limit,
+                          ArchiveLimits limits, BooleanSupplier cancellation) throws IOException {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("Archive setup on main");
-        if (limit < 1 || limit > ArchiveDocument.INPUT_LIMIT) throw new IOException("Native archive output limit");
+        if (limit < 1 || limit > limits.inputBytes) throw new IOException("Native archive output limit");
         this.limit = limit;
         this.cancellation = cancellation;
         uri = new Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT).authority(packageName + ".archive-output")
                 .appendPath(UUID.randomUUID().toString()).appendPath("capture.mht").build();
-        output = new FileOutputStream(stage);
+        output = pending == null ? new FileOutputStream(stage) : pending;
         try {
-            outputDescriptor = output.getFD();
+            outputDescriptor = pending == null ? ((FileOutputStream) output).getFD() : null;
             ArchiveOutputProvider.register(this);
         } catch (IOException | RuntimeException error) {
             try { output.close(); }
@@ -131,11 +149,11 @@ final class ArchiveContentCapture extends ArchiveCapture {
                     throw new ErrnoException("archive write", OsConstants.EIO);
                 }
                 if (size > limit - stored) {
-                    fail(new IOException("Native archive output exceeds limit"));
+                    fail(new ArchiveDocument.Limit(ArchiveDocument.Limit.Kind.SIZE, "Native archive output exceeds limit"));
                     throw new ErrnoException("archive write", OsConstants.ENOSPC);
                 }
             }
-            try { output.write(bytes, 0, size); }
+            try { digest.update(bytes, 0, size); output.write(bytes, 0, size); }
             catch (IOException | RuntimeException error) {
                 synchronized (ArchiveContentCapture.this) { fail(new IOException("Native archive write unavailable", error)); }
                 throw new ErrnoException("archive write", OsConstants.EIO);
@@ -145,7 +163,7 @@ final class ArchiveContentCapture extends ArchiveCapture {
         }
 
         @Override public void onFsync() throws ErrnoException {
-            try { outputDescriptor.sync(); }
+            try { if (outputDescriptor != null) outputDescriptor.sync(); else output.flush(); }
             catch (IOException error) {
                 synchronized (ArchiveContentCapture.this) { fail(new IOException("Native archive sync unavailable", error)); }
                 throw new ErrnoException("archive sync", OsConstants.EIO);
@@ -157,7 +175,7 @@ final class ArchiveContentCapture extends ArchiveCapture {
         }
     }
 
-    @Override void collect() throws IOException {
+    @Override ArchiveTransferWorker.Receipt collect() throws IOException {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("Archive collection on main");
         try (output) {
             synchronized (this) {
@@ -169,14 +187,15 @@ final class ArchiveContentCapture extends ArchiveCapture {
                     fail(new IOException("Native archive save refused"));
                 if (failure != null) throw failure;
             }
-            outputDescriptor.sync();
+            if (outputDescriptor != null) outputDescriptor.sync(); else output.flush();
         } finally {
             synchronized (this) {
                 // A failed close may leave the original stage writer alive. Keep its ownership charged.
-                while (outputDescriptor.valid()) awaitOwnership();
+                while (outputDescriptor != null && outputDescriptor.valid()) awaitOwnership();
             }
             ArchiveOutputProvider.retire(this);
         }
+        return new ArchiveTransferWorker.Receipt(stored, digest.digest());
     }
 
     private void awaitOwnership() {

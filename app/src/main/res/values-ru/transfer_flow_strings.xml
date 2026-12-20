@@ -17,8 +17,7 @@
     <string name="live_cancel_risk">Оставайтесь в приложении. Отмена не вернёт уже отправленные данные.</string>
     <string name="live_expires_clock">До истечения срока: %1$s</string>
     <string name="live_how_receive">Способ получения</string>
-    <string name="live_mode_preview">Предпросмотр поддерживаемых записей и сохранённых страниц · до %1$d МиБ</string>
-    <string name="live_mode_file">Только файл · до %1$d МиБ. Без предпросмотра и сохранения в библиотеку.</string>
+    <string name="live_offer_limit_split">Сохранённые страницы до %1$d МиБ · записи до %2$d МиБ</string>
     <string name="live_review_security">Android проверяет TLS-сертификат почтового ящика. Wormhole шифрует файл от отправителя до получателя. У ретранслятора файлов нет внешнего TLS и сертификата.</string>
     <string name="live_direct_visibility">При прямом подключении операторы видят ваш IP-адрес, время и объём передачи, а также момент встречи устройств на сервере.</string>
 </resources>

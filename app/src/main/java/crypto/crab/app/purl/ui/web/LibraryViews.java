@@ -530,10 +530,14 @@ final class LibraryViews {
     }
 
     /**
-     * Work in progress (both skins): status line with the in-progress glyph, the dashed no-estimate progress track and its reason, with
+     * Work in progress (both skins): status line with the in-progress glyph, the dashed no-estimate progress track and optional reason, with
      * Cancel inside the card. {@code cancel} is null while the work can no longer be cancelled.
      */
     static LinearLayout workingCard(Context c, CharSequence title, CharSequence reason, View cancel) {
+        return workingCard(c, title, reason, cancel, true);
+    }
+
+    static LinearLayout workingCard(Context c, CharSequence title, CharSequence reason, View cancel, boolean showReason) {
         final var card = card(c, false);
         card.setId(R.id.library_working_card);
         card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -552,11 +556,15 @@ final class LibraryViews {
         lp.setMarginStart(dp(c, 12));
         head.addView(label, lp);
         card.addView(head);
-        appendWorkingProgress(c, card, reason, cancel);
+        appendWorkingProgress(c, card, reason, cancel, showReason);
         return card;
     }
 
     static void appendWorkingProgress(Context c, LinearLayout card, CharSequence reason, View cancel) {
+        appendWorkingProgress(c, card, reason, cancel, true);
+    }
+
+    static void appendWorkingProgress(Context c, LinearLayout card, CharSequence reason, View cancel, boolean showReason) {
         final var track = new ImageView(c);
         track.setId(R.id.library_working_progress);
         track.setContentDescription(reason);
@@ -570,7 +578,7 @@ final class LibraryViews {
         tp.topMargin = dp(c, 12);
         track.setLayoutParams(tp);
         card.addView(track);
-        card.addView(line(c, reason, 14, false, true));
+        if (showReason) card.addView(line(c, reason, 14, false, true));
         if (cancel != null) card.addView(cancel);
     }
 

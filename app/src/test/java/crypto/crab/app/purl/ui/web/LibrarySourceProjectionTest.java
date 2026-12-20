@@ -60,11 +60,24 @@ public final class LibrarySourceProjectionTest {
     }
     @Test public void boundsAndDuplicateMetadataRefuseBeforeReads() throws Exception {
         final var calls=new AtomicInteger();final LibrarySourceProjection.Reader reader=v->{calls.incrementAndGet();return ORDINARY;};
-        for(final var invalid:List.of(List.of(raw(1,1),raw(1,2)),List.of(item(1,0,1,OwnedLibraryClient.Kind.RAW_PAGE)),List.of(item(1,ArchiveDocument.INPUT_LIMIT+1L,1,OwnedLibraryClient.Kind.RAW_PAGE)),
+        for(final var invalid:List.of(List.of(raw(1,1),raw(1,2)),List.of(item(1,0,1,OwnedLibraryClient.Kind.RAW_PAGE)),List.of(item(1,crypto.crab.app.purl.model.ArchiveLimits.current().supportedBytes+1L,1,OwnedLibraryClient.Kind.RAW_PAGE)),
                 java.util.stream.LongStream.rangeClosed(1,129).mapToObj(id->raw(id,1)).toList())){
             try{LibrarySourceProjection.refresh(invalid,Map.of(),null,null,true,false,reader);fail();}catch(IOException expected){ }
         }
         assertEquals(0,calls.get());
+    }
+    @Test public void existingLargeRawDoesNotHideSmallerItemsAfterLowering() throws Exception {
+        final var limits = crypto.crab.app.purl.model.ArchiveLimitsTest.lowerAllowance();
+        final var large = item(1, 128L*1024*1024, 1, OwnedLibraryClient.Kind.RAW_PAGE);
+        final var small = raw(2, 2);
+        final var rows = LibrarySourceProjection.refresh(List.of(large, small), Map.of(), null, null,
+                true, false, value -> value == large ? null : ORDINARY, limits);
+        assertEquals(2, rows.size());
+        assertNull(LibrarySourceProjection.source(rows, large));
+        assertEquals(ORDINARY, LibrarySourceProjection.source(rows, small));
+        final var invalid = item(3, large.length() + 1, 3, OwnedLibraryClient.Kind.RAW_PAGE);
+        assertThrows(IOException.class, () -> LibrarySourceProjection.refresh(List.of(small, invalid),
+                Map.of(), null, null, true, false, value -> {throw new AssertionError();}, limits));
     }
     @Test public void actualParserUsesOnlyDeclaredMainSourceNeverFilenameOrOutgoingLinks() throws Exception {
         final String onion="pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion";

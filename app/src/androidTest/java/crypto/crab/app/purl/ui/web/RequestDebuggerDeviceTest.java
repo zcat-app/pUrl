@@ -565,8 +565,11 @@ public class RequestDebuggerDeviceTest {
     private ActivityScenario<WebActivity> launchLoaded() {
         final var scenario = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class)
                 .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, BASE + "/page"));
-        await(scenario, activity -> "debug-page".equals(web(activity).getTitle()) && count("/a") >= 1 && count("/b") >= 1,
-                "Initial page with both frames");
+        await(scenario, activity -> {
+            final WebView view = web(activity);
+            return view != null && "debug-page".equals(view.getTitle())
+                    && count("/a") >= 1 && count("/b") >= 1;
+        }, "Initial page with both frames");
         return scenario;
     }
 

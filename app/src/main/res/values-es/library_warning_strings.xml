@@ -27,7 +27,6 @@
     <string name="live_review_scan_risk">El contenido malicioso puede pasar inadvertido. La validación y la conversión de imágenes no garantizan seguridad.</string>
     <string name="live_received_short_risk">El contenido malicioso puede pasar inadvertido.</string>
     <string name="live_review_route">Ruta</string>
-    <string name="live_review_next">Siguiente · Revisar y crear código</string>
     <string name="library_warning_file_limit_title">El archivo supera el límite</string>
     <string name="live_received_local_title">Recibido en este dispositivo</string>
     <string name="live_verified_size">Tamaño verificado</string>

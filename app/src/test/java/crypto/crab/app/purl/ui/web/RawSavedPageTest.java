@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.Test;
+import java.util.concurrent.*;
+import crypto.crab.app.purl.model.OwnedLibraryClient;
+import crypto.crab.app.purl.model.OwnedLibraryTest;
 import static org.junit.Assert.*;
 
 /** Source/stream policy only. These tests cannot attest WebView or a backup transport. */
@@ -71,6 +74,28 @@ public class RawSavedPageTest {
         assertThrows(IOException.class,()->RawSavedPage.read(new byte[]{1,2,3},()->false));
         assertThrows(IOException.class,()->RawSavedPage.read(HTML,()->true));
     }
+    @Test public void nonHtmlCharsetBelongsOnlyToNewResourceMetadata() throws Exception {
+        byte[] data = mime(part("text/html; charset=UTF-8", "root", "https://saved.invalid/", HTML),
+                part("text/css; charset=windows-1252", "style", "sheet.css", new byte[]{'a'}));
+        for (var legacy : new ArchiveDocument.Source[]{ArchiveDocument.source(data, () -> false),
+                ArchiveDocument.rawSource(data, () -> false)}) {
+            assertEquals("UTF-8", legacy.root.charset);
+            assertNull(legacy.parts.get(1).charset);
+        }
+        try (var page = RawSavedPage.read(data, () -> false)) {
+            long renderer = page.beginRenderer();
+            try (var sheet = page.open(renderer, "GET", "https://saved.invalid/sheet.css")) {
+                assertNotNull(sheet);
+                assertNull(sheet.charset);
+            } finally { page.rendererDestroyed(renderer); }
+        }
+        var streamed = ArchiveDocument.stream(new java.io.ByteArrayInputStream(data),
+                crypto.crab.app.purl.model.ArchiveLimits.current(), ArchiveDocument.INPUT_LIMIT,
+                new java.io.ByteArrayOutputStream(), () -> false);
+        assertEquals("UTF-8", streamed.charset);
+        assertEquals("windows-1252", streamed.resources.get(0).charset);
+    }
+
     @Test public void rootCharsetAndBytesAreNotReencodedToMakeAnIndexAvailable() throws Exception {
         final byte[] legacy="<html><meta charset=windows-1252><body>Café</body></html>".getBytes(java.nio.charset.Charset.forName("windows-1252"));
         try(final var page=RawSavedPage.read(mime(part("text/html; charset=windows-1252","root","https://saved.invalid/",legacy)),()->false)){
@@ -107,5 +132,99 @@ public class RawSavedPageTest {
         try(final var page=RawSavedPage.read(wire,()->false)){
             final long renderer=page.beginRenderer();try(final var resource=page.open(renderer,"GET","cid:pixel")){assertEquals(large.length,resource.readAllBytes().length);}page.rendererDestroyed(renderer);
         }
+    }
+
+    private static RawSavedPage restored(ThreadPoolExecutor owner,RawSavedPage.Frames frames,String... parts)throws IOException{
+        var bytes=mime(parts);
+        var item=new OwnedLibraryClient.Item(1,OwnedLibraryClient.Kind.RAW_PAGE,bytes.length,ArchiveWalk.sha256().digest(bytes));
+        return RawSavedPage.restore(OwnedLibraryTest.rawIndex(new String(bytes,StandardCharsets.US_ASCII)),item,owner,frames,()->true,()->false);
+    }
+    @Test public void virtualOriginOverheadIsNotChargedToSavedRelativeLocations()throws Exception{
+        String origin="https://a.com";
+        String root=part("text/html","root",origin+"/page",HTML);
+        for(int length:new int[]{2034,2048,2049}){
+            String path="/"+"x".repeat(length-origin.length()-1);
+            var worker=(ThreadPoolExecutor)Executors.newFixedThreadPool(1);
+            try(var page=restored(worker,i->new byte[]{7},root,part("image/png","image",path,new byte[]{7}))){
+                long token=page.beginRenderer();
+                String virtual=page.base.substring(0,page.base.length()-5);
+                String host=virtual.substring("https://".length());
+                if(length>2048)assertNull(page.open(token,"GET",virtual+path));
+                else{
+                    try(var stream=page.open(token,"GET",virtual+path)){assertEquals(7,stream.read());}
+                    for(String bad:new String[]{"http://"+host,virtual+":444",virtual+":",virtual+":0443",
+                            "https://user@"+host,"https://@"+host,"https://"+host+".evil","https://%"+host})
+                        assertNull(bad,page.open(token,"GET",bad+path));
+                }
+                page.rendererDestroyed(token);
+            }finally{worker.shutdownNow();}
+        }
+    }
+    @Test public void omittedAndRootAliasesStillDisqualifyAmbiguousResources()throws Exception{
+        var root=part("text/html","root","https://saved.invalid/page",HTML);
+        String image=part("image/png","image","https://saved.invalid:443/pixel",new byte[]{7});
+        String video=part("video/mp4","video","pixel",new byte[]{9});
+        String conflict=part("image/png","alias","page",new byte[]{4});
+        for(boolean reverse:new boolean[]{true,false}){
+            var worker=(ThreadPoolExecutor)Executors.newFixedThreadPool(1);
+            try(var page=restored(worker,i->new byte[]{7,4},root,reverse?image:video,reverse?video:image,conflict)){
+                long token=page.beginRenderer();
+                assertNull(page.open(token,"GET","https://saved.invalid/pixel"));
+                assertNull(page.open(token,"GET","https://saved.invalid/page"));
+                assertNull(page.open(token,"GET","cid:video"));
+                try(var data=page.open(token,"GET","cid:image")){assertEquals(7,data.read());}
+                page.rendererDestroyed(token);
+            }finally{worker.shutdownNow();}
+        }
+    }
+    @Test public void blockedRpcCannotPublishAfterDestructionOrBeOvertakenByCleanup()throws Exception{
+        var start=new CountDownLatch(1);var gate=new CountDownLatch(1);
+        var worker=(ThreadPoolExecutor)Executors.newFixedThreadPool(1);
+        var renderer=Executors.newSingleThreadExecutor();
+        try(var page=restored(worker,i->{
+            start.countDown();
+            try{if(!gate.await(10,TimeUnit.SECONDS))throw new IOException("test timeout");}
+            catch(InterruptedException e){throw new IOException(e);}
+            return new byte[]{7};
+        },part("text/html","root","https://saved.invalid/page",HTML),part("image/png","image","pixel",new byte[]{7}))){
+            long token=page.beginRenderer();var stream=page.open(token,"GET","cid:image");
+            var result=renderer.submit(()->assertThrows(IOException.class,()->stream.read()));
+            assertTrue(start.await(5,TimeUnit.SECONDS));
+            page.revoke(token);result.get(2,TimeUnit.SECONDS);
+            assertTrue(page.hasRenderer());assertThrows(IOException.class,page::close);
+            page.rendererDestroyed(token);
+            var retirement=worker.submit(()->{page.close();return true;});
+            assertFalse(retirement.isDone());gate.countDown();assertTrue(retirement.get(2,TimeUnit.SECONDS));
+        }finally{gate.countDown();worker.shutdownNow();renderer.shutdownNow();}
+    }
+    @Test public void changedAndTruncatedRepliesCannotSupplyAnyPrefix()throws Exception{
+        for(byte[] reply:new byte[][]{{9,8},{7}}){
+            var owner=(ThreadPoolExecutor)Executors.newFixedThreadPool(1);
+            try(var page=restored(owner,i->reply,part("text/html","root","https://saved.invalid/page",HTML),
+                    part("image/png","image","pixel",new byte[]{7,8}))){
+                long token=page.beginRenderer();var data=page.open(token,"GET","cid:image");
+                byte[] target={1,2};
+                assertThrows(IOException.class,()->data.read(target));assertArrayEquals(new byte[]{1,2},target);
+                assertFalse(page.current(token));page.rendererDestroyed(token);
+            }finally{owner.shutdownNow();}
+        }
+    }
+    @Test public void retirementEpochAdvancesAcrossRendererCyclesAndClose()throws Exception{
+        var page=saved(part("image/png","pixel","pixel",new byte[]{1}));
+        long initial=page.retirementEpoch();
+        long first=page.beginRenderer();
+        long active=page.retirementEpoch();
+        assertTrue(active>initial);
+        page.rendererDestroyed(first);
+        long retiredFirst=page.retirementEpoch();
+        assertTrue(retiredFirst>active);
+        assertEquals(retiredFirst,page.retirementEpoch());
+        long second=page.beginRenderer();
+        assertTrue(page.retirementEpoch()>retiredFirst);
+        page.rendererDestroyed(second);
+        long retiredSecond=page.retirementEpoch();
+        assertTrue(retiredSecond>retiredFirst);
+        page.close();
+        assertTrue(page.retirementEpoch()>retiredSecond);
     }
 }

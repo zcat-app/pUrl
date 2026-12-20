@@ -123,6 +123,17 @@ public class SelectedPostDraftTest {
         }));
         assertArrayEquals(new byte[held[0].length],held[0]);d.edited();
         assertThrows(IllegalStateException.class,()->d.withSource(content,0,(m,w,h,b)->{fail("Stale source consumed");return null;}));
+        assertThrows(IllegalStateException.class,()->d.copySource(content,0,(b,o,l)->fail("Stale stream consumed"),()->false));
+    }
+    @Test public void streamingCopySourceReportsExactLengthAndValidatesGeneration() throws Exception {
+        final var d=imageDraft();d.addImage(0);final var content=d.snapshot();
+        final int expected=d.sourceLength(content,0);assertTrue(expected>8);
+        final var out=new ByteArrayOutputStream();
+        d.copySource(content,0,out::write,()->false);
+        assertEquals(expected,out.size());
+        assertArrayEquals(png(),out.toByteArray());
+        d.edited();
+        assertThrows(IllegalStateException.class,()->d.sourceLength(content,0));
     }
     @Test public void explicitReeditRestoresOnlyRetainedSelectionAndNewOwnerStartsEmpty() throws Exception {
         final var original=draft("<p>chosen text</p>");original.addText(0,0,6);original.editText(0,"chosen edit");

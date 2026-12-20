@@ -41,6 +41,40 @@ import static crypto.crab.app.purl.model.OwnedContentService.*;
 /** Opt-in ordered stages: intentional main abort, same-live-service observation, service death, real reboot. */
 @RunWith(AndroidJUnit4.class)
 public class OwnedContentServiceRecoveryTest {
+    /** One step per fresh instrumentation process, force-stopped by the archive runner between steps. */
+    @Test public void archiveProfileStorageStep() throws Exception {
+        final var args = InstrumentationRegistry.getArguments();
+        final int step = Integer.parseInt(args.getString("purlArchiveStep"));
+        final int sdk = android.os.Build.VERSION.SDK_INT;
+        assertTrue(sdk == 30 || sdk == 36);
+        assertEquals(Integer.toString(sdk), args.getString("purlCompatibilityExpectedSdk"));
+        assertTrue(step >= 24 && step <= 33);
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals("crypto.crab.app.purl.ownedrecovery", context.getPackageName());
+        assertEquals(context.getPackageName(), android.app.Application.getProcessName());
+        assertMainBoundary(context);
+        final long start = android.os.SystemClock.elapsedRealtime();
+        try (final var connection = new Connection(context, OwnedContentRecoveryFixtureService.class.getName())) {
+            final var binder = connection.binder();
+            final long bind = android.os.SystemClock.elapsedRealtime() - start;
+            final long[] result = fixture(binder, step);
+            assertEquals(8, result.length);
+            assertNotEquals(Process.myPid(), result[0]);
+            assertEquals(step <= 25 ? 12 : step <= 30 ? 13 : 14, result[1]);
+            assertEquals(step == 29 || step == 33 ? 1 : 0, result[7]);
+            if (result[7] == 0) {
+                assertEquals(step <= 25 ? 1 : 4, result[4]);
+                assertEquals(step <= 25 ? 1048593L : step <= 30 ? 256L << 20 : 512L << 20, result[5]);
+            }
+            final var record = new Bundle();
+            record.putString("stream", "ARCHIVE_STORAGE sdk=" + sdk + " step=" + step
+                    + " pid=" + result[0] + " version=" + result[1] + " bindMs=" + bind
+                    + " openMs=" + result[2] + " listMs=" + result[3] + " count=" + result[4]
+                    + " kept=" + result[5] + " workMs=" + result[6] + " refused=" + result[7] + "\n");
+            InstrumentationRegistry.getInstrumentation().sendStatus(2, record);
+        }
+        assertMainBoundary(context);
+    }
     // Keep actual bindings and the client's Binder token reachable until the intentional main-process death.
     private static Connection armedConnection, armedObservation;
     private static Client armedClient;

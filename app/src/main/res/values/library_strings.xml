@@ -23,6 +23,7 @@
     <string name="library_storage_error">The private storage operation failed or its result is uncertain. Recovery may still be blocked; kept items will be listed when it completes.</string>
     <string name="library_format_error">Select a valid text range or saved image, and check the format and size of edited fields.</string>
     <string name="library_limit_error">A private content limit was reached. Remove content or let pending cleanup finish, then try again.</string>
+    <string name="library_post_limit_error">Post exceeds 16 MiB. Remove an image or shorten the text, then try again. Your selection is preserved.</string>
     <string name="library_cleanup_error">Cleanup is incomplete. Bytes remain counted and new work may be unavailable.</string>
     <string name="library_cancelled">The pending action was cancelled. Cleanup can remain pending.</string>
     <string name="library_lost">The previous selection is no longer available. Import again to make a new selection. Kept items appear after recovery.</string>

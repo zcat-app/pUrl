@@ -72,6 +72,22 @@ public final class SelectedPostRaster {
         check(cancelled); return result;
     }
 
+    /** Quarantine-only envelope/dimension check on a private non-escaping buffer.
+     * Runs the exact same PNG/JPEG structural rules without cloning or redundant hashing. */
+    static int[] inspectOwnedDimensions(byte[] owned, String mime, BooleanSupplier cancelled) throws IOException {
+        Objects.requireNonNull(cancelled); check(cancelled);
+        require(owned != null && owned.length > 0);
+        if (owned.length > SelectedPostCodec.MAX_PNG_BYTES) throw refused(Failure.LIMIT);
+        final Dimensions dimensions;
+        if ("image/png".equals(mime)) dimensions = png(owned, false, null, cancelled);
+        else if ("image/jpeg".equals(mime)) dimensions = jpeg(owned, cancelled);
+        else throw refused(Failure.UNSUPPORTED);
+        check(cancelled);
+        final boolean quarterTurn = dimensions.orientation >= 5;
+        return new int[]{quarterTurn ? dimensions.height : dimensions.width,
+                quarterTurn ? dimensions.width : dimensions.height};
+    }
+
     /**
      * Envelope pass ONLY on a future Android encoder's fresh-pixel output. The caller
      * still owes provenance, successful actual decode/draw/encode, ownership and scanning.

@@ -1,0 +1,11 @@
+<resources>
+    <string name="composer_info">Údaje o příspěvku</string>
+    <string name="composer_selection">Váš výběr</string>
+    <string name="composer_available">Dostupný obsah</string>
+    <string name="composer_empty">Níže přidejte obsah. Tady můžete upravit text a změnit pořadí položek.</string>
+    <string name="composer_hint">Před přidáním označte část textu. Přidat můžete i uložené obrázky.</string>
+    <string name="composer_text">Vybraný text %1$d</string>
+    <string name="composer_image">Vybraný obrázek %1$d</string>
+    <string name="composer_action">%1$s, položka %2$d</string>
+    <string name="composer_candidate">Uložený text %1$d</string>
+</resources>

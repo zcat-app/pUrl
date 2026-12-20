@@ -7,7 +7,6 @@
     <string name="live_file_limit">Предел файла: %1$d МиБ. Для предпросмотра веб-архивов сохраняется предел 16 МиБ.</string>
     <string name="live_limit_title">Предел файла</string>
     <string name="live_limit_action">Предел: %1$d МиБ</string>
-    <string name="live_limit_help">Максимальный размер в МиБ. Рекомендуется 128 МиБ. Выберите от 1 до 2047 МиБ. Свободное место может потребовать меньшего значения. Изменение применяется к следующей подготовке или подключению. Сеанс большого файла может длиться до двух часов; 60 секунд без продвижения завершают передачу.</string>
     <string name="live_limit_invalid">Введите целое число от 1 до 2047.</string>
     <string name="live_limit_read_error">Не удалось прочитать предел. Сохраните новое значение.</string>
     <string name="live_offer_over_limit">Предложение превышает текущий лимит приёма %1$d МиБ. Отклоните его и подключитесь снова после изменения лимита файла или режима приёма.</string>
@@ -18,6 +17,4 @@
     <string name="live_limit_loading">Загрузка…</string>
     <string name="live_limit_unavailable">Недоступно</string>
     <string name="live_limit_saving">Сохранение лимита размера файла…</string>
-    <string name="live_limit_save_failed">Не удалось сохранить лимит размера файла.</string>
-    <string name="live_limit_save_failed_old">Не удалось сохранить лимит размера файла. Сохранённый лимит по-прежнему составляет %1$s.</string>
 </resources>

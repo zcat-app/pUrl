@@ -2183,9 +2183,13 @@ public final class ViewerPresentation {
      * and the job.
      */
     public static void showArchiveProgress(View content, boolean exporting, String fileName) {
+        showArchiveProgress(content, exporting, fileName, false);
+    }
+
+    static void showArchiveProgress(View content, boolean exporting, String fileName, boolean extracting) {
         final Context c = content.getContext();
         final boolean zorro = crypto.crab.app.purl.ui.AppearanceActivity.isZorro(c);
-        final int head = exporting ? R.string.processing_mht : R.string.archive_import_progress;
+        final int head = extracting ? R.string.save_extract_progress : exporting ? R.string.processing_mht : R.string.archive_import_progress;
         final TextView title = content.findViewById(zorro ? R.id.info_title : R.id.info_headline);
         if (zorro) { if (title != null) { title.setText(head); setVisible(title, true); } }
         else headline(content, R.drawable.b_ic_download, R.color.b_primary, head);
@@ -2195,15 +2199,15 @@ public final class ViewerPresentation {
         // The bar is an indeterminate progress bar with a name and no range: B names it with the job's headline (its template's own description);
         // E states, as its template does, that there is no time estimate. The headline above stays the one live message, so nothing is spoken twice.
         if (bar != null) {
-            bar.setContentDescription(zorro ? c.getString(exporting ? R.string.archive_progress_a11y_export : R.string.archive_progress_a11y_import) : c.getString(head));
+            bar.setContentDescription(zorro && !extracting ? c.getString(exporting ? R.string.archive_progress_a11y_export : R.string.archive_progress_a11y_import) : c.getString(head));
             bar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             bar.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE);
         }
         final TextView body = content.findViewById(R.id.info_label), note = content.findViewById(R.id.info_note);
         // The progress headline is the one spoken message: the body below is the explanation (B) or hidden (E, whose explanation is the note).
-        if (body != null) { body.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE); body.setText(exporting && !zorro ? c.getString(R.string.archive_progress_explain) : ""); setVisible(body, exporting && !zorro); }
+        if (body != null) { body.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE); body.setText(exporting && !extracting && !zorro ? c.getString(R.string.archive_progress_explain) : ""); setVisible(body, exporting && !extracting && !zorro); }
         // E's note carries the design's second sentence too: the saved archive may hold sensitive information (the archive notices say so as well)
-        if (note != null) { note.setText(R.string.archive_progress_note); setVisible(note, exporting && zorro); }
+        if (note != null) { note.setText(R.string.archive_progress_note); setVisible(note, exporting && !extracting && zorro); }
         final boolean named = fileName != null && !fileName.isEmpty();
         if (content.findViewById(R.id.info_path_label) instanceof TextView label) { label.setText(R.string.archive_progress_file); setVisible(label, named && zorro); }
         if (content.findViewById(R.id.info_path) instanceof TextView mono) {
@@ -2220,12 +2224,28 @@ public final class ViewerPresentation {
      * an outlined Close. The message is the existing localized failure text; no retry is offered or implied.
      */
     public static void showArchiveFailure(View content, String message, boolean exporting) {
+        showFailure(content, message,
+                exporting ? R.string.archive_result_title : R.string.archive_import_title_short,
+                exporting ? R.string.archive_result_failed : R.string.archive_import_not_opened,
+                exporting ? R.string.archive_result_not_saved_title : R.string.archive_import_not_opened);
+    }
+
+    public static void showExtractionFailure(View content, int message) {
+        showExtractionFailure(content, content.getContext().getString(message));
+    }
+
+    static void showExtractionFailure(View content, String message) {
+        showFailure(content, message,
+                R.string.save_extract_selected, R.string.save_extract_failure_title, R.string.save_extract_failure_title);
+    }
+
+    private static void showFailure(View content, String message, int sheetTitle, int status, int headlineText) {
         final boolean zorro = crypto.crab.app.purl.ui.AppearanceActivity.isZorro(content.getContext());
         if (zorro) {
-            if (content.findViewById(R.id.info_title) instanceof TextView title) { title.setText(exporting ? R.string.archive_result_title : R.string.archive_import_title_short); setVisible(title, true); }
-            statusBand(content, false, exporting ? R.string.archive_result_failed : R.string.archive_import_not_opened);
+            if (content.findViewById(R.id.info_title) instanceof TextView title) { title.setText(sheetTitle); setVisible(title, true); }
+            statusBand(content, false, status);
         } else {
-            headline(content, R.drawable.b_ic_error, R.color.b_error, exporting ? R.string.archive_result_not_saved_title : R.string.archive_import_not_opened);
+            headline(content, R.drawable.b_ic_error, R.color.b_error, headlineText);
             filledClose(content);
         }
         if (content.findViewById(R.id.info_label) instanceof TextView text) {

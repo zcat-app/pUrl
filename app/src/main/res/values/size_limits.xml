@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="size_limits">Size limits</string>
+    <string name="size_file_title">File transfer limit</string>
+    <string name="size_archive_title">Web archive limit</string>
+    <string name="size_file_summary">%1$d MiB · Files sent or received via Magic Wormhole</string>
+    <string name="size_archive_summary">%1$d MiB · Pages you save or import</string>
+    <string name="size_file_input">File transfer limit in MiB</string>
+    <string name="size_mib">MiB</string>
+    <string name="size_file_range">Choose 1–2047 MiB. We recommend 128 MiB.</string>
+    <string name="size_file_scope">Applies to the next file you send or receive. Available space may limit transfers.</string>
+    <string name="size_file_time">Large transfers can last up to 2 hours. They stop after 60 seconds without progress.</string>
+    <string name="size_default">64 MiB (default)</string>
+    <string name="size_large">128 MiB</string>
+    <string name="size_archive_scope">Applies to new web pages you save or import. Saved pages stay available.</string>
+    <string name="size_over">You can receive files up to %1$d MiB. For pages over %2$d MiB, choose File only to receive them without a preview.</string>
+    <string name="size_equal">Both limits are %1$d MiB. You can receive and preview web pages up to %1$d MiB.</string>
+    <string name="size_under">Your file transfer limit is %1$d MiB. You can receive pages up to %1$d MiB, even with a larger archive limit.</string>
+    <string name="size_file_unknown">The file transfer limit is unavailable. Check it before receiving files.</string>
+    <string name="size_archive_unreadable">Couldn’t read the archive limit. Choose a limit and save it.</string>
+    <string name="size_archive_saving">Saving the archive limit…</string>
+    <string name="size_failed">Couldn’t save the change. The saved limit is %1$d MiB.</string>
+    <string name="size_import_limits">MHT/MHTML at most %1$d MiB; standalone HTML at most 2 MiB. The file is copied into private staging first.</string>
+    <string name="size_import_failed">Cannot open this snapshot. It may be unreadable, unsupported, ambiguous or over the import limits. Try an MHT/MHTML or standalone HTML file (at most %1$d MiB; HTML at most 2 MiB).</string>
+    <string name="size_archive_exceeded">The archive exceeds %1$d MiB.</string>
+    <string name="size_limits_changed">Size limits changed. Check the limits and confirm again.</string>
+    <string name="size_preview_unavailable">The archive limit is unavailable. Choose File only or save a new web archive limit in Settings.</string>
+    <string name="size_archive_repair">Couldn’t read the archive limit. Open Settings → Size limits and save a web archive limit.</string>
+    <string name="size_stage_full">Temporary archive storage is full. Close other snapshots or wait for archive work to finish, then try again.</string>
+    <string name="size_space_low">Not enough free space. Free up space on this device and try again.</string>
+    <string name="size_stage_unavailable">Private archive storage is unavailable. Check device storage and restart the app.</string>
+    <string name="size_send_repair">Couldn’t read the file limit. Open Transfer settings → File limit and save a new value before sending.</string>
+    <string name="size_archive_changed">The web archive limit changed. Check it in Settings → Size limits, then try again.</string>
+</resources>

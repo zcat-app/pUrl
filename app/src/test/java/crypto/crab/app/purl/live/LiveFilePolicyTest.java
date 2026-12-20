@@ -23,4 +23,20 @@ public class LiveFilePolicyTest {
         assertEquals("x".repeat(255),LiveFilePolicy.offeredName("x".repeat(255)));
         assertEquals("shared-file.bin",LiveFilePolicy.offeredName("x".repeat(256)));
     }
+    @Test public void senderSessionTimingSwitchesAbove16MiBAndPreserves60sOfferAndIdle() {
+        assertEquals(300_000L,LiveFilePolicy.SHORT_SESSION_MS);
+        assertEquals(7_200_000L,LiveFilePolicy.MAX_SESSION_MS);
+        assertEquals(60_000L,LiveFilePolicy.OFFER_DECISION_MS);
+        assertEquals(60_000L,LiveFilePolicy.IDLE_TIMEOUT_MS);
+        final long boundary=16L*1024*1024;
+        assertEquals(LiveFilePolicy.SHORT_SESSION_MS,LiveFilePolicy.sendSessionMillis(0));
+        assertEquals(LiveFilePolicy.SHORT_SESSION_MS,LiveFilePolicy.sendSessionMillis(boundary-1));
+        assertEquals(LiveFilePolicy.SHORT_SESSION_MS,LiveFilePolicy.sendSessionMillis(boundary));
+        assertEquals(LiveFilePolicy.MAX_SESSION_MS,LiveFilePolicy.sendSessionMillis(boundary+1));
+        assertEquals(LiveFilePolicy.MAX_SESSION_MS,LiveFilePolicy.sendSessionMillis(64L*1024*1024));
+        assertEquals(LiveFilePolicy.MAX_SESSION_MS,LiveFilePolicy.sendSessionMillis(128L*1024*1024));
+        assertEquals(LiveFilePolicy.MAX_SESSION_MS,LiveFilePolicy.sendSessionMillis(LiveFilePolicy.MAX_BYTES));
+        for(long invalid:new long[]{-1,Long.MIN_VALUE,LiveFilePolicy.MAX_BYTES+1,Long.MAX_VALUE})
+            assertThrows(IllegalArgumentException.class,()->LiveFilePolicy.sendSessionMillis(invalid));
+    }
 }

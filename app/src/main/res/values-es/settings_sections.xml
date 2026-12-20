@@ -32,7 +32,8 @@
   <string name="settings_section_capture">Capturas y ayuda remota</string>
   <string name="settings_section_menu">Menú</string>
   <string name="settings_section_info">Información</string>
-  <string name="settings_section_server_intro">Ambas personas deben usar los mismos servidores.</string>
+  <string name="settings_server_mode">Magic Wormhole · %1$s</string>
+  <string name="settings_section_server_intro">Magic Wormhole transfiere archivos entre dispositivos. Ambas personas deben usar los mismos servidores.</string>
   <string name="settings_section_server_saved">Guardado. Estas direcciones se usarán en la próxima transferencia.</string>
   <string name="settings_section_server_label">Servidores</string>
   <string name="settings_section_mailbox">Buzón</string>

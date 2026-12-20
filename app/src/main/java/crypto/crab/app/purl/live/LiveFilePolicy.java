@@ -9,10 +9,18 @@ public final class LiveFilePolicy {
     public static final long MAX_BYTES = Integer.MAX_VALUE;
     public static final int MAX_MIB = 2047, RECOMMENDED_MIB = 128;
     public static final long WORKING_BYTES = 128L*1024*1024;
+    public static final long SHORT_SESSION_MAX_BYTES = 16L*1024*1024;
+    public static final long SHORT_SESSION_MS = 5L*60*1000;
     public static final long MAX_SESSION_MS = 2L*60*60*1000;
+    public static final long OFFER_DECISION_MS = 60L*1000;
+    public static final long IDLE_TIMEOUT_MS = 60L*1000;
     public static long configuredBytes(int mib) {
         if(mib<1 || mib>MAX_MIB)throw new IllegalArgumentException("File limit outside supported range");
         return mib*1024L*1024;
+    }
+    public static long sendSessionMillis(long length) {
+        if(length<0 || length>MAX_BYTES)throw new IllegalArgumentException("Send length outside supported range");
+        return length<=SHORT_SESSION_MAX_BYTES ? SHORT_SESSION_MS : MAX_SESSION_MS;
     }
     private LiveFilePolicy() { }
 

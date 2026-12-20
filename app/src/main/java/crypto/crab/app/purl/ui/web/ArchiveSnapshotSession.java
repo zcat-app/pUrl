@@ -1,5 +1,9 @@
 package crypto.crab.app.purl.ui.web;
 
+import crypto.crab.app.purl.model.ArchiveAdmissionException;
+
+import crypto.crab.app.purl.model.ArchiveLimits;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -93,6 +97,7 @@ final class ArchiveSnapshotSession implements AutoCloseable {
 
     private static final class Entry {
         final File stageFile;
+        final ArchiveDiskBudget.Charge charge;
         Path path;
         Object key;
         long size;
@@ -101,7 +106,7 @@ final class ArchiveSnapshotSession implements AutoCloseable {
         int readers;
         boolean producer = true, busy, retired, cleaning;
         IOException failure;
-        Entry(final Path path) { this.path = path; this.stageFile = path.toFile(); }
+        Entry(final Path path, ArchiveDiskBudget.Charge charge) { this.charge = charge; this.path = path; this.stageFile = path.toFile(); }
         void identity(final BasicFileAttributes attributes) throws IOException {
             key = requireKey(attributes);
             size = attributes.size(); modified = attributes.lastModifiedTime();
@@ -142,21 +147,30 @@ final class ArchiveSnapshotSession implements AutoCloseable {
         }
     }
 
+    private final ArchiveDiskBudget localBudget = new ArchiveDiskBudget();
+
     Stage createStage() throws IOException {
+        return createStage(ArchiveLimits.current(), localBudget);
+    }
+
+    Stage createStage(ArchiveLimits limits, ArchiveDiskBudget budget) throws IOException {
         synchronized (lock) {
             if (closed || publishing) throw new IOException("Archive session admission closed");
-            if (entries.size() + creating >= FILE_LIMIT) throw new IOException("Archive ownership limit");
+            if (entries.size() + creating >= FILE_LIMIT) throw new ArchiveAdmissionException(ArchiveAdmissionException.Reason.STAGE_FULL);
             creating++;
         }
         Entry created = null;
+        ArchiveDiskBudget.Charge charge = null;
         IOException failure = null;
         try {
             validateRoot();
+            charge = budget.reserve(limits, root.toFile().getUsableSpace());
             final var path = Files.createTempFile(root, "snapshot-", ".pending");
-            created = new Entry(path);
+            created = new Entry(path, charge);
             created.identity(readRegular(path));
         } catch (IOException error) { failure = error; }
         catch (RuntimeException error) { failure = new IOException("Archive filesystem unavailable", error); }
+        if (created == null && charge != null) charge.release();
         final Stage stage;
         synchronized (lock) {
             creating--;
@@ -194,14 +208,17 @@ final class ArchiveSnapshotSession implements AutoCloseable {
         try {
             validateRoot();
             validateIdentity(entry, false);
-            if (Files.size(entry.path) > ArchiveDocument.INPUT_LIMIT)
-                throw new IOException("Archive snapshot exceeds input limit");
+            if (document.index.bytes < 1 || document.index.bytes > entry.charge.capacity
+                    || Files.size(entry.path) != document.index.bytes)
+                throw new IOException("Archive snapshot length mismatch");
+            var receipt = ArchiveTransferWorker.hash(entry.stageFile, document.index.bytes);
+            receipt.verify(document);
             final var destination = entry.path.resolveSibling(entry.path.getFileName()
                     + (document.format == ArchiveDocument.Format.HTML ? ".html" : ".mht"));
             Files.move(entry.path, destination); // No REPLACE_EXISTING or unknown-file deletion.
             moved = destination;
             published = readRegular(destination);
-            if (!Objects.equals(entry.key, requireKey(published)))
+            if (published.size() != document.index.bytes || !Objects.equals(entry.key, requireKey(published)))
                 throw new IOException("Archive snapshot identity changed");
         } catch (IOException error) { failure = error; }
         catch (RuntimeException error) { failure = new IOException("Archive filesystem unavailable", error); }
@@ -213,6 +230,7 @@ final class ArchiveSnapshotSession implements AutoCloseable {
             entry.busy = false;
             if (failure == null && (closed || stage.released)) failure = new IOException("Archive admission retired");
             if (failure == null) {
+                entry.charge.seal(document.index.bytes);
                 entry.size = published.size(); entry.modified = published.lastModifiedTime();
                 entry.snapshot = new Snapshot(entry.path, name, document);
                 stage.released = true; entry.producer = false;
@@ -266,7 +284,7 @@ final class ArchiveSnapshotSession implements AutoCloseable {
         } finally {
             synchronized (lock) {
                 entry.busy = false; publishing = false;
-                if (published) { entries.remove(entry.path); current = null; }
+                if (published) { entries.remove(entry.path); current = null; entry.charge.release(); }
             }
             cleanup(false);
         }
@@ -343,7 +361,7 @@ final class ArchiveSnapshotSession implements AutoCloseable {
             catch (RuntimeException error) { failure = new IOException("Archive cleanup unavailable", error); }
             synchronized (lock) {
                 entry.cleaning = false; entry.failure = failure;
-                if (failure == null) entries.remove(entry.path);
+                if (failure == null) { entries.remove(entry.path); entry.charge.release(); }
             }
         }
         final boolean deleteRoot;

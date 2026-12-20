@@ -300,12 +300,16 @@ public final class SettingsCycle3HostTest {
             layOut(screen, p[0], p[1]); // the alignment settles on the next layout pass, as on a device
             final List<View> headings = new ArrayList<>();
             for (View view : views(root(screen))) if ("settings.group.heading".equals(view.getTag()) && shown(view)) headings.add(view);
-            assertEquals(name + ": two landing sections", 2, headings.size());
-            final int[] left = new int[2], right = new int[2];
-            headings.get(0).getLocationInWindow(left); headings.get(1).getLocationInWindow(right);
-            assertEquals(name + ": the sections share one column", left[0], right[0]);
-            assertTrue(name + ": the second section follows the first", right[1] > left[1]);
+            SettingsFidelityHostTest.assertLandingOrder(screen);
+            assertEquals(name + ": three landing sections", 3, headings.size());
+            final int[] first = new int[2], position = new int[2];
+            headings.get(0).getLocationInWindow(first);
+            int previous = first[1] - 1;
             for (View heading : headings) {
+                heading.getLocationInWindow(position);
+                assertEquals(name + ": the sections share one column", first[0], position[0]);
+                assertTrue(name + ": each section follows the previous one", position[1] > previous);
+                previous = position[1];
                 final var layout = ((android.widget.TextView) heading).getLayout();
                 for (int line = 0; line < layout.getLineCount(); line++) assertEquals(name + ": a heading is not cut", 0, layout.getEllipsisCount(line));
                 assertTrue(name + ": the heading is inside the readable column", heading.getWidth() <= settings(screen).ui.dp(720));

@@ -27,7 +27,6 @@
     <string name="live_review_scan_risk">Вредоносное содержимое может остаться незамеченным. Проверка формата и преобразование изображений не гарантируют безопасность.</string>
     <string name="live_received_short_risk">В файле может быть вредоносное содержимое.</string>
     <string name="live_review_route">Маршрут</string>
-    <string name="live_review_next">Далее · Проверить и создать код</string>
     <string name="library_warning_file_limit_title">Файл превышает предел</string>
     <string name="live_received_local_title">Получено на этом устройстве</string>
     <string name="live_verified_size">Проверенный размер</string>

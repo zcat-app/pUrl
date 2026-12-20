@@ -49,22 +49,23 @@ final class RawPageRenderer {
                     if(!destroyed && !failed && page.current(generation) && page.base.equals(url))ready.accept(true);
                 }
                 @Override public void onReceivedError(WebView v,WebResourceRequest request,android.webkit.WebResourceError error){
-                    if(request.isForMainFrame()){failed=true;ready.accept(false);}
+                    if(!destroyed && request.isForMainFrame()){page.rendererFailed(generation);failed=true;ready.accept(false);}
                 }
                 @Override public boolean onRenderProcessGone(WebView v,android.webkit.RenderProcessGoneDetail detail){
-                    failed=true;ready.accept(false);return true;
+                    if(!destroyed){page.rendererFailed(generation);failed=true;ready.accept(false);}return true;
                 }
             });
+            page.watch(generation,()->{failed=true;view.post(()->{if(!destroyed)ready.accept(false);});});
             view.loadUrl(page.base); // Exact root bytes are supplied by the one-use local intercept.
-        } catch(RuntimeException|Error failure) {
-            if(created!=null)created.destroy();page.rendererDestroyed(generation);throw failure;
+        } catch(IOException|RuntimeException|Error failure) {
+            page.revoke(generation);if(created!=null)created.destroy();page.rendererDestroyed(generation);throw failure;
         }
     }
     private WebResourceResponse resource(boolean main,String method,String url) {
         try {
             final var saved=main?page.main(generation,method,url):page.open(generation,method,url);
             if(saved!=null)return new WebResourceResponse(saved.mime,saved.charset,200,"OK",Map.of("Cache-Control","no-store"),saved);
-        } catch(RawSavedPage.Limit limit){limited=true;failed=true;view.post(()->{if(!destroyed)ready.accept(false);});}
+        } catch(RawSavedPage.Limit limit){page.rendererFailed(generation);limited=true;failed=true;view.post(()->{if(!destroyed)ready.accept(false);});}
         catch(IOException|RuntimeException ignored){/* Retired/missing never delegates to the network or provider. */}
         if(main)view.post(()->{if(!destroyed){failed=true;ready.accept(false);}});
         return new WebResourceResponse("text/plain","UTF-8",403,"Local resource unavailable",Map.of("Cache-Control","no-store"),new ByteArrayInputStream(new byte[0]));
@@ -73,7 +74,7 @@ final class RawPageRenderer {
     boolean failed(){return failed;}
     boolean owns(RawSavedPage candidate){return page==candidate && !destroyed;}
     void destroy() throws IOException {
-        if(destroyed)return;ready.accept(false);view.getSettings().setBlockNetworkLoads(true);
+        if(destroyed)return;page.revoke(generation);ready.accept(false);view.getSettings().setBlockNetworkLoads(true);
         view.stopLoading();view.setDownloadListener(null);
         final var parent=view.getParent();if(parent instanceof android.view.ViewGroup group)group.removeView(view);
         view.destroy();page.rendererDestroyed(generation);destroyed=true;

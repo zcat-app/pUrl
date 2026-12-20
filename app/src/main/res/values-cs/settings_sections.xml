@@ -32,7 +32,8 @@
   <string name="settings_section_capture">Snímky a vzdálená pomoc</string>
   <string name="settings_section_menu">Nabídka</string>
   <string name="settings_section_info">Info</string>
-  <string name="settings_section_server_intro">Druhá strana musí použít stejné servery.</string>
+  <string name="settings_server_mode">Magic Wormhole · %1$s</string>
+  <string name="settings_section_server_intro">Magic Wormhole přenáší soubory mezi zařízeními. Obě strany musí používat stejné servery.</string>
   <string name="settings_section_server_saved">Uloženo. Tyto adresy platí pro další přenos.</string>
   <string name="settings_section_server_label">Servery</string>
   <string name="settings_section_mailbox">Schránka</string>

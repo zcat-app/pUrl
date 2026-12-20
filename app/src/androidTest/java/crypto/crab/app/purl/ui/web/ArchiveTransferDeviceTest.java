@@ -52,6 +52,7 @@ public class ArchiveTransferDeviceTest {
     private java.lang.reflect.Field clientField;
     private okhttp3.OkHttpClient previousClient, fixtureClient;
     private HeldCapture heldCapture;
+    private final AtomicReference<String> shownName = new AtomicReference<>();
     private final Set<String> originalExports = new HashSet<>();
     private record NativeCallback(int capture, boolean matchesDestination) { }
 
@@ -68,6 +69,7 @@ public class ArchiveTransferDeviceTest {
         fixtureClient = previousClient.newBuilder().dispatcher(new okhttp3.Dispatcher())
                 .connectionPool(new okhttp3.ConnectionPool(0, 1, java.util.concurrent.TimeUnit.SECONDS))
                 .addInterceptor(chain -> {
+                    if (largePage != null) return largeResponse(chain);
                     if (!ONLINE.equals(chain.request().url().toString()) || !"GET".equals(chain.request().method()))
                         throw new java.io.IOException("Only the owned export document");
                     requests.incrementAndGet();
@@ -80,7 +82,9 @@ public class ArchiveTransferDeviceTest {
                 }).build();
         clientField.set(null, fixtureClient);
         WebViewExportActivity.beforeArchivePickerLaunchForTests = intent -> {
-            assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.getAction()); pickerLaunches.incrementAndGet();
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.getAction());
+            assertEquals(shownName.get(), intent.getStringExtra(Intent.EXTRA_TITLE));
+            pickerLaunches.incrementAndGet();
         };
         WebViewExportActivity.archiveCaptureInvokerForTests = (view, path, callback) -> {
             final int capture = captures.incrementAndGet();
@@ -107,6 +111,326 @@ public class ArchiveTransferDeviceTest {
         SharedPreferencesUtils.setAppUseTor(context, oldTor); SharedPreferencesUtils.setAppUseJavascript(context, oldJs);
         File[] files = archiveDirectory().listFiles();
         if (files != null) for (File file : files) if (file.isFile() && !originalExports.contains(file.getName())) Files.deleteIfExists(file.toPath());
+    }
+
+    private final Set<String> largeImages = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private volatile byte[] largePng;
+    private volatile String largePage;
+    private volatile long nativeStart, nativeEnd;
+
+    private crypto.crab.app.purl.model.ArchiveLimits largeProfile() throws java.io.IOException {
+        String arg = InstrumentationRegistry.getArguments().getString("purlArchiveMiB");
+        org.junit.Assume.assumeTrue("Explicit archive profile required", "64".equals(arg) || "128".equals(arg));
+        return largeProfile(Integer.parseInt(arg));
+    }
+
+    private crypto.crab.app.purl.model.ArchiveLimits largeProfile(int mib) throws java.io.IOException {
+        // Direct online images follow the global script preference. This owned
+        // fixture contains only static markup and locally intercepted PNGs.
+        assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, true));
+        var limits = crypto.crab.app.purl.model.ArchiveTestLimits.profile(mib);
+        int[] pixels = new int[512 * 512];
+        var random = new java.util.Random(71);
+        for (int i = 0; i < pixels.length; i++) pixels[i] = 0xff000000 | random.nextInt(1 << 24);
+        var bitmap = android.graphics.Bitmap.createBitmap(pixels, 512, 512, android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            var out = new ByteArrayOutputStream();
+            assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out));
+            largePng = out.toByteArray();
+        } finally { bitmap.recycle(); }
+        StringBuilder html = new StringBuilder("<!doctype html><title>archive-probe</title><link rel=icon href='data:,'><body>");
+        for (int i = 0; i < (mib == 64 ? 53 : 106); i++) {
+            largeImages.add(ONLINE + "/" + i + ".png");
+            html.append("<img width=64 height=64 src='/page/").append(i).append(".png'>");
+        }
+        largePage = html.append("<p>Coastal trail</p></body>").toString();
+        WebViewExportActivity.archiveCaptureInvokerForTests = new WebViewExportActivity.CaptureInvoker() {
+            @Override public void save(WebView view, String path, android.webkit.ValueCallback<String> callback) {
+                int capture = captures.incrementAndGet();
+                nativeStart = SystemClock.elapsedRealtime();
+                view.saveWebArchive(path, false, result -> {
+                    nativeEnd = SystemClock.elapsedRealtime();
+                    lastNativeCallback.set(new NativeCallback(capture, path.equals(result)));
+                    callback.onReceiveValue(result);
+                });
+            }
+        };
+        return limits;
+    }
+
+    private okhttp3.Response largeResponse(okhttp3.Interceptor.Chain chain) throws IOException {
+        requests.incrementAndGet();
+        var request = chain.request();
+        String url = request.url().toString();
+        boolean root = ONLINE.equals(url);
+        if (!"GET".equals(request.method()) || !root && !largeImages.contains(url)) throw new IOException("Fixture only");
+        String mime = root ? "text/html; charset=utf-8" : "image/png";
+        byte[] body = root ? largePage.getBytes(StandardCharsets.UTF_8) : largePng;
+        return new okhttp3.Response.Builder().request(request).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(200).message("Fixture").header("Content-Type", mime).header("Cache-Control", "no-store")
+                .header("Content-Length", Integer.toString(body.length))
+                .body(okhttp3.ResponseBody.create(body, okhttp3.MediaType.get(mime))).build();
+    }
+
+    private static long javaKiB() {
+        Runtime rt = Runtime.getRuntime();
+        return (rt.totalMemory() - rt.freeMemory()) / 1024;
+    }
+
+    private final class Samples implements AutoCloseable {
+        volatile boolean done;
+        long peakHeap, peakPss;
+        final Thread monitor = new Thread(() -> {
+            while (!done) {
+                peakHeap = Math.max(peakHeap, javaKiB());
+                peakPss = Math.max(peakPss, android.os.Debug.getPss());
+                SystemClock.sleep(120);
+            }
+        }, "archive-sample");
+        Samples() {
+            var provider = WebView.getCurrentWebViewPackage();
+            android.util.Log.i("ArchiveS2", "sdk=" + android.os.Build.VERSION.SDK_INT + " webview=" + provider.versionName
+                    + " descriptor=" + ArchiveContentCapture.supports(provider.packageName, provider.versionName)
+                    + " png=" + largePng.length + " images=" + largeImages.size()
+                    + " heapLimitMiB=" + (Runtime.getRuntime().maxMemory() >> 20)
+                    + " freeMiB=" + (context.getCacheDir().getUsableSpace() >> 20)
+                    + " initialHeapKiB=" + javaKiB() + " initialPssKiB=" + android.os.Debug.getPss());
+            monitor.start();
+        }
+        @Override public void close() throws InterruptedException {
+            done = true;
+            monitor.join(3000);
+            assertFalse(monitor.isAlive());
+            android.util.Log.i("ArchiveS2", "nativeMs=" + (nativeEnd - nativeStart) + " requests=" + requests.get()
+                    + " peakHeapKiB=" + peakHeap + " peakPssKiB=" + peakPss
+                    + " postCloseHeapKiB=" + javaKiB() + " postClosePssKiB=" + android.os.Debug.getPss());
+        }
+    }
+
+    private void awaitLargePage(ActivityScenario<WebActivity> scenario) {
+        ViewerTestReadiness.awaitTitle(scenario, "archive-probe", 45000);
+        assertTrue(read(scenario, a -> web(a).getSettings().getLoadsImagesAutomatically()));
+        awaitLarge(() -> requests.get() >= largeImages.size() + 1 && read(scenario, WebActivity::canCaptureArchive)
+                && read(scenario, a -> web(a).getProgress() == 100), "All fixture resources loaded");
+        assertEquals(largeImages.size() + 1, requests.get());
+    }
+
+    private static void awaitLarge(Condition condition, String description) {
+        long deadline = SystemClock.elapsedRealtime() + 45000;
+        while (SystemClock.elapsedRealtime() < deadline) { if (condition.get()) return; SystemClock.sleep(50); }
+        fail(description);
+    }
+
+    @Test @IsolatedTorProbe public void largeArchiveRoundTrip() throws Exception {
+        roundTrip(largeProfile(), null);
+    }
+
+    private static final class RetentionPass {
+        final String label;
+        ArchiveSnapshotOwners registry;
+        java.lang.ref.WeakReference<WebActivity> live, offline;
+        RetentionPass(int number, int mib) {
+            label = "pid=" + android.os.Process.myPid() + " pass=" + number + " mib=" + mib;
+        }
+
+        void mounted(ActivityScenario<WebActivity> scenario, boolean imported) {
+            var activity = read(scenario, a -> new java.lang.ref.WeakReference<>(a));
+            if (imported) offline = activity;
+            else live = activity;
+            registry = read(scenario, WebViewExportActivity::snapshotOwners);
+            assertNotNull(registry);
+            android.util.Log.i("ArchiveS2", label + (imported ? " phase=reopened" : " phase=loadedBeforeCapture")
+                    + " javaKiB=" + javaKiB() + " pssKiB=" + android.os.Debug.getPss()
+                    + " " + read(scenario, ViewerTestReadiness::describe));
+        }
+
+        static String state(java.lang.ref.WeakReference<WebActivity> ref) {
+            WebActivity activity = ref.get();
+            if (activity == null) return "collected";
+            return "destroyed=" + activity.isDestroyed() + ",renderer=" + activity.hasRendererForTests();
+        }
+
+        String rendererState() throws Exception {
+            var result = new AtomicReference<String>();
+            onMain(() -> result.set(" live=" + state(live) + " offline=" + state(offline)));
+            return result.get();
+        }
+    }
+
+    /** Test-only retained heap samples. GC is a request, never proof of renderer retirement. */
+    @Test @IsolatedTorProbe public void largeArchiveRetention() throws Exception {
+        org.junit.Assume.assumeTrue("Explicit retention measurement required", "true".equals(
+                InstrumentationRegistry.getArguments().getString("purlArchiveRetention")));
+        int number = 0;
+        long baseline = 0, previous = 0;
+        int mib = Integer.parseInt(InstrumentationRegistry.getArguments().getString("purlArchiveMiB", "0"));
+        assertTrue(mib == 64 || mib == 128);
+        for (int repeat = 0; repeat < 3; repeat++) {
+            var pass = new RetentionPass(++number, mib);
+            pickerLaunches.set(0);
+            captures.set(0);
+            requests.set(0);
+            shownName.set(null);
+            lastNativeCallback.set(null);
+            nativeStart = nativeEnd = 0;
+            call("reset");
+            roundTrip(largeProfile(mib), pass);
+            long closed = javaKiB();
+            android.util.Log.i("ArchiveS2", pass.label + " phase=closed javaKiB=" + closed
+                    + " pssKiB=" + android.os.Debug.getPss() + pass.rendererState());
+            awaitLarge(() -> {
+                var state = pass.registry.status();
+                return state.owners == 0 && state.producers == 0 && state.readers == 0;
+            }, "All snapshot owners retired");
+            int expectedRequests = largeImages.size() + 1;
+            WebViewExportActivity.archiveCaptureInvokerForTests = null;
+            largePage = null;
+            largePng = null;
+            largeImages.clear();
+            File[] files = archiveDirectory().listFiles();
+            if (files != null) for (File file : files)
+                if (file.isFile() && !originalExports.contains(file.getName())) Files.deleteIfExists(file.toPath());
+            Runtime.getRuntime().gc();
+            System.runFinalization();
+            Runtime.getRuntime().gc();
+            SystemClock.sleep(300);
+            long retained = javaKiB();
+            if (number == 1) baseline = previous = retained;
+            var state = pass.registry.status();
+            android.util.Log.i("ArchiveS2", pass.label + " phase=afterGc retainedKiB=" + retained
+                    + " deltaFirstKiB=" + (retained - baseline) + " deltaPreviousKiB=" + (retained - previous)
+                    + " pssKiB=" + android.os.Debug.getPss() + " owners=" + state.owners
+                    + " readers=" + state.readers + " producers=" + state.producers
+                    + " requests=" + requests.get() + " captures=" + captures.get()
+                    + " pickers=" + pickerLaunches.get() + pass.rendererState());
+            assertEquals(expectedRequests, requests.get());
+            assertEquals(1, captures.get());
+            assertEquals(1, pickerLaunches.get());
+            previous = retained;
+        }
+    }
+
+    private void roundTrip(crypto.crab.app.purl.model.ArchiveLimits limits, RetentionPass pass) throws Exception {
+        try (var samples = new Samples()) {
+            ArchiveDocument sealed;
+            Uri target = ArchiveTransferProvider.uri("export");
+            try (var scenario = launchOnline(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+                awaitLargePage(scenario);
+                if (pass != null) pass.mounted(scenario, false);
+                startExport(scenario);
+                awaitLarge(() -> read(scenario, this::currentJob) == null, "Capture finished");
+                assertEquals(1, pickerLaunches.get());
+                assertEquals(new NativeCallback(1, true), lastNativeCallback.get());
+                var snapshot = pendingReceipt(scenario).snapshot;
+                sealed = snapshot.document;
+                android.util.Log.i("ArchiveS2", "sealed=" + sealed.index.bytes + " parts=" + sealed.index.parts
+                        + " throughParserMs=" + (SystemClock.elapsedRealtime() - nativeStart));
+                assertTrue(sealed.index.bytes >= limits.inputBytes * 0.90 && sealed.index.bytes <= limits.inputBytes);
+                assertEquals(largeImages.size() + 1, sealed.index.parts);
+                ArchiveTransferWorker.hash(snapshot.file, limits.inputBytes).verify(sealed);
+                long started = SystemClock.elapsedRealtime();
+                deliver(scenario, true, Activity.RESULT_OK, target);
+                awaitLarge(() -> read(scenario, this::currentJob) == null && call("status").getInt("closed") > 0, "Export closed");
+                assertFalse(dialogText(scenario).contains(context.getString(R.string.archive_export_fail)));
+                android.util.Log.i("ArchiveS2", "exportMs=" + (SystemClock.elapsedRealtime() - started));
+                try (var in = context.getContentResolver().openInputStream(target)) {
+                    assertNotNull(in);
+                    var digest = ArchiveWalk.sha256();
+                    byte[] block = new byte[32768];
+                    long total = 0;
+                    for (int n; (n = in.read(block)) != -1;) {
+                        assertTrue(n > 0 && n <= limits.inputBytes - total);
+                        digest.update(block, 0, n);
+                        total += n;
+                    }
+                    assertEquals(sealed.index.bytes, total);
+                    assertArrayEquals(sealed.sourceDigest(), digest.digest());
+                }
+            }
+            assertTrue(SharedPreferencesUtils.setAppUseJavascript(context, false));
+            long started = SystemClock.elapsedRealtime();
+            File reopened;
+            try (var scenario = launch(); var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+                deliver(scenario, false, Activity.RESULT_OK, target);
+                ViewerTestReadiness.awaitTitle(scenario, "archive-probe", 45000);
+                awaitLarge(() -> read(scenario, a -> web(a).getProgress() == 100), "Reopen complete");
+                assertTrue(read(scenario, a -> web(a).getSettings().getLoadsImagesAutomatically()));
+                assertFalse(read(scenario, a -> web(a).getSettings().getJavaScriptEnabled()));
+                if (pass != null) pass.mounted(scenario, true);
+                var snapshot = read(scenario, WebActivity::archiveSnapshotForTests);
+                assertEquals(sealed.index.bytes, snapshot.document.index.bytes);
+                assertArrayEquals(sealed.sourceDigest(), snapshot.document.sourceDigest());
+                reopened = snapshot.file;
+                ArchiveTransferWorker.hash(reopened, limits.inputBytes).verify(sealed);
+                android.util.Log.i("ArchiveS2", "reopenAndVerifyMs=" + (SystemClock.elapsedRealtime() - started)
+                        + " bytes=" + sealed.index.bytes + " sha256=" + android.util.Base64.encodeToString(
+                                sealed.sourceDigest(), android.util.Base64.NO_WRAP));
+            }
+            awaitLarge(() -> !reopened.exists(), "Original renderer retired");
+            assertEquals(1, captures.get());
+            assertEquals(largeImages.size() + 1, requests.get());
+        } finally { call("reset"); }
+    }
+
+    @Test @IsolatedTorProbe public void largeDirectCaptureHandoff() throws Exception {
+        var limits = largeProfile();
+        try (var samples = new Samples(); var scenario = launchOnline();
+             var finish = BoundedActivityAction.finishBeforeClose(scenario)) {
+            awaitLargePage(scenario);
+            Thread consumer = Thread.currentThread();
+            var bridge = new AtomicReference<ArchiveHandoff>();
+            var backend = new AtomicReference<ArchiveCapture>();
+            var digest = ArchiveWalk.sha256();
+            class CountingSink extends java.io.OutputStream {
+                int count;
+                boolean closed;
+                @Override public void write(int value) { fail(); }
+                @Override public void write(byte[] b, int off, int n) {
+                    assertSame(consumer, Thread.currentThread());
+                    assertFalse(closed);
+                    assertTrue(n > 0 && n <= 32768);
+                    digest.update(b, off, n);
+                    count += n;
+                }
+                @Override public void close() { closed = true; }
+            }
+            var sink = new CountingSink();
+            var provider = WebView.getCurrentWebViewPackage();
+            boolean descriptor = ArchiveContentCapture.supports(provider.packageName, provider.versionName);
+            var receipt = ArchiveHandoff.transfer(WebViewExportActivity.archiveWorker(), limits, handoff -> {
+                assertNotSame(consumer, Thread.currentThread());
+                bridge.set(handoff);
+                ArchiveCapture capture = descriptor
+                        ? new ArchiveContentCapture(context.getPackageName(), null, handoff, limits, handoff::cancelled)
+                        : new ArchiveNativeCapture(null, handoff, limits, handoff::cancelled);
+                backend.set(capture);
+                try {
+                    BoundedActivityAction.onActivity(scenario, a -> {
+                        assertTrue(capture.beginNative());
+                        WebViewExportActivity.archiveCaptureInvokerForTests.save(web(a), capture.destination(), capture::complete);
+                    });
+                } catch (RuntimeException | AssertionError failure) {
+                    capture.refuseBeforeInvocation();
+                    try { capture.collect(); } catch (IOException refused) { failure.addSuppressed(refused); }
+                    throw failure;
+                }
+                return capture.collect();
+            }, () -> sink, new ArchiveTransferWorker.Operation());
+            assertTrue(sink.closed);
+            assertTrue(bridge.get().detached());
+            assertThrows(IOException.class, () -> bridge.get().write(1));
+            if (descriptor) assertContentOpenRefused(((ArchiveContentCapture) backend.get()).uri());
+            else assertPipeRetired((ArchiveNativeCapture) backend.get());
+            assertTrue(sink.count >= limits.inputBytes * 0.90 && sink.count <= limits.inputBytes);
+            receipt.verify(sink.count, digest.digest());
+            assertEquals(0, pickerLaunches.get());
+            assertEquals(1, captures.get());
+            assertEquals(new NativeCallback(1, true), lastNativeCallback.get());
+            assertEquals(largeImages.size() + 1, requests.get());
+            android.util.Log.i("ArchiveS2", "handoffBytes=" + sink.count + " sha256=" + android.util.Base64.encodeToString(
+                    receipt.digest(), android.util.Base64.NO_WRAP) + " handoffMs=" + (SystemClock.elapsedRealtime() - nativeStart)
+                    + " descriptor=" + descriptor + " detached=true");
+        }
     }
 
     @Test public void blockedImportCanBeCancelledAndNeverLoadsLate() throws Exception {
@@ -662,9 +986,16 @@ public class ArchiveTransferDeviceTest {
     }
 
     private void startExport(ActivityScenario<WebActivity> scenario) {
+        // A title can be delivered before the main response and onPageFinished agree.
+        await(() -> read(scenario, WebActivity::canCaptureArchive), "Loaded page ready for Save");
         BoundedActivityAction.onActivity(scenario, activity -> {
             assertTrue(activity.findViewById(R.id.add_address).performClick());
-            assertNotNull(dialog(activity)); assertTrue(dialog(activity).findViewById(R.id.dialog_add_archive_mht).performClick());
+            assertNotNull(dialog(activity));
+            final android.widget.TextView fileName = dialog(activity).findViewById(R.id.save_sheet_file_name);
+            assertTrue(fileName.isShown());
+            shownName.set(fileName.getText().toString());
+            assertTrue(shownName.get(), shownName.get().startsWith("website-p053-archive-source_example-v_"));
+            assertTrue(dialog(activity).findViewById(R.id.dialog_add_archive_mht).performClick());
         });
     }
     private void beginExport(ActivityScenario<WebActivity> scenario) {

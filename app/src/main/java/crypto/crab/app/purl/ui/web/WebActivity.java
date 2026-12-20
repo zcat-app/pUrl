@@ -98,6 +98,10 @@ public class WebActivity extends WebViewExportActivity {
     protected boolean isNymViewer() { return false; }
     protected boolean supportsNativeForms() { return true; }
     protected boolean supportsScriptNetwork() { return true; }
+    @Override protected Object saveDocumentIdentity() {
+        final var owner = renderer;
+        return owner == null ? null : owner.page.documentIdentity();
+    }
     @Override protected boolean canCaptureArchive() {
         final var owner = renderer;
         if (!resumed || !currentRenderer(owner) || webView != owner.view) return false;
@@ -106,10 +110,10 @@ public class WebActivity extends WebViewExportActivity {
         if (isImport) return archiveCommitted != null && !archiveSuspended && !owner.readers.isEmpty();
         if (!entryAdmitted || !nativeFormsReady || owner.lease == null
                 || !nativeFormsProxy.isRouteReady(owner.view, owner.lease)
-                || !permitsViewerDestination(address)) return false;
+                || !permitsViewerDestination(address) || !owner.page.canSave(address, !isNymViewer())) return false;
         if (isNymViewer()) {
             final var route = nymRendererRoute(owner.view);
-            return route != null && route.permitsRequests() && owner.page.isLoadedAt(address);
+            return route != null && route.permitsRequests();
         }
         if (isI2pViewer()) {
             final var route = i2pRendererRoute(owner.view); return route != null && route.isCurrent();
@@ -824,7 +828,7 @@ public class WebActivity extends WebViewExportActivity {
             if (isImport) {
                 if (archiveCommitted != null && webView != null && webView.getVisibility() == VISIBLE)
                     onImportArchive();
-            } else if (webView != null && currentRenderer(renderer)) createSaveDialog(url, webView.getTitle());
+            } else if (webView != null && currentRenderer(renderer)) createSaveDialog(canCaptureArchive() ? webView.getUrl() : url, webView.getTitle());
         });
 
         final Intent i = getIntent();
@@ -2479,8 +2483,12 @@ public class WebActivity extends WebViewExportActivity {
                         if (hasRedirected(admittedUrl, response)) {
                             if (!request.isForMainFrame() || !"GET".equals(response.request().method())) {
                                 recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_redirect_unsupported);
-                                requestUi(work, () -> Toast.makeText(context, R.string.web_redirect_unsupported,
-                                        Toast.LENGTH_SHORT).show());
+                                if (request.isForMainFrame()) {
+                                    requestUi(work, () -> Toast.makeText(context, R.string.web_redirect_unsupported,
+                                            Toast.LENGTH_SHORT).show());
+                                } else {
+                                    requestStatus(work, method + " " + address + ": " + getString(R.string.web_redirect_unsupported));
+                                }
                                 return failedRequest(R.string.web_redirect_unsupported);
                             }
                             if (!redirectCookieNotices.isCurrent(cookieNoticeToken))
@@ -2532,7 +2540,10 @@ public class WebActivity extends WebViewExportActivity {
                         recordMainPageFailure(owner, request, cookieNoticeToken, work, reason);
                         requestStatus(work, method + " request for " + address + " failed: "
                                 + (error instanceof DebuggerFailure ? getString(reason) : error.getMessage()));
-                        requestUi(work, () -> Toast.makeText(context, reason, Toast.LENGTH_SHORT).show());
+                        if (request.isForMainFrame() || error instanceof DebuggerFailure
+                                || error instanceof javax.net.ssl.SSLException) {
+                            requestUi(work, () -> Toast.makeText(context, reason, Toast.LENGTH_SHORT).show());
+                        }
                     } catch (Error error) {
                         adapterFailure = AdapterOutcome.Failure.PROCESSING;
                         recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_request_error);
@@ -2563,7 +2574,8 @@ public class WebActivity extends WebViewExportActivity {
                 @Override
                 public void onPageStarted(final WebView view, final String url, final Bitmap favicon) {
                     if (!currentRenderer(owner)) return;
-                    invalidateArchiveCapture();
+                    owner.page.navigationStarted();
+                    archiveNavigationStarted(url);
                     // Notice identity is reserved before app loads and adopted at
                     // main-frame interception. This callback may arrive after the
                     // intercepted redirect: resetting here would allow duplicates.
@@ -2608,7 +2620,7 @@ public class WebActivity extends WebViewExportActivity {
                                     syncScene();
                                 }
                                 if (!isImport && !"about:blank".equals(url)) {
-                                    owner.page.finished(url); updatePageDisplay();
+                                    owner.page.finished(url, view.getUrl(), !isNymViewer()); updatePageDisplay();
                                 }
                                 putDebugControls();
                                 buttonMap.put(actionReload, true);
@@ -2653,6 +2665,14 @@ public class WebActivity extends WebViewExportActivity {
                 public void doUpdateVisitedHistory(final WebView view, final String url, final boolean isReload) {
                     if (!currentRenderer(owner)) return;
                     super.doUpdateVisitedHistory(view, url, isReload);
+                    if (!isImport) {
+                        archiveAddressObserved(url);
+                        final String displayed = view.getUrl();
+                        if (java.util.Objects.equals(displayed, url))
+                            owner.page.visited(url, isReload);
+                        else if (!isNymViewer() && !isReload)
+                            owner.page.originalEntry(url, view.getOriginalUrl(), displayed);
+                    }
                     // P-028: a document committed while scripts are off (choice, pause or a pending
                     // route) never ran the WebRTC removal; scripts may only start in a new document.
                     if (privateViewer() && !view.getSettings().getJavaScriptEnabled()) torDocumentScriptless = true;

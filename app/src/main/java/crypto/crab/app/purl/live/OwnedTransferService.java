@@ -195,7 +195,7 @@ public final class OwnedTransferService extends Service {
         @Override public int code(long id,String code,int remaining) throws Exception {
             tag(id);
             synchronized(this){
-                if(fenced || codeSeen || !codeShape(code) || remaining<=0 || remaining>LiveFilePolicy.MAX_SESSION_MS)throw refused();
+                if(fenced || codeSeen || !codeShape(code) || !OwnedLiveDeadline.sendCodeRemaining(identity[5],remaining))throw refused();
                 codeSeen=true;allocatedCode=code;remainingMillis=remaining;codeDeadline=android.os.SystemClock.elapsedRealtime()+remaining;
             }
             return 1; // Bounded private retention only; no UI, automatic clipboard or transmission.
@@ -377,7 +377,13 @@ public final class OwnedTransferService extends Service {
                                     if(incomingStorage==null)throw new IOException("Incoming storage unavailable");
                                     liveReceiver=OwnedReceiveAdapter.capture(incomingStorage,code,true,new deliverycore.ReceiveEvents(){
                                         @Override public int offer(long id,deliverycore.ReceiveOffer offer,int remaining) {
-                                            liveTotal=offer.declaredBytes();liveOffer=offer.suggestedName();liveOfferExpiry=android.os.SystemClock.elapsedRealtime()+remaining;return 1;
+                                            if(offer==null || offer.suggestedName()==null || offer.declaredBytes()<0
+                                                    || offer.declaredBytes()>LiveFilePolicy.MAX_BYTES
+                                                    || !OwnedLiveDeadline.offerRemaining(remaining))return 0;
+                                            final long cutoff;
+                                            try{cutoff=OwnedLiveDeadline.offerCutoff(android.os.SystemClock.elapsedRealtime(),remaining,liveAbsolute);}
+                                            catch(IllegalArgumentException expired){return 0;}
+                                            liveTotal=offer.declaredBytes();liveOfferExpiry=cutoff;liveOffer=offer.suggestedName();return 1;
                                         }
                                         @Override public int progress(long id,long done,long total){liveProgress=done;liveTotal=total;return 1;}
                                         @Override public int outcome(long id,int value){liveOutcome=value;return 1;}
@@ -391,13 +397,15 @@ public final class OwnedTransferService extends Service {
                                 } else {if(sendOwner==null)throw new IOException("Send owner unavailable");sendOwner.start();}
                             } else {
                                 if(liveReceive==null || liveOffer==null)throw new IOException("No live offer");
-                                if(command==2)liveReceive.receive(liveReceive.id());else liveReceive.decline(liveReceive.id());
+                                final long id=liveReceive.id();
                                 liveOffer=null;
+                                if(command==2)liveReceive.receive(id);else liveReceive.decline(id);
                             }
                         }catch(Exception|LinkageError failure){liveOutcome=2;fence();}
                     });
                 }
-                String allocated="",name=liveOffer==null?"":liveOffer;
+                final String currentOffer=liveOffer;
+                String allocated="",name=currentOffer==null?"":currentOffer;
                 int result=liveOutcome;long done=liveProgress,total=liveTotal;
                 if(sendOwner!=null)synchronized(sendOwner) {
                     if(command==4 && sendOwner.allocatedCode!=null){allocated=sendOwner.allocatedCode;sendOwner.allocatedCode=null;}

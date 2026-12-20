@@ -6,7 +6,9 @@ import okhttp3.HttpUrl;
 final class ViewerPageState {
     enum Outcome { NOT_LOADED, LOADING, LOADED, FAILED }
     private RedirectCookieNoticeState.Token token;
-    private String address;
+    private String address, historyAddress;
+    private boolean navigating;
+    private RedirectCookieNoticeState.Token committedRequest;
     private boolean getOrigin;
     private Outcome outcome = Outcome.NOT_LOADED;
     private int failureMessage, httpStatus;
@@ -59,7 +61,7 @@ final class ViewerPageState {
         final String host = parsed.host();
         return host.length() <= 26 && host.matches("[a-z0-9.-]+") ? host : "";
     }
-    synchronized void reset() { waitStarted = -1; cancelled = false; terminalRefusal = false; refusalNavigation = null; token = null; address = null; getOrigin = false; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
+    synchronized void reset() { committedRequest = null; historyAddress = null; navigating = false; waitStarted = -1; cancelled = false; terminalRefusal = false; refusalNavigation = null; token = null; address = null; getOrigin = false; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
     synchronized void request(RedirectCookieNoticeState.Token current, String url) {
         request(current, url, null);
     }
@@ -79,7 +81,7 @@ final class ViewerPageState {
             responseObserved = nativeForwarded = finishObserved = false;
             if (outcome != Outcome.FAILED) outcome = Outcome.LOADING;
         }
-        token = current; address = nextAddress;
+        committedRequest = null; historyAddress = null; token = current; address = nextAddress;
     }
     synchronized void response(RedirectCookieNoticeState.Token current, int status) {
         if (terminalRefusal || !RedirectCookieNoticeState.samePage(token, current)) return;
@@ -125,14 +127,21 @@ final class ViewerPageState {
         if (!adapterHttpFailure) httpStatus = 0;
     }
     synchronized void providerFailure(String url, int message, int status) {
-        if (!matches(url)) return;
+        if (!matches(url) && !matchesHistory(url)) return;
         outcome = Outcome.FAILED;
         if (message != 0 && failureMessage == 0) failureMessage = message;
         if (status != 0 && !adapterFailure && !adapterHttpFailure) httpStatus = status;
     }
     synchronized void finished(String url) {
-        if (url != null && !"about:blank".equals(url) && matches(url)) {
-            finishObserved = true;
+        finished(url, url, false);
+    }
+    synchronized void finished(String url, String displayed, boolean allowHistory) {
+        if (url == null || "about:blank".equals(url)) return;
+        final boolean rewritten = allowHistory && outcome == Outcome.LOADING
+                && committedRequest != null && committedRequest == token && responseObserved
+                && url.equals(displayed) && matchesHistory(url);
+        if (matches(url) || rewritten) {
+            navigating = false; finishObserved = true;
             completeIfObserved();
         }
     }
@@ -146,6 +155,51 @@ final class ViewerPageState {
     private boolean matches(String url) { return address != null && address.equals(normalize(url)); }
     synchronized Outcome outcome() { return outcome; }
     synchronized boolean isLoadedAt(String url) { return url != null && outcome == Outcome.LOADED && matches(url); }
+    // A provider history entry may name the displayed document for Save only.
+    // Never change the network address used for request, reload or failure attribution.
+    synchronized Object documentIdentity() { return token; }
+    synchronized void navigationStarted() {
+        navigating = true;
+        committedRequest = null;
+        historyAddress = null;
+    }
+    // Inline replaceState can advance getUrl() before the original history callback.
+    // Witness only the intercepted entry. A subsequent displayed visit and finish
+    // must independently confirm the rewritten address.
+    synchronized void originalEntry(String url, String original, String displayed) {
+        if (navigating && outcome == Outcome.LOADING && responseObserved && token != null
+                && url != null && url.equals(original) && matches(url) && sameOrigin(displayed))
+            committedRequest = token;
+    }
+    synchronized void visited(String url, boolean reload) {
+        historyAddress = null;
+        if (reload || address == null || url == null) {
+            committedRequest = null;
+            return;
+        }
+        if (outcome == Outcome.LOADING) {
+            // Inline history edits can precede onPageFinished. First require
+            // the provider's original entry for this exact intercepted response.
+            if (matches(url) && token != null && responseObserved) committedRequest = token;
+            if (committedRequest == null || committedRequest != token) return;
+        } else if (navigating || outcome != Outcome.LOADED) return;
+        if (sameOrigin(url)) historyAddress = normalize(url);
+        else committedRequest = null;
+    }
+    private boolean sameOrigin(String url) {
+        if (url == null || address == null) return false;
+        final var source = HttpUrl.parse(address);
+        final var target = HttpUrl.parse(url);
+        return source != null && target != null && source.scheme().equals(target.scheme())
+                && source.host().equals(target.host()) && source.port() == target.port();
+    }
+    private boolean matchesHistory(String url) {
+        return url != null && historyAddress != null && historyAddress.equals(normalize(url));
+    }
+    synchronized boolean canSave(String url, boolean allowHistory) {
+        return !navigating && outcome == Outcome.LOADED && url != null
+                && (matches(url) || allowHistory && matchesHistory(url));
+    }
     synchronized RedirectCookieNoticeState.Token loadedGet(String url) {
         return getOrigin && isLoadedAt(url) ? token : null;
     }

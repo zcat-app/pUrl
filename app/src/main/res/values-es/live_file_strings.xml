@@ -7,7 +7,6 @@
     <string name="live_file_limit">Límite por archivo: %1$d MiB. Las vistas previas web mantienen su límite de 16 MiB.</string>
     <string name="live_limit_title">Límite de archivo</string>
     <string name="live_limit_action">Límite: %1$d MiB</string>
-    <string name="live_limit_help">Tamaño máximo en MiB. Recomendado: 128 MiB. Elige de 1 a 2047 MiB. El almacenamiento disponible puede exigir un valor menor. El cambio se aplica a la próxima preparación o conexión. Las sesiones con archivos grandes pueden durar dos horas; 60 segundos sin progreso finalizan la transferencia.</string>
     <string name="live_limit_invalid">Introduce un entero entre 1 y 2047.</string>
     <string name="live_limit_read_error">No se pudo leer el límite. Guarda un nuevo valor para continuar.</string>
     <string name="live_offer_over_limit">La oferta supera el límite actual de recepción de %1$d MiB. Recházala y vuelve a conectarte tras cambiar el límite o el modo de recepción.</string>
@@ -18,6 +17,4 @@
     <string name="live_limit_loading">Cargando…</string>
     <string name="live_limit_unavailable">No disponible</string>
     <string name="live_limit_saving">Guardando el límite de archivo…</string>
-    <string name="live_limit_save_failed">No se pudo guardar el límite de archivo.</string>
-    <string name="live_limit_save_failed_old">No se pudo guardar el límite de archivo. El límite guardado sigue siendo de %1$s.</string>
 </resources>

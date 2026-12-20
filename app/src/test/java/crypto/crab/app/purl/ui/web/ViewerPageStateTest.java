@@ -9,6 +9,95 @@ import java.util.concurrent.TimeUnit;
 public class ViewerPageStateTest {
     private static final String URL = "https://purl.invalid/page";
 
+    private static final String RENAMED = "https://purl.invalid/renamed";
+
+    @Test public void inlineHistoryNeedsOriginalEntryDisplayedVisitAndMatchingFinish() {
+        for (boolean alreadyRewritten : new boolean[]{true, false}) {
+            final var page = new ViewerPageState();
+            final var token = navigation(cookies(), URL);
+            page.request(token, URL, "GET");
+            page.response(token, 200);
+            page.navigationStarted();
+            if (alreadyRewritten) page.originalEntry(URL, URL, RENAMED);
+            else page.visited(URL, false);
+            page.finished(RENAMED, RENAMED, true);
+            assertFalse(page.hasFinishedDocument());
+            page.visited(RENAMED, false);
+            page.finished(RENAMED, URL, true);
+            page.finished(RENAMED, RENAMED, false);
+            assertFalse(page.canSave(RENAMED, true));
+            assertEquals(ViewerPageState.Outcome.LOADING, page.outcome());
+            page.finished(RENAMED, RENAMED, true);
+            assertTrue(page.hasFinishedDocument());
+            assertTrue(page.canSave(RENAMED, true));
+            assertFalse(page.canSave(RENAMED, false));
+            assertSame(token, page.documentIdentity());
+            assertSame(token, page.loadedGet(URL));
+            assertNull(page.loadedGet(RENAMED));
+            page.visited(RENAMED + "?later", false);
+            assertFalse(page.canSave(RENAMED, true));
+            assertTrue(page.canSave(RENAMED + "?later", true));
+            page.providerFailure(RENAMED + "?later", 123, 0);
+            assertFalse(page.canSave(RENAMED + "?later", true));
+            assertEquals(ViewerPageState.Outcome.FAILED, page.outcome());
+        }
+    }
+
+    @Test public void inlineHistoryCannotSubstituteUnrelatedOriginalOrDisplayedOrigins() {
+        for (String invalid : new String[]{null, "about:blank", "http://purl.invalid/renamed",
+                "https://other.invalid/renamed", "https://purl.invalid:8443/renamed"}) {
+            final var page = new ViewerPageState();
+            final var token = navigation(cookies(), URL);
+            page.request(token, URL, "GET");
+            page.response(token, 200);
+            page.navigationStarted();
+            page.originalEntry(URL, URL, invalid);
+            page.originalEntry(URL, URL + "/redirect", RENAMED);
+            page.originalEntry(URL + "/stale", URL + "/stale", RENAMED);
+            page.visited(RENAMED, false);
+            page.finished(RENAMED, RENAMED, true);
+            assertEquals(ViewerPageState.Outcome.LOADING, page.outcome());
+            page.originalEntry(URL, URL, RENAMED);
+            page.visited(invalid, false);
+            page.finished(invalid, invalid, true);
+            assertFalse(page.hasFinishedDocument());
+            assertFalse(page.canSave(invalid, true));
+        }
+    }
+
+    @Test public void inlineHistoryCommitCannotSurviveFailureReloadNavigationOrTokenChange() {
+        for (String cause : new String[]{"no-response", "missing-entry", "reload", "navigation", "replacement",
+                "redirect", "cancel", "http", "adapter", "provider", "refusal"}) {
+            final var cookies = cookies();
+            final var page = new ViewerPageState();
+            final var token = navigation(cookies, URL);
+            page.request(token, URL, "GET");
+            if (!cause.equals("no-response")) page.response(token, 200);
+            page.navigationStarted();
+            if (!cause.equals("missing-entry")) page.originalEntry(URL, URL, RENAMED);
+            switch (cause) {
+                case "no-response" -> page.response(token, 200);
+                case "reload" -> page.visited(URL, true);
+                case "navigation" -> page.navigationStarted();
+                case "replacement" -> {
+                    final var next = navigation(cookies, URL);
+                    page.request(next, URL, "GET");
+                    page.response(next, 200);
+                }
+                case "redirect" -> assertTrue(page.retainedResponse(token, URL + "/redirect", 200));
+                case "cancel" -> page.cancel();
+                case "http" -> page.response(token, 503);
+                case "adapter" -> page.fail(token, 123);
+                case "provider" -> page.providerFailure(URL, 123, 0);
+                case "refusal" -> assertTrue(page.refuse(token, URL, 123));
+            }
+            page.visited(RENAMED, false);
+            page.finished(RENAMED, RENAMED, true);
+            assertFalse(cause, page.canSave(RENAMED, true));
+            assertNotEquals(cause, ViewerPageState.Outcome.LOADED, page.outcome());
+        }
+    }
+
     @Test public void mainHttpAndRequestFailureSurviveProviderCompletion() {
         final var cookies = cookies(); final var page = new ViewerPageState();
         final var token = navigation(cookies, URL); page.request(token, URL);

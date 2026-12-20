@@ -1,6 +1,5 @@
 package crypto.crab.app.purl.ui;
 
-import android.app.Activity;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.text.InputFilter;
@@ -21,11 +20,12 @@ public final class FileLimitEditor {
     private final EditText input;
     private final TextView feedback;
 
-    public FileLimitEditor(Activity activity, AlertDialog.Builder builder, String text, View help, boolean helpFirst) {
+    public FileLimitEditor(AppearanceActivity activity, AlertDialog.Builder builder, String text) {
+        final var ui=new SettingsSurfaces(activity);
         final float density=activity.getResources().getDisplayMetrics().density;
         final var body=new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(Math.round(20*density),Math.round(8*density),Math.round(20*density),Math.round(8*density));
+        body.setPadding(0,ui.dp(4),0,ui.dp(4));
         input=new EditText(activity);
         input.setId(R.id.live_limit_value);
         input.setSingleLine(true);
@@ -35,7 +35,8 @@ public final class FileLimitEditor {
         // Keep invalid input editable, but never accept just the prefix of a large paste.
         input.setFilters(new InputFilter[]{(source,start,end,dest,from,to)->
                 end-start>64-(dest.length()-(to-from))?dest.subSequence(from,to):null});
-        input.setContentDescription(activity.getText(R.string.live_limit_title));
+        input.setContentDescription(activity.getText(R.string.size_file_input));
+        input.setPadding(0,input.getPaddingTop(),0,input.getPaddingBottom());
         input.setText(text);
         feedback=new TextView(activity);
         feedback.setId(R.id.live_limit_feedback);
@@ -43,14 +44,24 @@ public final class FileLimitEditor {
         feedback.setTextColor(AppearanceResources.color(activity,R.attr.purlText));
         feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         feedback.setVisibility(View.GONE);
-        if(helpFirst)body.addView(help);
-        body.addView(input);
-        body.addView(feedback);
-        if(!helpFirst)body.addView(help);
+        final var inputLine=ui.row();
+        inputLine.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+        final var unit=ui.text(ui.str(R.string.size_mib),16,false,ui.muted);
+        unit.setPadding(ui.dp(12),0,0,0);
+        unit.setSingleLine(true);
+        unit.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        inputLine.addView(unit,new LinearLayout.LayoutParams(-2,-2));
+        ui.add(body,inputLine);
+        ui.add(body,feedback);
+        for(int id:new int[]{R.string.size_file_range,R.string.size_file_scope,R.string.size_file_time}){
+            final var paragraph=ui.paragraph(ui.str(id),true);
+            paragraph.setPadding(0,ui.dp(6),0,ui.dp(6));
+            ui.add(body,paragraph);
+        }
         final var scroll=new ScrollView(activity);
         scroll.addView(body,new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
         scroll.setVerticalScrollBarEnabled(false);
-        dialog=builder.setTitle(R.string.live_limit_title).setView(scroll)
+        dialog=builder.setTitle(R.string.size_file_title).setView(scroll)
                 .setPositiveButton(R.string.save,null).setNegativeButton(android.R.string.cancel,null).create();
     }
 

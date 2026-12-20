@@ -64,4 +64,15 @@
     <string name="live_setup_servers_back">Pro tento koncept dál platí adresy uvedené výše. Pokud chcete použít nově uložené servery, stiskněte tlačítko „%1$s“ a poté zavřete a znovu otevřete přípravu přenosu.</string>
     <string name="live_receive_check_guide">Zkontrolujte, jak soubor přijmete a kdo vám poslal kód.</string>
     <string name="live_receive_review_guide">Zkontrolujte připojení.</string>
+    <string name="live_opening_receive">Připravuji příjem…</string>
+    <string name="live_opening_send">Připravuji odeslání…</string>
+    <string name="live_mode_preview_short">Náhled</string>
+    <string name="live_mode_file_short">Jen soubor</string>
+    <string name="live_mode_preview_limit">Stránky a příspěvky do %1$d MiB</string>
+    <string name="live_mode_preview_limit_split">Stránky do %1$d MiB · příspěvky do %2$d MiB</string>
+    <string name="live_mode_file_limit">Do %1$d MiB · bez náhledu · bez uložení do knihovny</string>
+    <string name="live_mode_compact_preview">Náhled · do %1$d MiB</string>
+    <string name="live_mode_compact_preview_split">Náhled · stránky %1$d MiB · příspěvky %2$d MiB</string>
+    <string name="live_mode_compact_file">Jen soubor · do %1$d MiB</string>
+    <string name="live_review_details">Technické podrobnosti</string>
 </resources>

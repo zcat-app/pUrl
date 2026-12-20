@@ -170,6 +170,8 @@ public class UserGuideActivity extends crypto.crab.app.purl.ui.AppearanceActivit
     }
 
     private void bindSavingInstructions(View view) {
+        instruction(view, R.id.guide_library_body, R.string.guide_library_d,
+                R.string.design_save, R.string.save_extract_selected);
         instruction(view, R.id.guide_archive_body, R.string.guide_archive_d,
                 R.string.appearance_visit, R.string.visit_more, R.string.design_offline_page);
         instruction(view, R.id.guide_saved_body, R.string.guide_saved_d,

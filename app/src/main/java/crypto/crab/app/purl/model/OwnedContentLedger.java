@@ -20,12 +20,21 @@ import java.util.Set;
  * Cancellation fences new work, never releases a scope, write or byte charge.
  */
 final class OwnedContentLedger {
-    static final long ITEM_LIMIT = 16L * 1024 * 1024;
+    static final long ITEM_LIMIT = ArchiveLimits.CURRENT_BYTES;
     static final long FILE_LIMIT = 20L*1024*1024; // Unreleased v11 evidence remains decodable.
     static final long GENERAL_PENDING_LIMIT = 8L*1024*1024*1024;
     static boolean transferKind(Kind kind) { return kind==Kind.GENERIC_FILE || kind==Kind.INBOUND_QUARANTINE || kind==Kind.INBOUND_WORKSPACE || kind==Kind.TRANSFER_COPY || kind==Kind.TRANSFER_SCRATCH || kind==Kind.EXPORT_COPY; }
     static long workingBytes(int version) { return version>=OwnedContentJournal.CONFIG_SERVICE ? crypto.crab.app.purl.live.LiveFilePolicy.WORKING_BYTES : TRANSFER_WORKING_BYTES; }
-    static long payloadLimit(Kind kind,int version) { return transferKind(kind) ? (version>=OwnedContentJournal.CONFIG_SERVICE ? crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES : version>=OwnedContentJournal.GENERIC_SERVICE ? FILE_LIMIT : ITEM_LIMIT) : ITEM_LIMIT; }
+    static boolean archiveDisk(Kind kind, int version) {
+        return version >= OwnedContentJournal.ARCHIVE_SERVICE
+                && (kind == Kind.RAW_PAGE || kind == Kind.ARCHIVE_TEMPORARY);
+    }
+    static long keptLimit(int version) {
+        return version == OwnedContentJournal.EXPERIMENT_SERVICE ? 2 * KEPT_LIMIT : KEPT_LIMIT;
+    }
+    static long payloadLimit(Kind kind,int version) {
+        if (archiveDisk(kind, version)) return ArchiveLimits.FORMAT_BYTES;
+        return transferKind(kind) ? (version>=OwnedContentJournal.CONFIG_SERVICE ? crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES : version>=OwnedContentJournal.GENERIC_SERVICE ? FILE_LIMIT : ITEM_LIMIT) : ITEM_LIMIT; }
     static long payloadLimit(Kind kind) { return kind==Kind.GENERIC_FILE || kind==Kind.INBOUND_QUARANTINE || kind==Kind.TRANSFER_COPY || kind==Kind.EXPORT_COPY ? FILE_LIMIT : ITEM_LIMIT; }
     static void requirePayloadLength(long length,long maximum) { require(length>=0 && length<=maximum,Reason.LIMIT); }
     static final long PENDING_LIMIT = 64L * 1024 * 1024;
@@ -39,7 +48,8 @@ final class OwnedContentLedger {
         SELECTED_POST(true), RAW_PAGE(true), RECEIVED_BYTES(true),
         DECODED_PART(false), SOURCE_RASTER(false), DERIVATIVE(false),
         THUMBNAIL(false), EXPORT_COPY(true), TRANSFER_COPY(true),
-        SCANNER_SCRATCH(false), METADATA(false), TRANSFER_SCRATCH(false), RASTER_WORKSPACE(false), PIXEL_WORKSPACE(false), PIXEL_PLANE(false), INBOUND_WORKSPACE(false), INBOUND_QUARANTINE(true), GENERIC_FILE(true);
+        SCANNER_SCRATCH(false), METADATA(false), TRANSFER_SCRATCH(false), RASTER_WORKSPACE(false), PIXEL_WORKSPACE(false), PIXEL_PLANE(false), INBOUND_WORKSPACE(false), INBOUND_QUARANTINE(true), GENERIC_FILE(true),
+        ARCHIVE_TEMPORARY(true); // v13+ stage or resource file. No retention, review or transfer authority.
         final boolean payload;
         Kind(boolean payload) { this.payload = payload; }
     }
@@ -55,7 +65,12 @@ final class OwnedContentLedger {
         private final Epoch epoch;
         final long id, generation;
         private boolean cancelled;
+        private final int inputBytes;
         private Operation(Epoch epoch, long id, long generation) {
+            this(epoch, id, generation, ArchiveLimits.CURRENT_BYTES);
+        }
+        private Operation(Epoch epoch, long id, long generation, int inputBytes) {
+            this.inputBytes = inputBytes;
             this.epoch = epoch; this.id = id; this.generation = generation;
         }
     }
@@ -68,7 +83,7 @@ final class OwnedContentLedger {
         private long charged, actual, device, inode;
         private byte[] digest = new byte[32];
         private boolean infrastructure, fileOpened;
-        private boolean published;
+        private boolean published, legacyRaw;
         private boolean writerClaimed, sealed, kept, tombstone, uncertainWrite, blocked, cleanupFailed;
         private Write pendingWrite;
         private Cleanup cleanup;
@@ -195,9 +210,25 @@ final class OwnedContentLedger {
     private void roomPending(Kind kind,long additional) {
         room(pendingBytes,additional,maximumPending());
         if(policyVersion>=OwnedContentJournal.CONFIG_SERVICE && !transferKind(kind)) {
-            long ordinary=0;for(final var a:allocations)if(!a.kept && !transferKind(a.kind))ordinary+=a.charged;
-            room(ordinary,additional,PENDING_LIMIT);
+            final boolean disk = archiveDisk(kind, policyVersion);
+            long used = 0;
+            for (final var a : allocations)
+                if (!a.kept && !transferKind(a.kind) && archiveDisk(a.kind, policyVersion) == disk)
+                    used += a.charged;
+            room(used, additional, disk ? ArchiveLimits.TEMPORARY_BYTES : PENDING_LIMIT);
         }
+    }
+    /** Space not yet reflected by durable completed byte counts. Pending batches remain
+     * fully reserved. Already sealed files consume real filesystem space, including tombstones. */
+    static boolean fileReservation(Kind kind) {
+        return kind != null && kind.payload && kind != Kind.TRANSFER_COPY;
+    }
+    synchronized long outstandingFileBytes(Allocation startingWriter) {
+        long remaining = 0;
+        for (final var a : allocations)
+            if (!a.sealed && !a.infrastructure && (fileReservation(a.kind) || a.writerClaimed || a == startingWriter))
+                remaining = Math.addExact(remaining, a.charged - a.actual);
+        return remaining;
     }
     private final Epoch epoch = new Epoch();
     private Set<Allocation> allocations = new LinkedHashSet<>();
@@ -212,17 +243,24 @@ final class OwnedContentLedger {
         return new Operation(epoch, mint(), 1);
     }
     /** Re-edit/correction fences prior generation; pending bytes stay charged until cleanup. */
+    synchronized Operation operation(Epoch requested, ArchiveLimits limits) {
+        require(requested == epoch && limits.version == policyVersion, Reason.STALE);
+        admit();
+        return new Operation(epoch, mint(), 1, limits.inputBytes);
+    }
     synchronized Operation nextGeneration(Operation previous) {
         current(previous);
         require(previous.generation < Long.MAX_VALUE, Reason.LIMIT);
         cancel(previous);
-        return new Operation(epoch, mint(), previous.generation + 1);
+        return new Operation(epoch, mint(), previous.generation + 1, previous.inputBytes);
     }
     synchronized Allocation reserve(Operation operation, Kind kind, long maximum) {
         current(operation); require(kind != null, Reason.INVALID);
         require(kind != Kind.TRANSFER_SCRATCH && kind != Kind.INBOUND_WORKSPACE
                 && kind != Kind.INBOUND_QUARANTINE, Reason.INVALID); // Only atomic transfer admission creates this pin.
         require(maximum > 0, Reason.INVALID);
+        require(kind != Kind.ARCHIVE_TEMPORARY || archiveDisk(kind, policyVersion), Reason.INVALID);
+        if (kind == Kind.RAW_PAGE) require(maximum <= operation.inputBytes, Reason.LIMIT);
         require(maximum <= (kind.payload ? payloadLimit(kind,policyVersion) : (transferKind(kind)?maximumPending():PENDING_LIMIT)), Reason.LIMIT);
         require(allocations.size() < ALLOCATION_LIMIT, Reason.LIMIT);
         roomPending(kind,maximum);
@@ -403,7 +441,7 @@ final class OwnedContentLedger {
             else require(allocation.kind == Kind.METADATA || allocation.kind == Kind.DERIVATIVE, Reason.INVALID);
             require(allocation.sealed, Reason.STALE);
             require(!workerPins(allocation) && (allocation.kept || allocation.scopes.isEmpty()), Reason.BUSY);
-            room(total, allocation.charged, KEPT_LIMIT); total += allocation.charged;
+            room(total, allocation.charged, keptLimit(policyVersion)); total += allocation.charged;
             if (allocation.kept) {
                 if (retained == null) retained = allocation.retained;
                 require(retained == allocation.retained, Reason.STALE);
@@ -417,7 +455,7 @@ final class OwnedContentLedger {
             if (publish) for (final var allocation : members) require(allocation.published, Reason.STALE);
             return retained;
         }
-        room(keptBytes, total, KEPT_LIMIT); require(keptItems < KEPT_ITEM_LIMIT, Reason.LIMIT);
+        room(keptBytes, total, keptLimit(policyVersion)); require(keptItems < KEPT_ITEM_LIMIT, Reason.LIMIT);
         retained = new RetainedAccounting(mint());
         for (final var allocation : members) {
             allocation.kept = true; allocation.retained = retained;
@@ -786,10 +824,11 @@ final class OwnedContentLedger {
     /** Exact immutable stored identity for the existing current-action reader seam. */
     static final class StoredIdentity {
         final Kind kind;
+        final boolean legacyRaw;
         final long allocation, sourceOperation, sourceGeneration, device, inode, length;
         private final byte[] digest;
         private StoredIdentity(Allocation value) {
-            kind = value.kind;
+            kind = value.kind;legacyRaw=value.legacyRaw;
             allocation = value.id; sourceOperation = value.operation.id; sourceGeneration = value.operation.generation;
             device = value.device; inode = value.inode; length = value.actual; digest = value.digest.clone();
         }
@@ -833,7 +872,7 @@ final class OwnedContentLedger {
                     | (a.tombstone ? 8 : 0) | (a.uncertainWrite ? 16 : 0) | (a.blocked ? 32 : 0)
                     | (a.cleanupFailed ? 64 : 0) | (a.operation.cancelled ? 128 : 0)
                     | (a.infrastructure ? 256 : 0) | (a.fileOpened ? 512 : 0) | (a.cleanup != null ? 1024 : 0)
-                    | (a.published ? 2048 : 0);
+                    | (a.published ? 2048 : 0) | (a.legacyRaw ? OwnedContentJournal.LEGACY_RAW : 0);
             entries.add(new OwnedContentJournal.Entry(a.id, a.operation.id, a.operation.generation,
                     a.kind.ordinal(), flags, a.charged, a.actual, a.retained == null ? 0 : a.retained.id,
                     a.device, a.inode, a.digest, a.pendingWrite == null ? 0 : a.pendingWrite.maximum));
@@ -857,6 +896,7 @@ final class OwnedContentLedger {
             op.cancelled = (e.flags & 128) != 0;
             final var a = new Allocation(ledger, op, Kind.values()[e.kind], e.charged, e.id);
             a.actual = e.actual; a.writerClaimed = (e.flags & 1) != 0; a.sealed = (e.flags & 2) != 0;
+            a.legacyRaw = (e.flags & OwnedContentJournal.LEGACY_RAW) != 0;
             a.kept = (e.flags & 4) != 0; a.published = (e.flags & 2048) != 0;
             a.tombstone = (e.flags & 8) != 0 || (!a.kept && (e.flags & 256) == 0);
             a.uncertainWrite = (e.flags & 16) != 0 || e.pendingMaximum != 0;
@@ -887,7 +927,17 @@ final class OwnedContentLedger {
         for (final var a : ledger.allocations) a.blocked = false;
         return ledger;
     }
-    /** After old hidden-stage cleanup: charge metadata growth and durably switch the attached journal format. */
+    /** After hidden-stage cleanup, charge metadata growth and record legacy
+     * Raw provenance in the same checkpoint as the new journal format.
+     * Neither intake size nor a caller-supplied filename conveys this bit. */
+    synchronized void upgradeProfile(int version) {
+        if (OwnedContentJournal.archiveVersion(version) && policyVersion <= OwnedContentJournal.CONFIG_SERVICE) {
+            for (var a : allocations)
+                if (a.published && a.kept && a.kind==Kind.RAW_PAGE) a.legacyRaw=true;
+        }
+        configureProfile(version);
+        upgradeInfrastructure(OwnedContentJournal.capacity(version));
+    }
     synchronized void upgradeInfrastructure(long capacity) {
         admit(); require(worker == null && scopeCount == 0, Reason.INVALID);
         for (final var a : allocations) if (a.infrastructure) {
@@ -913,8 +963,10 @@ final class OwnedContentLedger {
     synchronized Status status() { return new Status(this); }
     synchronized boolean batchFileWrites(Allocation allocation) {
         known(allocation);
-        return policyVersion>=OwnedContentJournal.CONFIG_SERVICE
-                && (allocation.kind==Kind.GENERIC_FILE || allocation.kind==Kind.INBOUND_QUARANTINE);
+        return archiveDisk(allocation.kind, policyVersion)
+                || policyVersion == OwnedContentJournal.CONFIG_SERVICE && allocation.kind == Kind.RAW_PAGE
+                || policyVersion >= OwnedContentJournal.CONFIG_SERVICE
+                    && (allocation.kind == Kind.GENERIC_FILE || allocation.kind == Kind.INBOUND_QUARANTINE);
     }
     synchronized Usage usage(Allocation allocation) { known(allocation); return new Usage(allocation); }
     private void known(Allocation allocation) {

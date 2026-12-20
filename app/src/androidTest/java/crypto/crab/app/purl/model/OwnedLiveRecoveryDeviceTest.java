@@ -32,12 +32,35 @@ public class OwnedLiveRecoveryDeviceTest {
     private static final long STORAGE_LIBRARY_POOL = 512L * 1024;
     private static final long SELECTED_POST_DESCRIPTION_MEMORY = ONE_MIB;
     private static final long ROUTE_MEMORY = 65536;
+    private static final long IDLE = OwnedContentJournal.capacity(OwnedContentJournal.ARCHIVE_SERVICE)
+            + STORAGE_LIBRARY_POOL + OWNED_CLIENT_BASE_MEMORY;
+    private static final long IDLE_WITH_SOURCE = IDLE + OwnedContentService.SOURCE_POOL_RESERVATION;
+
+    /** A previous send in this storage process can leave its one reusable source pool.
+     * Identify it from the committed idle journal independently of the status under test. */
+    private static long idleCharge(Context context) throws IOException {
+        final var current = context.getNoBackupFilesDir().toPath().resolve("owned-content-v1/current");
+        final var journal = OwnedContentJournal.decode(java.nio.file.Files.readAllBytes(current));
+        assertEquals(OwnedContentJournal.ARCHIVE_SERVICE, journal.version);
+        assertNull("No worker in idle journal", journal.state.worker);
+        boolean pooled = false;
+        for (var entry : journal.state.entries) {
+            if (entry.kind != OwnedContentLedger.Kind.TRANSFER_COPY.ordinal()) continue;
+            assertFalse("At most one idle source pool", pooled);
+            assertEquals(OwnedContentService.SOURCE_POOL_RESERVATION, entry.charged);
+            pooled = true;
+        }
+        return pooled ? IDLE_WITH_SOURCE : IDLE;
+    }
+
 
     @Test public void exactOverLimitRefusalLeavesOriginalClientReadyForNewReservation() throws Exception {
         final var context = disposableContext();
         try (final var client = new OwnedLibraryClient(context)) {
             assertTrue("Empty fixture catalog", client.list().isEmpty());
             assertEquals("No previous transfer worker", 0, transferPid(context));
+            final long idle = idleCharge(context);
+            assertEquals(idle, client.refresh().pending());
             final long source = client.begin(OwnedLibraryClient.Kind.OPAQUE, ONE_MIB + 1);
             try {
                 final byte[] frame = new byte[32768];
@@ -48,10 +71,23 @@ public class OwnedLiveRecoveryDeviceTest {
                 final var exact = client.finish(source);
                 assertEquals(ONE_MIB + 1, exact.length());
                 final var baseline = client.refresh();
+                assertEquals("Only the sealed source was added", idle + exact.length(), baseline.pending());
                 final var servers = SharingServerConfig.official();
 
-                final var rejected = assertThrows(OwnedLibraryClient.Refused.class, () ->
+                final var sequence = OwnedLibraryClient.class.getDeclaredField("sequence");
+                sequence.setAccessible(true);
+                final long before = sequence.getLong(client);
+                final var local = assertThrows(IOException.class, () ->
                         client.reserveLive(null, exact, "shared-file.bin", false, false, servers, ONE_MIB));
+                assertEquals(IOException.class, local.getClass());
+                assertEquals("Rejected before IPC", before, sequence.getLong(client));
+                assertEquals(0, transferPid(context));
+                assertEquals(baseline, client.refresh());
+
+                final long next = sequence.getLong(client) + 1;
+                final var rejected = assertThrows(OwnedLibraryClient.Refused.class,
+                        () -> submitOverLimitSource(client, exact, servers));
+                assertEquals("Storage answered the original request", next, sequence.getLong(client));
                 assertEquals("Original storage payload limit", 2L + OwnedContentLedger.Reason.LIMIT.ordinal(), rejected.code);
                 assertEquals("No original transfer worker was admitted", 0, transferPid(context));
                 assertEquals("No extra reservation or tombstone remains", baseline, client.refresh());
@@ -63,19 +99,48 @@ public class OwnedLiveRecoveryDeviceTest {
                 assertTerminalFailure(terminal);
                 client.finishLive();
                 awaitProcessAbsence(pid);
-                assertEquals("Only the storage-owned source pool remains charged",
-                        baseline.pending() + OwnedContentService.SOURCE_POOL_RESERVATION, client.refresh().pending());
+                assertEquals("Exactly one process-owned source pool", IDLE_WITH_SOURCE, idleCharge(context));
+                assertEquals("Only idle resources and the sealed file remain charged",
+                        IDLE_WITH_SOURCE + exact.length(), client.refresh().pending());
             } finally {
                 client.discard(source);
             }
+            assertEquals("Discard released the entire sealed file", IDLE_WITH_SOURCE, client.refresh().pending());
         }
+    }
+
+    /** Exercise the independent service guard with the real client's token, sequence and
+     * response decoder. The request names the exact sealed file and a smaller file limit. */
+    private static void submitOverLimitSource(OwnedLibraryClient client, OwnedLibraryClient.Item item,
+                                              SharingServerConfig servers) throws Throwable {
+        final var body = Class.forName(OwnedLibraryClient.class.getName() + "$Body");
+        final var rpc = OwnedLibraryClient.class.getDeclaredMethod("rpc", body);
+        rpc.setAccessible(true);
+        final var request = java.lang.reflect.Proxy.newProxyInstance(body.getClassLoader(), new Class<?>[]{body},
+                (proxy, method, args) -> {
+                    assertEquals("write", method.getName());
+                    final var out = (java.io.DataOutputStream) args[0];
+                    out.writeInt(OwnedContentService.LIVE_RESERVE);
+                    out.writeByte(2); // Generic file send
+                    out.writeBoolean(false);
+                    out.writeLong(ONE_MIB);
+                    out.writeUTF(servers.mailboxUrl());
+                    out.writeUTF(servers.fileRelay().host());
+                    out.writeUTF(Integer.toString(servers.fileRelay().port()));
+                    out.writeLong(item.id());
+                    out.writeLong(item.length());
+                    out.write(item.digest());
+                    out.writeUTF("shared-file.bin");
+                    return null;
+                });
+        try { rpc.invoke(client, request); }
+        catch (java.lang.reflect.InvocationTargetException failure) { throw failure.getCause(); }
     }
 
     @Test public void registeredWorkerExitAllowsFreshClientAfterOriginalRetirement() throws Exception {
         final var context = disposableContext();
         final int mainPid = Process.myPid();
         final long storagePid;
-        final long idlePendingWithSourcePool;
         final OwnedLibraryClient.Item kept;
 
         try (final var client = new OwnedLibraryClient(context)) {
@@ -91,9 +156,7 @@ public class OwnedLiveRecoveryDeviceTest {
             assertEquals(kept.id(), client.keep(firstReview));
             client.invalidate(firstReview);
             final var idle = client.refresh();
-            assertEquals("Journal, storage pool and one client base remain charged",
-                    OwnedContentJournal.capacity(OwnedContentJournal.CONFIG_SERVICE) + STORAGE_LIBRARY_POOL + OWNED_CLIENT_BASE_MEMORY,
-                    idle.pending());
+            assertEquals("Idle client and process-owned pools", idleCharge(context), idle.pending());
             assertEquals("Only the exact kept item is charged as kept", kept.length(), idle.kept());
 
             final var review = client.review(kept, 2);
@@ -104,8 +167,7 @@ public class OwnedLiveRecoveryDeviceTest {
             final var reservation = client.reserveLive(review, false, SharingServerConfig.official());
             final int pid = registeredWorker(context, client, reservation);
             storagePid = client.storagePid();
-            idlePendingWithSourcePool = idle.pending() + OwnedContentService.SOURCE_POOL_RESERVATION;
-            final long reviewedPendingWithSourcePool = baseline.pending() + OwnedContentService.SOURCE_POOL_RESERVATION;
+            final long reviewedPendingWithSourcePool = IDLE_WITH_SOURCE + SELECTED_POST_DESCRIPTION_MEMORY;
             final long pendingWithTransfer = reviewedPendingWithSourcePool + ROUTE_MEMORY
                     + LiveFilePolicy.WORKING_BYTES + 2 * kept.length();
 
@@ -143,7 +205,7 @@ public class OwnedLiveRecoveryDeviceTest {
             assertEquals("The storage process was not reset", storagePid, next.storagePid());
             final var status = next.refresh();
             assertFalse("Retired original transfer does not block Library", status.recoveryBlocked());
-            assertEquals("Only the idle binding and storage source pool remain charged", idlePendingWithSourcePool, status.pending());
+            assertEquals("Only the idle binding and storage source pool remain charged", IDLE_WITH_SOURCE, status.pending());
             assertEquals("The exact kept bytes remain charged as kept", kept.length(), status.kept());
             assertEquals("No transfer cleanup is outstanding", 0, status.tombstones());
             final var listed = next.list();

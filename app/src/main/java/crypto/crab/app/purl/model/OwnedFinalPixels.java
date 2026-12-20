@@ -194,13 +194,41 @@ final class OwnedFinalPixels {
         @Override public void close() throws IOException {
             if(Thread.currentThread()!=thread) throw new IllegalStateException("Final plane owner thread changed");
             if(planeGone && workspaceGone) return;
+            Throwable failure=null;
+            boolean planeDiscarded=false,workspaceDiscarded=false;
             // Make both cleanup obligations visible before the first physical removal attempt.
-            if(!planeGone) store.discard(plane);
-            if(!workspaceGone) store.discard(workspace);
+            if(!planeGone){
+                try{store.discard(plane);planeDiscarded=true;}
+                catch(RuntimeException|Error error){failure=error;}
+            }
+            if(!workspaceGone){
+                try{store.discard(workspace);workspaceDiscarded=true;}
+                catch(RuntimeException|Error error){failure=combine(failure,error);}
+            }
             if(argb!=null) { Arrays.fill(argb,(byte)0);argb=null; }
-            planeActor.close();sourceActor.close();if(workspaceActor!=null)workspaceActor.close();
-            if(!planeGone) { store.cleanup(plane);planeGone=true; }
-            if(!workspaceGone) { store.cleanup(workspace);workspaceGone=true; }
+            try{planeActor.close();}catch(RuntimeException|Error error){failure=combine(failure,error);}
+            try{sourceActor.close();}catch(RuntimeException|Error error){failure=combine(failure,error);}
+            if(workspaceActor!=null){
+                try{workspaceActor.close();}catch(RuntimeException|Error error){failure=combine(failure,error);}
+            }
+            if(!planeGone && planeDiscarded) {
+                try{store.cleanup(plane);planeGone=true;}
+                catch(IOException|RuntimeException|Error error){failure=combine(failure,error);}
+            }
+            if(!workspaceGone && workspaceDiscarded) {
+                try{store.cleanup(workspace);workspaceGone=true;}
+                catch(IOException|RuntimeException|Error error){failure=combine(failure,error);}
+            }
+            if(failure!=null)rethrow(failure);
+        }
+        private static Throwable combine(Throwable first,Throwable next) {
+            if(first==null)return next;if(first!=next)first.addSuppressed(next);return first;
+        }
+        private static void rethrow(Throwable failure) throws IOException {
+            if(failure instanceof IOException io)throw io;
+            if(failure instanceof RuntimeException runtime)throw runtime;
+            if(failure instanceof Error error)throw error;
+            throw new IOException("Final plane closure failed",failure);
         }
     }
 }

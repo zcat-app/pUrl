@@ -55,7 +55,7 @@ Mulch, Cromite and OEM Chromium builds), `WebViewExportActivity` selects
 `ArchiveContentCapture` backed by the non-exported same-UID
 `ArchiveOutputProvider` (`content://` URI opened `"wt"` via
 `ProxyFileDescriptorCallback`), avoiding Chromium 151's `O_NOFOLLOW` rejection
-of `/proc/self/fd` pathnames while preserving the same 16 MiB cap and writer
+of `/proc/self/fd` pathnames while preserving the frozen archive limit and writer
 retirement barriers. Earlier Chromium versions continue using
 `ArchiveNativeCapture`.
 The approved minimum is now Android11/API30. The primitive configures its
@@ -65,7 +65,7 @@ The Activity now captures and parses bounded bytes before opening the save picke
 retains only a sealed one-use receipt across recreation, and copies those bytes
 on its result. Import and export staging share the finite ownership registry;
 content exports publish the original immutable file only after transfer readers
-close. The ordinary Direct/scripts-off capture/rotation/provider/export/offline-reopen
+close. In the earlier P-053 checks, the Direct/scripts-off capture/rotation/provider/export/offline-reopen
 case and the full15-method ordinary archive-transfer/lifecycle class passed on
 API30/x86_64/4KiB/WebView83. Held-callback failures are controlled fixtures. The
 four-method actual native small/overflow/cancel/late-claim primitive trial also
@@ -73,9 +73,9 @@ passed on that cell with original descriptor/writer retirement and normal cleanu
 Shared capture now admits an I2P viewer only with its exact current renderer/native
 lease/route; these checks repeat at native dispatch. The opt-in ordinary
 `--i2p-archive` profile historically passed both real-network methods on that API30
-cell. Current-source revalidation now passes both methods: real-page capture of
+cell. P-053 revalidation covered real-page capture of
 98362 bytes, recreation/background retirement, sealed export and exact offline
-reopening; and a separate144-byte local parent launching one real I2P child after
+reopening, plus a separate 144-byte local parent launching one real I2P child after
 original renderer/reader retirement, full Stop and explicit same-byte recovery.
 The captured MHT is not the child method's parent fixture. Earlier failed child
 attempts remain recorded in [scoped evidence](verification/P-053-i2p-archive.md).
@@ -256,17 +256,17 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | Visit: link field, route controls and Open | `VisitActivity` |
 | "pURL": Original URL + Edited URL + Control Panel (TOR status, DETAIL / PREVIEW / SHARE) over the parameter rows | `PurlActivity` |
 | "Preview": URL bar, fixed route, Direct network checks / Tor stage, main-page state, Network details, Load/Retry/Cancel/Close, request count, `Advanced ▾`, Status line, WebView | `WebActivity` |
-| Preview "+" menu: ADD TO ADDRESS BOOK / DOWNLOAD MHT ARCHIVE / CLOSE | `WebViewExportActivity.createSaveDialog` |
+| Viewer Save sheet — Add to Address Book / Download MHT archive / Extract selected content / Close | `WebViewExportActivity.createSaveDialog` |
 | Advanced panel: Enable Debug, STEP / DROP / RUN / RELOAD, Console Log, Request + Response info | `WebActivity.setAdvancedLayout` |
 | "Address Book": topic filter chips ("All" + topics) over the record list, "+" to add | `AddressBookActivity` |
 | "Add Address" / edit: Name*, Topic, URL*, Description, SAVE (+ visit / clipboard / remove when editing) | `AddressBookDetailActivity` |
 | "Bookmark transfer": Import / Export all, counts, selected new rows and Apply | `BookmarkTransferActivity` |
 | "Private library": import/selection/review, Keep/Delete, explicit Send live/Receive live, code/offer/Cancel and opaque warned Save | `PrivateLibraryActivity` |
-| "Sharing servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
+| "Transfer servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
 | "I2P trusted names": local names, Add / Replace / Delete / Clear address list and exact confirmations | `I2pNamesActivity` |
 | "Mixnet Settings": saved Entry and Exit choices | `NymMixnetSettingsActivity` |
 | Nym viewer: eligible Connect and open or separate Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
-| "Settings": Connection/App landing; focused Browsing, Appearance and Screen protection pages; Language and Help menu sheets; Sharing servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation` |
+| "Settings": Connection, Size limits and App groups, Web archive limit and File transfer limit editors, focused Browsing, Appearance and Screen protection pages, Language and Help menu sheets, Transfer servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation`, `SizeLimitSettings` |
 
 The Home Menu’s offline-page command opens `WebActivity` in import mode, showing an
 upload drop-zone. Archive export goes through the system file picker (Download
@@ -274,6 +274,32 @@ by default) with the auto-generated name
 `website-<host>-v_<dd-MM-yyyy_HH-mm-ss>.mht`, and the success dialog reports the app-private copy
 under `Android/data/crypto.crab.app.purl/files/SavedWebArchives/`. A dropped or failed adapter request returns a localized plain-text error with
 HTTP status 502 and `Cache-Control: no-store`; it is not a site response.
+
+On an eligible loaded page, **Extract selected content** uses the bounded native archive
+collector to prepare a temporary, app-private snapshot. The Library composer reads
+only the sealed snapshot. It starts with no selection and no inferred attribution.
+This action skips the document picker and the SavedWebArchives export directory.
+The existing preview, Keep and Send decisions remain separate.
+Save belongs to the displayed renderer, address and capture generation. A same-origin
+history update on a Direct, Tor or I2P document can change its Save address
+without changing network or reload authority. During loading, an inline
+`replaceState` can advance `getUrl()` before the original history callback.
+For a non-reload callback on these routes, `ViewerPageState.originalEntry`
+can record the current request token if navigation is in progress, the response
+has been observed, the callback matches both the request and `getOriginalUrl()`,
+and the displayed URL has the same scheme, host and port. The rewritten URL
+still needs its own matching displayed history callback and finish. Errors,
+replacement and route checks retain their existing effect. Nym keeps its exact
+address check. Observed address changes retire both unsealed Save actions,
+even on a round trip. A bookmark-only sheet may survive the same address
+loading without gaining capture actions.
+The single-use Library handoff requires the original live storage binding at
+preparation, offer, claim and display. A recoverable late Preview or Edit failure
+restores the charged selection from the same sealed source without recapture.
+Native size, selectable text, page item count (including omissions) and structural
+refusals use the existing failure dialogs. Library status 8 and local or aggregate
+memory reservation limits use processing-limit feedback. Malformed input (7)
+and storage capacity (5 outside memory reservation) retain separate notices.
 
 ## Browsing stack — three-level inheritance
 
@@ -458,7 +484,8 @@ establish DNS/Safe Browsing containment.
   process-wide cancellable worker copies, classifies and indexes imports off main,
   with no queue and no additional worker for a blocked provider. Both file and
   content imports become immutable owned cache snapshots; originals are untouched.
-  Copying is limited to 16 MiB. `ArchiveDocument` accepts supported standalone HTML
+  Copying uses the Web archive limit frozen for the operation (S2 and S6).
+  `ArchiveDocument` accepts supported standalone HTML
   or flat MHT based on bytes, with bounded MIME structure and decoded HTML. The
   first MIME part must be HTML, and any explicit root must name that part, matching
   the measured WebView renderer. Unsupported/ambiguous format rejects the import;
@@ -482,16 +509,10 @@ establish DNS/Safe Browsing containment.
   actual stream-finally release. Cancelled/untaken preparation is reclaimed by the
   same cleanup owner. This ownership API is covered by JVM tests; capture/picker
   integration and production I2P archive enablement remain unfinished.
-  The registry also supports an optional, separately locked export namespace
-  under private SavedWebArchives, sharing the same16 reservations and fixed
-  preparation/cleanup workers with cache imports. It can publish a sealed file
-  to that namespace's fixed parent only after original transfer leases clean up.
-  The session blocks new admissions during an atomic move of the same inode;
-  existing destination files are refused. Temporary abandonment cleanup never
-  scans the parent saved files. Application bootstrap and the Activity flow have
-  not yet selected this export namespace; current production export still follows
-  the older path below. Host filesystem regressions do not establish Android
-  external-filesystem or I2P/picker lifecycle support.
+  The registry uses a separately locked export namespace under private
+  SavedWebArchives. A sealed file may move to that namespace's fixed parent
+  only after the original transfer leases retire. Existing destinations are
+  refused. Temporary cleanup never scans the parent's saved files.
   Provider I/O cancellation remains best effort. Export retains the existing
   30-second WebView capture wait and private SavedWebArchives copy after successful
   content destination copy/close; file exports keep only the chosen destination.
@@ -1285,8 +1306,8 @@ pixel adapter is not admitted. Original incoming CONTROL preparation claims its
 direction-bound native Receive workspace and one-use reverse witness. The storage
 inlet adds98,304 fixed bytes before its frames/producers, for2,310,856 initial
 charged bytes including control and metadata. ACCEPT durably reserves payload L
-plus2W+1024N, with32KiB chunks, N=ceil(L/32768) and W=32768N; maximum16MiB input
-charges53,166,792 bytes. These reservations are within the shared pending cap.
+plus2W+1024N, with32KiB chunks, N=ceil(L/32768) and W=32768N. In that earlier
+profile the maximum 16 MiB input charged 53,166,792 bytes within its pending cap.
 
 Only the exact original Binder/PID/UID/job/incarnation/op/generation can use the
 private inlet. Its finite local attempt allowance precedes Parcel/header/IPC and
@@ -1353,19 +1374,19 @@ P-053's provisional Library rows append Offline snapshot and a separately declar
 Web/Onion/I2P or Unknown source for Raw pages. `LibrarySourceProjection` retains
 only a bounded enum/status map bound to exact item id/kind/length/digest; it has
 no URL, durable index, historical settings or routing authority. The original
-Library worker reads verified bytes and uses the same `ArchiveDocument` parser
-as Raw preview, one item at a time. Exact Keep may seed its existing parsed enum.
-A128KiB original UI-memory reservation covers at most128 old/new metadata entries;
-each new parse keeps the existing conservative8MiB+5*length/64MiB admission.
+Library worker requests one item at a time. Exact Keep may seed its existing
+parsed enum. A 128 KiB UI-memory reservation covers at most 128 old/new metadata
+entries. The legacy whole-array path reserved 8 MiB plus five times the input
+length under the 64 MiB cap. The v13 candidate uses the streamed label path in S3.
 Known optional capacity refusal or parse failure displays Source unavailable,
 distinct from successfully parsed Unknown. Storage/integrity/cleanup failures
 remain refusals. Only explicit Reload retries unavailable entries; cancellation
 refreshes metadata without new payload reads. Original reservations close after
 actual resources retire, before the original client closes. Selected-post
-attribution stays inert. Cold-list/locale/recreation/Reload and the complete13-case
-Library class pass on API30/x86_64/4KiB/WebView83. Broader source-label adverse,
+attribution stays inert. In the P-053 checks, cold-list/locale/recreation/Reload
+and the complete 13-case Library class passed on API30/x86_64/4KiB/WebView83. Broader source-label adverse,
 other-provider and full adjacent acceptance remain open. The same13-method class
-also passes on API36/x86_64/4KiB/WebView133 with the same ordinary APKs; this is
+also passed on API36/x86_64/4KiB/WebView133 with the same ordinary APKs; this is
 Library evidence, not an original-I2P TLS/debugger/DNS composition claim.
 
 `AndroidOwnedRasterWorker` and isolated `OwnedRasterService` exchange bounded copied
@@ -1436,6 +1457,192 @@ optional scanning has only a narrow interface, with no production provider.
 P-047 remains deferred; live delivery is integrated separately under P-051.
 See [SPEC D-4](SPEC.md#d-4-owned-private-content-and-explicit-local-library) and
 [P-048](plan/tickets/P-048-selected-post-and-library.md) for completion/review status.
+
+### Archive storage profiles (S1)
+
+The local A13 candidate is undergoing qualification. The following sections
+describe its implementation. Earlier device and isolated-profile results retain
+their original scope. Qualification, release and public integration remain open.
+
+`ArchiveLimits.current()` selects journal v13 and a 64 MiB default for new
+archives. An explicit Web archive limit choice in Settings can raise new intake
+to 128 MiB (S6). Both choices use the same journal and support up to 256 MiB
+across 128 kept items. Selected-post packages retain their 16 MiB cap.
+No preference, Binder request, incoming filename or journal selects the v14
+quota experiment.
+
+| Journal | New Raw reservation | Kept Raw format ceiling | Kept quota |
+|---|---:|---:|---:|
+| v12 legacy | 16 MiB | 16 MiB | 256 MiB |
+| v13 A13 candidate | 64 or 128 MiB | 128 MiB | 256 MiB |
+| v14 quota experiment | 128 MiB | 128 MiB | 512 MiB |
+
+In v12, Raw writers share the existing generic file write batching mechanism.
+A durable intent covers at most 1 MiB across successive 32 KiB source frames.
+The writer checks the original scope before each physical write. Closing settles
+the exact tail count before sealing. An interrupted batch keeps the full
+reservation charged until recovery verifies retirement and cleanup. The v12
+journal format, 16 MiB item limit, 64 MiB pending budget and capture deadlines
+remain unchanged. Earlier journal versions keep per-write Raw checkpoints.
+
+v13 and v14 keep a separate 256 MiB temporary disk budget for Raw pages and
+private archive stages within the existing overall ledger. Two 128 MiB copies
+can overlap. Retire a copy stage before creating another full resource file.
+The ordinary 64 MiB pending budget still covers other ordinary work, including
+the journal and UI memory. A temporary archive has no library publication or
+transfer authority. Space checks include outstanding file writes and 32 MiB of
+headroom. Each batch reserves its maximum before physical writes, checkpoints
+at most 1 MiB at a time and settles the actual final count before sealing.
+An interrupted write retains its charge until recovery proves retirement and
+removes the incomplete file. A successful space check cannot guarantee a write.
+
+Use disposable stores for migration tests. A fresh candidate store starts at
+v13. Opening an existing v12 store validates the current generation and original
+files, records the recovered owner under v12 and retires hidden work before
+committing v13. Recovery uses only the committed generation after interruption.
+Once v13 is committed, a v12 writer must refuse OPEN, even if every item is
+small. Lowering the Web archive limit does not downgrade the journal. Never
+promote an orphan next generation, edit the version bytes or remove kept items
+to make a downgrade work. Reopen with the matching writer or restore a separate,
+complete pre-migration clone for comparison.
+
+`ArchiveStorageFixture` is part of the opt-in recovery package. It publishes
+synthetic storage receipts solely to test durability and cannot establish parser,
+viewer or transfer support. The legacy whole-array helpers retain their own
+bounds. Candidate browser and Library paths use streaming as described below.
+
+### Browser archive streaming (S2)
+
+Save MHT and browser import each freeze the current 64 or 128 MiB allowance
+for that operation. The large-archive instrumentation wrapper delegates capture
+to WebView and cannot supply an alternative limit.
+The 30-second capture deadlines and both native destinations remain in place.
+A pipe collector or proxy descriptor writer counts and hashes accepted bytes.
+The collector waits for the original callback and writer retirement before
+returning a receipt. Import and export also count and hash bytes, including
+unknown-length inputs. Export uses the sealed document's length and digest.
+A successful provider close confirms the write contract without making a claim
+about later changes at an external destination.
+
+`ArchiveDocument` hashes the encoded stream through EOF, including MIME
+read-ahead and trailing bytes. File admission checks the expected count and
+SHA-256. A separate adoption check verifies the stage before publication.
+Browser display uses the original file. The link index uses the bounded first
+HTML part. Browser import and new Raw validation check every decoded MIME
+body, including bodies omitted from a derived resource file. Structural
+limits still apply, including 256 parts and 2 MiB of root HTML.
+
+Streaming validation, browser import and resource storage decode
+quoted-printable with the same lookahead across input and MIME buffer boundaries.
+A doubled equals followed by CRLF emits one equals and consumes that line ending.
+Pending whitespace has a separate 2 MiB bound. Validation counts blanks without
+retaining them. The earlier receipt counter and MIME4J materialization
+remain in use for legacy callers. Legacy Raw responses carry a charset only
+for HTML. New resource metadata retains declared charsets for
+other types. New resource validation and storage reject non-root Content-Base
+even for omitted parts. Browser admission keeps its existing non-root rule.
+
+The streaming resource API writes selected resource types to one caller-owned
+sink. It returns offsets and lengths, identity metadata for omitted parts and
+SHA-256 hashes for consecutive 32 KiB chunks. The caller owns closure and must
+discard failed output. Library rendering verifies the original receipt as
+described under S3. Extraction remains subject to its own bounds.
+
+`ArchiveDiskBudget` limits concurrent browser stages and retained snapshots
+to 256 MiB across owner registries in the process. Preparation reserves the
+full allowance before writing. Adoption reduces the charge to the sealed
+length. Cancellation alone releases nothing. A charge leaves the budget
+after cleanup or publication to the chosen retained destination. The free-space
+check includes other outstanding writers and a 16 MiB margin. Available space
+can still change after reservation.
+
+Direct extraction reserves a Raw writer against the Library's 256 MiB temporary
+disk budget and 128 KiB of workspace under the ordinary 64 MiB budget before
+starting the native producer. The existing archive worker collects the pipe
+or waits for the proxy descriptor writer. Both feed a single 32 KiB block in
+`ArchiveHandoff`. The Library worker copies a full block or the final tail into
+its own 32 KiB buffer and writes through its thread-affine client outside
+the handoff lock. A full producer block waits for that consumer. No extra
+archive file, archive-sized array or additional worker is created.
+
+Cancellation and write failures fence new data and wake blocked writers.
+The consumer waits through interruption for the original collector's callback
+and descriptor retirement. It scrubs and detaches the buffers before releasing
+the workspace. An unproved retirement or blocked Library write retains the
+reservation. The consumer verifies receipt length and SHA-256 against its
+stream and the sealed Library original before review. No document picker or
+user-visible export participates. Only the original Library decision can
+authorize review or Keep. `DirectExtractionDeadline` allows 30 seconds through
+the verified capture receipt, followed by 60 seconds for local preparation.
+
+### Library Raw streaming (S3)
+
+The v13 candidate uses streaming for all new Raw inputs, including pages
+within the legacy 16 MiB limit. New Library imports count against the
+captured input allowance. Review and listing use the stored format ceiling,
+so lowering intake to 64 MiB leaves a previously kept 128 MiB original
+readable. Keep publishes only the original.
+
+In storage, `OwnedRawPage` preflights the original with `VerifiedReader`, then
+authenticates each chunk while walking the MIME structure. The receipt requires
+actual EOF, length, digest, identity and physical close. A cold label reserves
+8 MiB of working memory, including verification buffers, and returns only a
+category after cleanup. The request names the exact kept identity. A refused
+workspace reservation or unsupported format can yield an unavailable category
+for that item alone. Integrity, cancellation and failed closure remain errors.
+A refused actor acquisition releases its unused workspace. Neither review nor
+listing requires a DOM.
+
+The first archive journal checkpoint marks previously published Raw items from
+v12 and earlier with `LEGACY_RAW`. Only sealed, published Raw originals within
+16 MiB can carry it. Their streamed validation and display preserve the original
+MIME decoding and header acceptance, including quoted-printable data and
+non-root Content-Base. That header grants no resource base. New admissions
+use the archive profile rules regardless of size. Migration keeps the same
+original identity, digest and quota charge.
+
+Display repeats verification against the reviewed decision and reserves 24 MiB
+in storage and 24 MiB of renderer memory in the main process. These are working
+reservations under the 64 MiB ordinary aggregate, not a measurement of Chromium
+memory. The derived file reserves at most the original length under the separate
+256 MiB temporary budget. One pending 128 MiB original and one 128 MiB file
+can coexist. The writer seals and closes before serving anything. Only storage
+holds the journaled temporary allocation and positioned reader. The file has no
+client allocation ID, Keep, transfer or independent recovery path.
+
+The existing ordered Library protocol carries a bounded index in 32 KiB blocks,
+including up to 2 MiB of original root HTML, resource offsets, omitted aliases
+and SHA-256 hashes. The client checks the original digest and length, reconstructs
+native Links locally and rejects ambiguous aliases even across skipped parts.
+Resource reads require the exact active decision. The owner checks file identity
+before and after each positioned frame, fills short reads and verifies the whole
+frame before returning bytes. The client verifies the frame again before using
+the requested slice. Each of at most 32 streams can hold one cached frame and
+one pending request. Cumulative grants remain limited to twice the input size
+per renderer. A single worker serializes physical reads to preserve the original
+thread-affine IPC and descriptor ownership. Its bounded queue also accommodates
+the lifecycle command. Failed index transfer clears the partial metadata buffer.
+For relative resource requests the renderer checks the exact synthetic HTTPS
+authority before restoring the original origin. The 2,048-character limit
+applies to the restored URL. Only the bounded host substitution may extend the
+intermediate address.
+
+Before destroying a WebView, revoke its generation and wake all blocked streams
+without waiting for a worker or storage call. Old callbacks cannot publish into
+another generation. The completion of a cancelled future does not imply physical
+retirement. Actual descriptor closure and cleanup run on the same serialized
+owner after the last in-flight read and after WebView destruction. A native
+online child must wait for the storage worker to acknowledge `RAW_DRAIN` for
+the same reviewed decision. Pause, replacement or a lost owner invalidates a
+pending launch. Recreation and explicit local return reuse the sealed page with
+fresh grants. The next frame reopens its reader under the original decision.
+Back, Delete and transfer preparation retire the derived store.
+
+A refused Binder transaction invalidates the session even if the endpoint
+still responds to liveness checks. This fences the renderer before or after
+readiness without releasing charges on the strength of the failed call.
+After owner loss, the existing journal and UI renderer retirement requirements
+still govern cleanup. Neither a pending decision nor the derived file is restored.
 
 ## Localization
 
@@ -1544,8 +1751,9 @@ provider is reopened and no complete-file UI/native array is required. A private
 SOURCE_VERIFY step consumes at most1MiB, and native Source.Verify steps precede
 the protocol. Ordinary final digest/close/actor retirement remains necessary.
 
-Journal v12 separates ordinary64 MiB pending accounting from an8 GiB total including
-transfer staging, conservative copy/IPC charges and128 MiB working admission.
+Journal v13 retains v12's separation of ordinary 64 MiB pending accounting
+from an 8 GiB total including transfer staging, conservative copy/IPC charges
+and 128 MiB working admission.
 Earlier journal versions preserve their original limits during recovery. Java
 source/control/Tor metadata has a64 MiB cumulative allowance within the128 MiB
 native working owner. At most2048 controls precharged4 KiB each, plus one native
@@ -1553,7 +1761,8 @@ retirement command, cover the maximum two-hour operation at4-second observations
 These logical budgets do not allocate corresponding full-file or heap arrays.
 Sender and receiver retain direction-specific finite relay-wire budgets derived
 only from the consumed original workspace and small opposite-direction controls.
-Archive/package decoding and library Keep retain16 MiB bounds.
+The v13 Raw limits follow S1–S3 and S5. Selected posts retain the 16 MiB
+per-item limit for decoding and Keep.
 
 Receive presents the authenticated but unverified display-safe filename/size as an
 inert offer and requires Receive or Decline. Cancel uses an immediate one-way
@@ -1593,11 +1802,11 @@ length/digest/ACK/socket-retirement results are retained. It adds no product lis
 or diagnostic source overlay. Cross-builds and earlier component approvals retain
 their own scope and do not establish all-device/runtime support.
 
-`SelectedPostSource` is the bounded structural extractor used by private-library
-selection. Its explicit `ArchiveDocument` path refuses ambiguous saved part bases;
-ordinary B-4 parsing keeps its existing policy. Structural extraction grants no
-platform decode/publication authority by itself: the owned raster and immutable
-review layers above supply those separate gates.
+`SelectedPostSource` restores the storage-produced selection index for v13
+and reads spooled rasters on demand. Unsupported media count toward the
+512-entry limit even when omitted. Selection refuses ambiguous saved part
+bases. The owned raster and immutable review layers retain separate authority
+over decode and publication.
 
 P-051 Receive carries the original UI Connect elapsedRealtime deadline into native
 `ConnectBefore`. Its original watch uses local CLOCK_BOOTTIME (including suspend),
@@ -1608,6 +1817,110 @@ for code-allocation, inactivity and offer limits, with fail-closed clock errors.
 Both existing watches recheck within50ms of active CPU scheduling.
 Native Cancel arbitrates with actual retired success under the original owner lock;
 expiry cannot invalidate its already-retired local receipt.
+
+### Size limits and admission feedback (S6)
+
+Settings owns both editors. The Library shortcut shares `FileLimitEditor`
+and `LiveFileSettings` with Settings. Transfer servers edits only the saved
+server pair. Settings loads limits and serializes writes off the main thread.
+Back or Cancel discards a draft. Recreation restores an unsaved draft or
+checks the result of an already submitted write without replaying it.
+
+The Web archive limit and File transfer limit are independent. The latter
+defaults to 128 MiB and accepts 1–2047 MiB. `ArchiveLimitSettings` reads
+`archive-limit-v1` in private files. A missing record defaults to 64 MiB.
+The only valid records are ASCII `64\n` and `128\n`.
+The main process saves through `AtomicFile` and
+checks the committed value. Readers open the committed file directly so
+another process cannot disturb a pending replacement. An unreadable record
+blocks new archive intake until the user saves a limit. The record grants
+no authority to change journal version or stored-content support.
+
+The browser import label refreshes on resume and is advisory. Save and Import
+freeze a fresh snapshot on the preparation worker before creating a stage,
+opening a provider or invoking native capture. Direct extraction and Library
+import freeze theirs on the Library worker before reserving Raw storage.
+The service independently checks the Raw request against its own snapshot.
+Later changes do not resize a reservation, an active connection or a kept
+item. Browser staging distinguishes the temporary budget, free disk space,
+busy workers and unavailable storage. Typed Library refusals distinguish
+space, policy and failed retirement without interpreting exception text.
+An unproved cleanup retains the original ownership and accounting rules.
+
+### Wormhole streaming admission and policy (S5)
+
+Storage profiles and kept-content limits follow S1–S3 above. Preview receive
+uses the Web archive limit selected under S6 together with the independent
+File transfer limit. File only uses the File transfer limit alone.
+
+At Start or Connect, `PrivateLibrarySession` freezes an `ArchiveLimits.Transfer`
+from the reviewed File limit, receive mode and archive allowance.
+`OwnedLibraryClient` checks requests against that snapshot and sends the File
+limit in bytes. For v13 preview receive only, the private
+`LIVE_RESERVE` request includes a second long, the reviewed effective receive
+capacity, before the server fields. `OwnedContentService` reads its own
+`ArchiveLimitSettings.snapshot(context)`, computes capacity again and rejects
+a mismatch before claiming the live owner. The extra field can only veto the
+operation. Legacy v12, sends and File only retain the original request layout
+and use the store's `admissionLimits()`.
+`OwnedTransferService` checks the receiver deadline against the general
+two-hour maximum without receiving the profile object.
+
+Before reservation and code creation, sends must fit the File limit.
+Reviewed Raw pages must also fit the profile's stored format ceiling
+(16 MiB in v12, 128 MiB in v13), so lowering intake alone does not exclude
+larger kept pages. Selected-post v1 packages remain limited to 16 MiB.
+`matchesSendStart` compares the persisted File limit and supported ceiling.
+For receives, `matchesStart` also compares effective capacity. A changed
+File limit or effective preview limit blocks the pending start. On refusal the
+worker supplies the latest readings to the same setup screen, clears consent
+and the deadline, and invalidates the old review. The user must confirm again.
+Unreadable archive settings disable preview review while File only remains
+available with a readable File limit. Nothing reconnects automatically.
+
+Preview capacity is `min(fileBytes, inputBytes)`. File-only receive uses
+`fileBytes` without parsing, preview or Keep. The UI (`decideLive`) and
+storage (`OwnedInboundStorageEndpoint` at `STORAGE_ACCEPT`) independently
+reject oversized offers before payload acceptance or ACK.
+`OwnedIncomingAdmission` also refuses an oversized receipt as `REFUSED` (-2).
+
+Connect sets the absolute receiver deadline before offer size is known.
+File-only receive or preview capacity above 16 MiB allows two hours.
+Other preview receives allow five minutes. At code creation, native Go
+(`send_operation.go`) selects five minutes for payloads through 16 MiB
+and two hours above that size. Java checks the remaining sender window
+against the corresponding `LiveFilePolicy.sendSessionMillis` ceiling.
+The offer decision and idle I/O each allow at most 60 seconds within
+the absolute deadline.
+
+After transport retirement and local verification of physical length,
+SHA-256, EOF and close, `OwnedIncomingAdmission` coordinates classification
+and typed copying. `ReceivedContentClassifier` streams archive data and
+uses a constant-memory MIME `HeaderScanner`. It still reads an entire
+`PURLPOST` package into one array after checking the 16 MiB cap. In preview
+mode, malformed specialized candidates return `REFUSED` (-2) without opaque
+fallback. `OwnedContentStore` reserves 128 KiB of copy workspace
+(`COPY_WORKSPACE_BYTES`) and the payload length for the target, checking
+free space while quarantine still exists.
+
+Binder cancellation uses the out-of-band `LIVE_REVOKE_TRANSACTION`.
+Stream reads and copies check cancellation in frames of at most 32 KiB.
+The header scanner also checks every 4096 bytes. Frame polling does not
+extend into selected-post codec validation. If the final check observes
+cancellation, admission discards the allocation. Publication is a separate
+step after that check. Transport expiry after retirement cannot cancel
+local admission.
+
+`OwnedTransferService` writes total and offer expiry before publishing
+volatile `liveOffer`, clears the offer before receive or decline and reads
+the reference once per status snapshot to avoid dereferencing a cleared
+offer. In `PrivateLibrarySession`, `decideLive` restores the absolute
+deadline on Accept or records `DECLINED` on Decline. Both paths clear the
+offer before publishing the decision. When `decisionPending` is true,
+the poll worker does not overwrite `liveOffer` or `liveDeadline` with
+returned values. Accept can interleave with that snapshot. Once the worker consumes Accept, its own
+`offerAccepted` flag restores the absolute deadline and keeps the offer
+cleared on subsequent polls.
 
 ## Selectable skins (P-054) presentation notes
 

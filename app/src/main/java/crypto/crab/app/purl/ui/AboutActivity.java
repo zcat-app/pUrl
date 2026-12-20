@@ -1,6 +1,5 @@
 package crypto.crab.app.purl.ui;
 
-import static crypto.crab.app.purl.utils.CustomTabsUtils.initChromeTabs;
 import static crypto.crab.app.purl.utils.RequestUtils.BLUESKY_URL;
 import static crypto.crab.app.purl.utils.RequestUtils.PROJECT_GITHUB_URL;
 import static crypto.crab.app.purl.utils.RequestUtils.websiteVisitRequest;
@@ -25,14 +24,12 @@ import crypto.crab.app.purl.tor.TorActivity;
 public class AboutActivity extends TorActivity {
     // Keep the fallback route for an explicit link, without starting Tor to read About.
     @Override protected boolean shouldStartTor() {
-        return !crypto.crab.app.purl.utils.SharedPreferencesUtils.didBrowsingLoadFail(this);
+        return false;
     }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        if (!crypto.crab.app.purl.utils.SharedPreferencesUtils.didBrowsingLoadFail(this)) initChromeTabs(context);
 
         setContentView(R.layout.about_activity);
 

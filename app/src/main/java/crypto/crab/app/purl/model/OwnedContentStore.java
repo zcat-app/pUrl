@@ -1,10 +1,12 @@
 package crypto.crab.app.purl.model;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 import static crypto.crab.app.purl.model.OwnedContentLedger.*;
 
@@ -33,6 +35,9 @@ final class OwnedContentStore {
         }
         /** Trusted local capability only; no consumer-reported workspace ceiling. Default refuses. */
         default void requireFileSpace(long maximum) throws IOException { } // JVM models do not establish free-disk admission.
+        default void requireArchiveSpace(long outstanding) throws IOException {
+            throw new IOException("No aggregate disk admission");
+        }
         default void requireTransferWorkspace(long maximum) throws IOException {
             throw new IOException("No bounded private transfer workspace");
         }
@@ -71,6 +76,9 @@ final class OwnedContentStore {
     /** Private adapter only; no actual descriptor or path crosses this seam. EOF is POSIX zero. */
     interface ReadHandle extends AutoCloseable {
         int read(byte[] bytes, int offset, int length) throws IOException;
+        default int readAt(long position,byte[] bytes,int offset,int length) throws IOException {
+            throw new IOException("No positioned owned read");
+        }
         long[] identity() throws IOException; // device, inode, current length
         /** Compatibility default; actual Android overrides without a fresh backing array. */
         default void checkIdentity(long device, long inode, long length) throws IOException {
@@ -128,7 +136,21 @@ final class OwnedContentStore {
 
     /** Android callers use AndroidOwnedContentFiles.open; this constructor is the JVM seam. */
     OwnedContentStore(Files files) throws IOException {
-        this.files = files; version = files.ownershipVersion();journalVersion=version;
+        this(files, ArchiveLimits.current());
+    }
+
+    private final ArchiveLimits limits;
+    ArchiveLimits storedLimits() { return limits.stored(); }
+    ArchiveLimits admissionLimits() { return limits; }
+    OwnedContentStore(Files files, ArchiveLimits limits) throws IOException {
+        this.files = files;
+        final int domain = files.ownershipVersion();
+        this.limits = domain < OwnedContentJournal.CONFIG_SERVICE ? ArchiveLimits.LEGACY : limits;
+        if (domain > OwnedContentJournal.CONFIG_SERVICE
+                || domain != OwnedContentJournal.CONFIG_SERVICE && limits != ArchiveLimits.current())
+            throw new IOException("Unsupported storage profile");
+        version = domain == OwnedContentJournal.CONFIG_SERVICE ? limits.version : domain;
+        journalVersion = version;
         final var currentProcess = files.processIdentity();
         if (files.initialize()) {
             owner = UUID.randomUUID(); process = PROCESS; kernel = currentProcess;
@@ -138,6 +160,8 @@ final class OwnedContentStore {
         } else {
             // The sole current record is the only authority. Never read/promote next as fallback.
             final var current = OwnedContentJournal.decode(files.readCurrent());
+            if (OwnedContentJournal.archiveVersion(current.version) && current.version > version)
+                throw new IOException("Newer archive journal requires its original storage profile");
             owner = current.owner; sequence = current.sequence;
             recoveredDecision=current.version>=OwnedContentJournal.LIBRARY_SERVICE && uncommittedDecision(current.state);
             final var ids = new HashSet<Long>();
@@ -169,7 +193,7 @@ final class OwnedContentStore {
                 if(current.version<OwnedContentJournal.LIBRARY_SERVICE) {
                     // Preserve accepted v3-v7 migration admission/commit cuts: no cleanup or
                     // replacement is permitted merely to make room for a newer metadata domain.
-                    ledger.configureProfile(version);ledger.upgradeInfrastructure(OwnedContentJournal.capacity(version));
+                    ledger.upgradeProfile(version);
                     ledger.attachRecoveredJournal(this::commit);
                     cleanupHidden();
                 } else {
@@ -179,7 +203,7 @@ final class OwnedContentStore {
                     ledger.attachRecoveredJournal(this::commit);
                     cleanupHidden();
                     journalVersion=version;
-                    ledger.configureProfile(version);ledger.upgradeInfrastructure(OwnedContentJournal.capacity(version));
+                    ledger.upgradeProfile(version);
                 }
             } else {
                 // Valid legacy data stays visible as blocked accounting, with no attached writer journal.
@@ -227,11 +251,27 @@ final class OwnedContentStore {
             sequence++;
         } catch (IOException failure) { throw new Failed(failure); }
     }
-    synchronized Operation operation() { return ledger.operation(ledger.epoch()); }
+    synchronized Operation operation() {
+        return OwnedContentJournal.archiveVersion(version) ? operation(limits) : ledger.operation(ledger.epoch());
+    }
+    synchronized Operation operation(ArchiveLimits frozen) {
+        return ledger.operation(ledger.epoch(), frozen);
+    }
+    private void requireSpace(long additional, Allocation startingWriter) throws IOException {
+        if (OwnedContentJournal.archiveVersion(version)) {
+            if (additional < 0 || additional > GENERAL_PENDING_LIMIT) throw new IOException("Disk reservation range");
+            files.requireArchiveSpace(Math.addExact(ledger.outstandingFileBytes(startingWriter), additional));
+        }
+    }
     synchronized Operation nextGeneration(Operation previous) { return ledger.nextGeneration(previous); }
     synchronized Allocation reserve(Operation operation, Kind kind, long maximum) {
         if(kind==Kind.GENERIC_FILE && version<OwnedContentJournal.GENERIC_SERVICE)throw new IllegalArgumentException("Generic source requires v11 provenance");
-        if(kind==Kind.GENERIC_FILE)try{files.requireFileSpace(maximum);}catch(IOException failure){throw new Failed(failure);}
+        try {
+            if (OwnedContentJournal.archiveVersion(version) && fileReservation(kind)) {
+                requirePayloadLength(maximum, payloadLimit(kind, version));
+                requireSpace(maximum, null);
+            } else if (kind == Kind.GENERIC_FILE) files.requireFileSpace(maximum);
+        } catch (IOException failure) { throw new Failed(failure); }
         return ledger.reserve(operation, kind, maximum);
     }
     /** Durable spawn permission only; no source bytes, bind implementation or DECODE grant. */
@@ -261,12 +301,14 @@ final class OwnedContentStore {
     synchronized OwnedContentJournal.Worker currentInboundWorker(WorkerToken token) {return ledger.currentInboundWorker(token);}
     synchronized Allocation acceptInboundStorage(WorkerToken token,long declared) throws IOException {
         OwnedContentLedger.requirePayloadLength(declared,payloadLimit(Kind.INBOUND_QUARANTINE,version));
-        files.requireFileSpace(declared);
+        if (OwnedContentJournal.archiveVersion(version)) requireSpace(declared, null);
+        else files.requireFileSpace(declared);
         return ledger.acceptInboundStorage(token,declared);
     }
     synchronized Allocation acceptInbound(WorkerToken token,long declared) throws IOException {
         OwnedContentLedger.requirePayloadLength(declared,payloadLimit(Kind.INBOUND_QUARANTINE,version));
         if(version<OwnedContentJournal.INBOUND_SERVICE) throw new IOException("No incoming journal provenance");
+        requireSpace(declared, null);
         return ledger.acceptInbound(token,declared);
     }
     synchronized InboundWriter originalInboundActor(WorkerToken token) {
@@ -278,6 +320,7 @@ final class OwnedContentStore {
     }
     synchronized InboundWriter inboundWriter(WorkerToken token) throws IOException {
         if(version<OwnedContentJournal.INBOUND_SERVICE || activeInbound!=null) throw new IOException("Incoming writer unavailable");
+        requireSpace(0, null);
         final var allocation=ledger.inboundOutput(token);
         final var arenaScope=ledger.inboundArena(token); // Durable BEFORE original arena producer.
         final var scope=ledger.inboundWriter(token); // Durable BEFORE private file creation.
@@ -317,71 +360,177 @@ final class OwnedContentStore {
         byte[] sha256() { return identity.digest(); }
         void checkCurrent() { synchronized(OwnedContentStore.this) { ledger.checkStoredIdentityCurrent(allocation,action); } }
     }
+    static final long COPY_WORKSPACE_BYTES=128L*1024;
     /** Structural quarantine classification only. Original scratch/actor remains charged and retained.
      * No scanner, transport identity, preview or cleanup authority is granted. */
     synchronized ReceivedContentClassifier classification(InboundReceipt receipt) {
         requireInboundReceipt(receipt);
         for(final var owner:classifications) if(owner.allocationId()==receipt.allocationId())
             throw new IllegalStateException("Received bytes already have a classification owner");
-        final long maximum=ReceivedContentClassifier.workingBytes(receipt.length());
+        final long maximum=OwnedContentJournal.archiveVersion(version)
+                ?ReceivedContentClassifier.streamingWorkingBytes(receipt.length())
+                :ReceivedContentClassifier.workingBytes(receipt.length());
         final var scratch=ledger.reserve(receipt.action,Kind.SCANNER_SCRATCH,maximum);
         final var actor=ledger.memoryActor(scratch,receipt.action); // Durable BEFORE source/parser producers.
         final var owner=new ReceivedContentClassifier(this,receipt,actor);
         classifications.add(owner);return owner;
     }
-    synchronized Allocation admitIncoming(InboundReceipt receipt) throws IOException {
-        return admitIncoming(receipt,false);
+    Allocation admitIncoming(InboundReceipt receipt) throws IOException {
+        return admitIncoming(receipt,false,limits,()->false);
     }
-    synchronized Allocation admitIncoming(InboundReceipt receipt,boolean fileOnly) throws IOException {
-        requireInboundReceipt(receipt);
-        if(status().externalWorkers!=0 || activeInbound!=null && !activeInbound.actorRetired())
-            throw new IOException("Original incoming actors remain owned");
-        if(fileOnly) {
-            final var action=operation();final var scratch=reserve(action,Kind.PIXEL_WORKSPACE,65536);
-            final var actor=memoryActor(scratch,action);final var frame=new byte[32768];
-            try(final var reader=reader(receipt.allocation,receipt.action)) {
-                for(long offset=0;offset<receipt.length();) {
-                    final int count=reader.readFullyInto(offset,frame,0,(int)Math.min(frame.length,receipt.length()-offset));
-                    offset+=count;
-                }
-                final var closed=reader.finish();closed.checkCurrent();
-                if(closed.length()!=receipt.length() || !MessageDigest.isEqual(closed.sha256(),receipt.sha256()))throw new IOException("Incoming bytes changed");
-                return receipt.allocation;
-            }finally{Arrays.fill(frame,(byte)0);actor.close();discard(scratch);cleanup(scratch);}
+    Allocation admitIncoming(InboundReceipt receipt,boolean fileOnly) throws IOException {
+        return admitIncoming(receipt,fileOnly,limits,()->false);
+    }
+    Allocation admitIncoming(InboundReceipt receipt,boolean fileOnly,BooleanSupplier cancelled) throws IOException {
+        return admitIncoming(receipt,fileOnly,limits,cancelled);
+    }
+    Allocation admitIncoming(InboundReceipt receipt,boolean fileOnly,ArchiveLimits admissionLimits,BooleanSupplier cancelled) throws IOException {
+        if(cancelled==null)throw new IllegalArgumentException("Missing cancellation owner");
+        checkIncomingCancelled(cancelled);
+        final ArchiveLimits activeLimits;
+        synchronized(this) {
+            requireInboundReceipt(receipt);
+            if(status().externalWorkers!=0 || activeInbound!=null && !activeInbound.actorRetired())
+                throw new IOException("Original incoming actors remain owned");
+            activeLimits=admissionLimits==null?limits:admissionLimits;
+            if(OwnedContentJournal.archiveVersion(version)) {
+                if(activeLimits.version!=version)throw new IllegalArgumentException("Different archive admission profile");
+            } else if(activeLimits!=ArchiveLimits.LEGACY) {
+                throw new IllegalArgumentException("Legacy storage requires the legacy archive profile");
+            }
         }
-        if(receipt.length()>ITEM_LIMIT)throw new ReceivedContentClassifier.Refused(ReceivedContentClassifier.Refusal.LIMIT);
-        final var action=operation();final var scratch=reserve(action,Kind.SCANNER_SCRATCH,ReceivedContentClassifier.workingBytes(receipt.length()));
-        final var actor=memoryActor(scratch,action);byte[] bytes=null;
-        final ReceivedContentClassifier.ContentClass classification;
-        try {
-            bytes=new byte[Math.toIntExact(receipt.length())];
-            try(final var reader=reader(receipt.allocation,receipt.action)) {
-                int offset=0;while(offset<bytes.length)offset+=reader.readFullyInto(offset,bytes,offset,Math.min(32768,bytes.length-offset));
-                final var closed=reader.finish();closed.checkCurrent();
-                if(closed.length()!=receipt.length() || !MessageDigest.isEqual(closed.sha256(),receipt.sha256()))throw new IOException("Incoming bytes changed");
+        if(fileOnly) {
+            final Operation action;final Allocation scratch;final Scope actor;
+            synchronized(this) {
+                checkIncomingCancelled(cancelled);requireInboundReceipt(receipt);
+                action=operation();scratch=reserve(action,Kind.PIXEL_WORKSPACE,65536);actor=memoryActor(scratch,action);
             }
-            classification=ReceivedContentClassifier.identifyOwned(bytes,()->false);
-        }finally{if(bytes!=null)Arrays.fill(bytes,(byte)0);actor.close();discard(scratch);cleanup(scratch);}
-        if(classification==ReceivedContentClassifier.ContentClass.OPAQUE)return receipt.allocation;
-        // Retire the full parser/source copy before admitting the separate typed-copy writer.
-        final var copyAction=operation();final var copy=reserve(copyAction,Kind.PIXEL_WORKSPACE,receipt.length()+65536);
-        final var copyActor=memoryActor(copy,copyAction);final var frame=new byte[32768];Allocation target=null;
-        try {
-            final var kind=classification==ReceivedContentClassifier.ContentClass.SELECTED_POST?Kind.SELECTED_POST:Kind.RAW_PAGE;
-            target=reserve(operation(),kind,receipt.length());
-            try(final var reader=reader(receipt.allocation,receipt.action);final var writer=writer(target)) {
-                long offset=0;while(offset<receipt.length()) {
-                    final int count=reader.readFullyInto(offset,frame,0,(int)Math.min(frame.length,receipt.length()-offset));
-                    writer.write(frame,0,count);offset+=count;
+            final var frame=new byte[32768];
+            Throwable primary=null;
+            try {
+                try(final var reader=reader(receipt.allocation,receipt.action)) {
+                    for(long offset=0;offset<receipt.length();) {
+                        checkIncomingCancelled(cancelled);
+                        final int count=reader.readFullyInto(offset,frame,0,(int)Math.min(frame.length,receipt.length()-offset));
+                        if(count<=0)throw new IOException("Truncated incoming file-only read");
+                        offset+=count;checkIncomingCancelled(cancelled);
+                    }
+                    checkIncomingCancelled(cancelled);
+                    final var closed=reader.finish();closed.checkCurrent();
+                    if(closed.length()!=receipt.length() || !MessageDigest.isEqual(closed.sha256(),receipt.sha256()))
+                        throw new IOException("Incoming bytes changed");
                 }
-                final var closed=reader.finish();closed.checkCurrent();
-                if(!MessageDigest.isEqual(closed.sha256(),receipt.sha256()))throw new IOException("Typed copy source changed");
+                checkIncomingCancelled(cancelled);receipt.checkCurrent();return receipt.allocation;
+            } catch(IOException|RuntimeException|Error failure){primary=failure;throw failure;}
+            finally{Arrays.fill(frame,(byte)0);retireScratch(actor,scratch,primary);}
+        }
+        if(receipt.length()>activeLimits.inputBytes)
+            throw new ReceivedContentClassifier.Refused(ReceivedContentClassifier.Refusal.LIMIT);
+        final Operation classifyAction;final Allocation scratch;final Scope actor;
+        synchronized(this) {
+            checkIncomingCancelled(cancelled);requireInboundReceipt(receipt);
+            classifyAction=operation();
+            scratch=reserve(classifyAction,Kind.SCANNER_SCRATCH,ReceivedContentClassifier.streamingWorkingBytes(receipt.length()));
+            actor=memoryActor(scratch,classifyAction);
+        }
+        final ReceivedContentClassifier.ContentClass classification;
+        Throwable classifyPrimary=null;
+        try {
+            final var verified=ReceivedContentClassifier.identifyOwnedStreamReceipt(this,receipt,activeLimits,cancelled);
+            checkIncomingCancelled(cancelled);verified.exact().checkCurrent();
+            classification=verified.kind();
+        } catch(IOException|RuntimeException|Error failure){classifyPrimary=failure;throw failure;}
+        finally{retireScratch(actor,scratch,classifyPrimary);}
+        checkIncomingCancelled(cancelled);
+        if(classification==ReceivedContentClassifier.ContentClass.OPAQUE) {
+            receipt.checkCurrent();return receipt.allocation;
+        }
+        // Retire the streaming parser workspace before admitting the separate verified typed-copy writer.
+        final var kind=classification==ReceivedContentClassifier.ContentClass.SELECTED_POST?Kind.SELECTED_POST:Kind.RAW_PAGE;
+        final Operation copyAction;final Allocation copy;final Scope copyActor;
+        synchronized(this) {
+            checkIncomingCancelled(cancelled);requireInboundReceipt(receipt);
+            copyAction=operation();copy=reserve(copyAction,Kind.PIXEL_WORKSPACE,COPY_WORKSPACE_BYTES);
+            copyActor=memoryActor(copy,copyAction);
+        }
+        final var frame=new byte[32768];
+        Allocation target=null;Operation targetAction=null;Throwable copyPrimary=null;
+        try {
+            synchronized(this) {
+                checkIncomingCancelled(cancelled);requireInboundReceipt(receipt);
+                // Check free space for the overlapping target while receipt.allocation remains on disk.
+                if(OwnedContentJournal.archiveVersion(version))requireSpace(receipt.length(),null);
+                else files.requireFileSpace(receipt.length());
+                targetAction=OwnedContentJournal.archiveVersion(version)?operation(activeLimits):operation();
+                target=reserve(targetAction,kind,receipt.length());
             }
-            final var copied=storedIdentity(target,operation());
-            if(copied.length!=receipt.length() || !MessageDigest.isEqual(copied.digest(),receipt.sha256()))throw new IOException("Typed copy changed");
-            discard(receipt.allocation);cleanup(receipt.allocation);return target;
-        }catch(IOException|RuntimeException failure){if(target!=null){discard(target);cleanup(target);}throw failure;}
-        finally{Arrays.fill(frame,(byte)0);copyActor.close();discard(copy);cleanup(copy);}
+            boolean writerClosed=false;
+            final var reader=reader(receipt.allocation,receipt.action);
+            Writer writer=null;
+            try {
+                writer=writer(target);
+                long offset=0;
+                while(offset<receipt.length()) {
+                    checkIncomingCancelled(cancelled);
+                    final int count=reader.readFullyInto(offset,frame,0,(int)Math.min(frame.length,receipt.length()-offset));
+                    if(count<=0)throw new IOException("Truncated typed copy source read");
+                    checkIncomingCancelled(cancelled);
+                    writer.write(frame,0,count);offset+=count;
+                    checkIncomingCancelled(cancelled);
+                }
+                checkIncomingCancelled(cancelled);
+                final var closed=reader.finish();closed.checkCurrent();
+                if(closed.length()!=receipt.length() || !MessageDigest.isEqual(closed.sha256(),receipt.sha256()))
+                    throw new IOException("Typed copy source changed");
+                checkIncomingCancelled(cancelled);
+                writerClosed=true;writer.close();
+            } catch(IOException|RuntimeException|Error failure) {
+                if(writer!=null && !writerClosed) {
+                    if(!status().recoveryBlocked) {
+                        try{cancel(targetAction);}catch(RuntimeException|Error cancelFailure){failure.addSuppressed(cancelFailure);}
+                    }
+                    try{writer.close();}catch(IOException|RuntimeException|Error closeFailure){failure.addSuppressed(closeFailure);}
+                }
+                try{reader.close();}catch(IOException|RuntimeException|Error closeFailure){failure.addSuppressed(closeFailure);}
+                throw failure;
+            }
+            synchronized(this) {
+                checkIncomingCancelled(cancelled);requireInboundReceipt(receipt);
+                final var copied=storedIdentity(target,operation());
+                if(copied.length!=receipt.length() || !MessageDigest.isEqual(copied.digest(),receipt.sha256()))
+                    throw new IOException("Typed copy changed");
+                checkIncomingCancelled(cancelled);
+                discard(receipt.allocation);cleanup(receipt.allocation);return target;
+            }
+        } catch(IOException|RuntimeException|Error failure) {
+            copyPrimary=failure;
+            if(target!=null && !status().recoveryBlocked) {
+                try {
+                    if(!usage(target).tombstone)discard(target);
+                    cleanup(target);
+                } catch(IOException|RuntimeException|Error cleanupFailure){failure.addSuppressed(cleanupFailure);}
+            }
+            throw failure;
+        } finally {
+            Arrays.fill(frame,(byte)0);
+            retireScratch(copyActor,copy,copyPrimary);
+        }
+    }
+    private static void checkIncomingCancelled(BooleanSupplier cancelled) throws InterruptedIOException {
+        if(cancelled.getAsBoolean() || Thread.currentThread().isInterrupted())
+            throw new InterruptedIOException("Incoming admission cancelled");
+    }
+    private void retireScratch(Scope actor,Allocation scratch,Throwable primary) throws IOException {
+        Throwable cleanupFailure=null;
+        try{actor.close();}catch(RuntimeException|Error failure){cleanupFailure=closeFailure(cleanupFailure,failure);}
+        if(!status().recoveryBlocked) {
+            try{discard(scratch);cleanup(scratch);}
+            catch(IOException|RuntimeException|Error failure){cleanupFailure=closeFailure(cleanupFailure,failure);}
+        }
+        if(cleanupFailure!=null) {
+            if(primary!=null)primary.addSuppressed(cleanupFailure);
+            else throwCloseFailure(cleanupFailure);
+        }
     }
     synchronized Reader classificationReader(InboundReceipt receipt) throws IOException {
         requireInboundReceipt(receipt);return reader(receipt.allocation,receipt.action);
@@ -416,6 +565,7 @@ final class OwnedContentStore {
         int write(Handle handle,byte[] bytes,int offset,int count)throws IOException {
             scope.checkCurrent();
             if(active==null) {
+                requireSpace(0, null);
                 maximum=batched?Math.min(1024*1024,ledger.usage(allocation).remainingCapacity):count;
                 active=ledger.beginWrite(scope,maximum);written=0; // Durable before any physical byte in this batch.
             }
@@ -661,6 +811,7 @@ final class OwnedContentStore {
         return ledger.accountRetainedGroup(allocations);
     }
     synchronized Writer writer(Allocation allocation) throws IOException {
+        requireSpace(0, allocation);
         final var scope = ledger.writer(allocation); // Checkpoint before any open/create authority.
         Handle handle = null;
         try {
@@ -809,6 +960,31 @@ final class OwnedContentStore {
                 throws IOException {
             this.allocation = allocation; this.action = action; this.expected = expected; this.scope = scope; this.handle = handle;
             exactIdentity();
+        }
+        /** Only private derived data. No monotone receipt or publication is possible from these reads. */
+        byte[] resourceFrame(int index, byte[] hash) throws IOException {
+            synchronized (OwnedContentStore.this) {
+                sameThread(); active(); scope.checkCurrent();
+                long at=(long)index*SOURCE_AUTH_CHUNK;
+                if(expected.kind!=Kind.ARCHIVE_TEMPORARY || at<0 || at>=expected.length || hash.length!=32)
+                    throw new IOException("Invalid resource frame");
+                var frame=new byte[(int)Math.min(SOURCE_AUTH_CHUNK,expected.length-at)];
+                try {
+                    exactIdentity();
+                    for(int n=0;n<frame.length;){
+                        int read=handle.readAt(at+n,frame,n,frame.length-n);
+                        if(read<1 || read>frame.length-n)throw new IOException("Truncated resource");
+                        n+=read;
+                    }
+                    exactIdentity();
+                    if(!MessageDigest.isEqual(OwnedContentJournal.sha256().digest(frame),hash))
+                        throw new IOException("Resource digest changed");
+                    scope.checkCurrent();
+                    return frame;
+                }catch(IOException|RuntimeException|Error failure){
+                    Arrays.fill(frame,(byte)0);integrityFailure(failure);throw failure;
+                }
+            }
         }
         long offset() { synchronized (OwnedContentStore.this) { sameThread(); return consumed; } }
         /** Trusted same-worker reusable buffer. No descriptor or allocation/scan authority. */

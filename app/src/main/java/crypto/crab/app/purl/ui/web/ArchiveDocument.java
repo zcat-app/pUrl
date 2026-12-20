@@ -10,6 +10,13 @@ import org.jsoup.Jsoup;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.OutputStream;
+import java.security.MessageDigest;
+import crypto.crab.app.purl.model.ArchiveLimits;
+import crypto.crab.app.purl.ui.web.ArchiveWalk.Mode;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -34,7 +41,7 @@ import crypto.crab.app.purl.utils.ViewerDestination;
 
 /** Bounded document acceptance and offline anchor indexing. Never performs network I/O. */
 public final class ArchiveDocument {
-    public static final int INPUT_LIMIT = 16 * 1024 * 1024, HTML_LIMIT = 2 * 1024 * 1024;
+    public static final int INPUT_LIMIT = crypto.crab.app.purl.model.ArchiveLimits.CURRENT_BYTES, HTML_LIMIT = 2 * 1024 * 1024;
     public static final int PART_LIMIT = 256, LINK_LIMIT = 512, URL_LIMIT = 2048;
 
     public static final class Link {
@@ -47,7 +54,11 @@ public final class ArchiveDocument {
     public final Result index;
     /** Declared main-part origin only. This is not capture provenance or online authority. */
     public final ViewerDestination.Kind sourceKind;
-    private ArchiveDocument(Format format, Result index, HttpUrl source) {
+    private final byte[] digest;
+    public byte[] sourceDigest() { return digest.clone(); }
+
+    private ArchiveDocument(Format format, Result index, HttpUrl source, byte[] digest) {
+        this.digest = digest;
         this.format = format; this.index = index;
         sourceKind = ViewerDestination.classifyUrl(source == null ? null : source.toString()).kind();
     }
@@ -71,6 +82,7 @@ public final class ArchiveDocument {
         String charset;
         String mimeType;
         byte[] decoded;
+        int offset = -1, length, width, height;
     }
 
     /** Internal structural bytes only; no scan, candidate-publication or pixel authority. */
@@ -87,8 +99,8 @@ public final class ArchiveDocument {
     static Source source(byte[] bytes, BooleanSupplier cancelled) throws IOException {
         check(cancelled);
         if (bytes.length > INPUT_LIMIT) throw invalid("Input byte limit");
-        if (!isHtml(bytes)) return parseMime(bytes, cancelled, true);
-        if (bytes.length > HTML_LIMIT) throw invalid("HTML byte limit");
+        if (!isHtml(bytes)) return legacy(bytes, cancelled, Mode.LEGACY_SELECTED);
+        if (bytes.length > HTML_LIMIT) throw new Limit("HTML byte limit");
         var part = new Part();
         part.html = bytes; part.decoded = bytes; part.mimeType = "text/html";
         return new Source(Format.HTML, part, List.of(part), null);
@@ -99,58 +111,202 @@ public final class ArchiveDocument {
     static Source rawSource(byte[] bytes,BooleanSupplier cancelled) throws IOException {
         check(cancelled);if(bytes==null || bytes.length>INPUT_LIMIT)throw invalid("Input byte limit");
         if(isHtml(bytes))return source(bytes,cancelled);
-        return parseMime(bytes,cancelled,true,false,false);
+        return legacy(bytes, cancelled, Mode.LEGACY_RAW);
     }
 
-    // Caller owns the stream; copy gives parsing one immutable, bounded byte sequence.
-    public static ArchiveDocument read(InputStream input, BooleanSupplier cancelled) throws IOException {
-        byte[] bytes = read(input, INPUT_LIMIT, cancelled);
-        if (isHtml(bytes)) {
-            if (bytes.length > HTML_LIMIT) throw invalid("HTML byte limit");
-            return new ArchiveDocument(Format.HTML, index(bytes, null, null, 1, bytes.length, cancelled), null);
+    private static Source legacy(byte[] bytes, BooleanSupplier cancelled, Mode mode) throws IOException {
+        return parseMime(new ByteArrayInputStream(bytes), new ArchiveWalk(mode, INPUT_LIMIT, INPUT_LIMIT, null, cancelled));
+    }
+
+    public static final int CHUNK_BYTES = 32 * 1024;
+
+    static boolean supportedResource(String mime) {
+        return mime != null && (mime.equals("text/css") || mime.startsWith("image/")
+                || mime.startsWith("font/") || mime.equals("application/font-woff")
+                || mime.equals("application/vnd.ms-fontobject"));
+    }
+
+    /** Metadata for every non-root part, including omitted bodies (offset -1). */
+    public static final class Resource {
+        public final String mimeType, id, location, charset;
+        public final int offset, length, width, height;
+        private Resource(Part part) {
+            mimeType = part.mimeType;
+            id = part.headers.get("content-id");
+            location = part.headers.get("content-location");
+            charset = part.charset;
+            offset = part.offset;
+            length = part.length;
+            width = part.width;
+            height = part.height;
         }
-        return readMime(bytes, cancelled);
     }
 
-    private static ArchiveDocument readMime(byte[] bytes, BooleanSupplier cancelled) throws IOException {
-        var source = parseMime(bytes, cancelled, false);
-        return new ArchiveDocument(Format.MHT,
-                index(source.root.html, source.root.charset, source.location, source.parts.size(), bytes.length, cancelled),
-                source.location);
+    public static final class Streamed {
+        public final ArchiveDocument document;
+        /** Caller owns the retained HTML and its eventual disposal. */
+        public final byte[] html;
+        public final String charset, location, id;
+        public final List<Resource> resources;
+        public final int decodedBytes, storedBytes;
+        private final List<byte[]> hashes;
+        public byte[] sourceDigest() { return document.sourceDigest(); }
+        public byte[] chunkDigest(int index) { return hashes.get(index).clone(); }
+
+        private Streamed(ArchiveDocument document, Source source, ArchiveWalk walk) {
+            this.document = document;
+            html = source.root.html;
+            charset = source.root.charset;
+            id = source.root.headers.get("content-id");
+            location = source.root.headers.get("content-location");
+            List<Resource> entries = new ArrayList<>();
+            for (Part part : source.parts) if (part != source.root) entries.add(new Resource(part));
+            resources = List.copyOf(entries);
+            decodedBytes = walk.decoded;
+            storedBytes = walk.stored;
+            hashes = List.copyOf(walk.hashes);
+        }
     }
 
-    /** Byte identification shared with ordinary B-4 import; names/provider MIME are never consulted. */
+    /** Caller owns both streams. The output must start empty, remain private and be
+     * discarded on any failure. Verify source ownership, digest and length, and seal
+     * and close the output successfully before using any metadata or resource. */
+    public static Streamed stream(InputStream input, ArchiveLimits limits, int decodedLimit,
+                                  OutputStream resources, BooleanSupplier cancelled) throws IOException {
+        return parse(input, new ArchiveWalk(Mode.STORE, limits.inputBytes, decodedLimit,
+                java.util.Objects.requireNonNull(resources), cancelled));
+    }
+
+    /** Bounded streaming source walk for selection. Spools only structurally eligible
+     * PNG/JPEG parts up to 4 MiB while validating every part and header. */
+    public static Streamed streamSelection(InputStream input, ArchiveLimits limits, int decodedLimit,
+                                           OutputStream resources, BooleanSupplier cancelled) throws IOException {
+        var walk = new ArchiveWalk(Mode.SELECT_STORE, limits.inputBytes, decodedLimit,
+                java.util.Objects.requireNonNull(resources), cancelled);
+        var wire = walk.new Wire(input);
+        Source source = consume(wire, walk);
+        var result = new Result(IndexState.UNAVAILABLE, Collections.emptyList(), 0, 0, source.parts.size(), wire.bytes);
+        check(cancelled);
+        return new Streamed(new ArchiveDocument(source.format, result, source.location, wire.digest.digest()), source, walk);
+    }
+
+    /** Only for a stored identity bearing original v12-or-earlier decoder provenance. */
+    public static Streamed migratedRaw(InputStream input, int length, OutputStream resources,
+                                       BooleanSupplier cancelled) throws IOException {
+        return parse(input,new ArchiveWalk(Mode.MIGRATED_STORE,INPUT_LIMIT,length,
+                java.util.Objects.requireNonNull(resources),cancelled));
+    }
+
+    public static ArchiveDocument read(InputStream input, BooleanSupplier cancelled) throws IOException {
+        return read(input, ArchiveLimits.current(), cancelled);
+    }
+
+    public static ArchiveDocument read(InputStream input, ArchiveLimits limits, BooleanSupplier cancelled) throws IOException {
+        return parse(input, new ArchiveWalk(Mode.BROWSER, limits.inputBytes, limits.inputBytes, null, cancelled)).document;
+    }
+
+    public static ArchiveDocument read(File file, ArchiveLimits limits, long expectedBytes, byte[] expectedSha256,
+                                       BooleanSupplier cancelled) throws IOException {
+        if (expectedBytes < 1 || expectedBytes > limits.inputBytes || expectedSha256 == null || expectedSha256.length != 32)
+            throw invalid("Invalid archive receipt");
+        byte[] expected = expectedSha256.clone();
+        ArchiveDocument document;
+        try (var input = new FileInputStream(file)) {
+            document = read(input, limits, cancelled);
+        }
+        check(cancelled);
+        if (document.index.bytes != expectedBytes || !MessageDigest.isEqual(document.digest, expected))
+            throw invalid("Archive receipt mismatch");
+        return document;
+    }
+
+    private static Streamed parse(InputStream input, ArchiveWalk walk) throws IOException {
+        var wire = walk.new Wire(input);
+        Source source = consume(wire, walk);
+        var result = index(source.root.html, source.root.charset, source.location,
+                source.parts.size(), wire.bytes, walk.cancelled);
+        check(walk.cancelled);
+        return new Streamed(new ArchiveDocument(source.format, result, source.location, wire.digest.digest()), source, walk);
+    }
+
     public static boolean identifiesHtmlSnapshot(byte[] owned) { return isHtml(owned); }
+    public static boolean identifiesHtmlSnapshot(byte[] owned, int length) { return isHtml(owned, length); }
 
-    /** Same B-4 structure/root limits, without links, extracted text or decoded HTML producers.
-     * Input must remain privately owned/immutable throughout this synchronous validation. */
+    /** Validation does not produce links, retained HTML or a resource store. */
     public static Format validateOwnedSnapshot(byte[] owned, BooleanSupplier cancelled) throws IOException {
         check(cancelled);
-        if(owned==null || owned.length>INPUT_LIMIT) throw invalid("Input byte limit");
-        if(isHtml(owned)) {
-            if(owned.length>HTML_LIMIT) throw invalid("HTML byte limit");
-            check(cancelled);return Format.HTML;
+        if (owned == null || owned.length > INPUT_LIMIT) throw invalid("Input byte limit");
+        var walk = new ArchiveWalk(Mode.LEGACY_VALIDATE, INPUT_LIMIT, INPUT_LIMIT, null, cancelled);
+        return consume(walk.new Wire(new ByteArrayInputStream(owned)), walk).format;
+    }
+
+    /** Derive the category without a DOM, a retained root or a display grant. */
+    public static ViewerDestination.Kind storedCategory(InputStream input, ArchiveLimits limits,
+                                                         BooleanSupplier cancelled) throws IOException {
+        return storedCategory(input,limits,false,cancelled);
+    }
+    public static ViewerDestination.Kind storedCategory(InputStream input, ArchiveLimits limits,
+                                                         boolean migrated, BooleanSupplier cancelled) throws IOException {
+        int maximum=migrated?INPUT_LIMIT:limits.supportedBytes;
+        var walk = new ArchiveWalk(migrated?Mode.LEGACY_VALIDATE:Mode.VALIDATE, maximum, maximum, null, cancelled);
+        var source = consume(walk.new Wire(input), walk);
+        return ViewerDestination.classifyUrl(source.location==null?null:source.location.toString()).kind();
+    }
+
+    static ArchiveDocument restored(Format format, Source source, int bytes, byte[] digest,
+                                    BooleanSupplier cancelled) throws IOException {
+        var result=index(source.root.html,source.root.charset,source.location,source.parts.size(),bytes,cancelled);
+        return new ArchiveDocument(format,result,source.location,digest.clone());
+    }
+
+    public static Format validateStream(InputStream input, ArchiveLimits limits, int decodedLimit,
+                                        BooleanSupplier cancelled) throws IOException {
+        check(cancelled);
+        var walk = new ArchiveWalk(Mode.VALIDATE, limits.inputBytes, decodedLimit, null, cancelled);
+        return consume(walk.new Wire(input), walk).format;
+    }
+
+    /** Ordinary v12 streaming validation matching validateOwnedSnapshot without a full-archive array. */
+    public static Format validateLegacyStream(InputStream input, BooleanSupplier cancelled) throws IOException {
+        check(cancelled);
+        var walk = new ArchiveWalk(Mode.LEGACY_VALIDATE, INPUT_LIMIT, INPUT_LIMIT, null, cancelled);
+        return consume(walk.new Wire(input), walk).format;
+    }
+
+    private static Source consume(ArchiveWalk.Wire wire, ArchiveWalk walk) throws IOException {
+        var input = new BufferedInputStream(wire, 8192);
+        input.mark(4096);
+        byte[] prefix = new byte[4096];
+        int used = 0;
+        while (used < prefix.length) {
+            int n = input.read(prefix, used, prefix.length - used);
+            if (n == -1) break;
+            used += n;
         }
-        parseMime(owned,cancelled,false,true);check(cancelled);return Format.MHT;
+        input.reset();
+        Source source;
+        if (isHtml(prefix, used)) {
+            var part = new Part();
+            part.mimeType = "text/html";
+            walk.standalone(input, part);
+            source = new Source(Format.HTML, part, List.of(part), null);
+        } else source = parseMime(input, walk);
+        walk.finish(input);
+        if (walk.decoded > wire.bytes) throw new Limit("Decoded archive exceeds input");
+        return source;
     }
-    private static Source parseMime(byte[] bytes, BooleanSupplier cancelled, boolean retainDecoded) throws IOException {
-        return parseMime(bytes,cancelled,retainDecoded,false);
-    }
-    private static Source parseMime(byte[] bytes, BooleanSupplier cancelled, boolean retainDecoded,boolean validationOnly) throws IOException {
-        return parseMime(bytes,cancelled,retainDecoded,validationOnly,true);
-    }
-    private static Source parseMime(byte[] bytes, BooleanSupplier cancelled, boolean retainDecoded,boolean validationOnly,boolean selectedRasterBounds) throws IOException {
-        final byte[] drain=validationOnly?new byte[4096]:null;
+
+    private static Source parseMime(InputStream input, ArchiveWalk walk) throws IOException {
+        BooleanSupplier cancelled = walk.cancelled;
         var config = MimeConfig.custom().setStrictParsing(true).setMaxLineLen(4096)
-                .setMaxHeaderLen(8192).setMaxHeaderCount(64).setMaxContentLen(INPUT_LIMIT)
+                .setMaxHeaderLen(8192).setMaxHeaderCount(64).setMaxContentLen(walk.inputLimit)
                 .setMaxTotalHeaderCount(2048).setMaxTotalHeaderLen(128 * 1024)
                 .setMaxPartCount(PART_LIMIT + 1).setMaxNestingDepth(2).build();
         var mime = new MimeTokenStream(config);
-        mime.parse(new ByteArrayInputStream(bytes));
+        mime.parse(input);
         Part outer = new Part(), current = outer;
         List<Part> parts = new ArrayList<>();
         int multipart = 0, headerBytes = 0;
-        long decodedBytes = 0;
         boolean ended = false;
         try {
             for (EntityState state = mime.getState(); state != EntityState.T_END_OF_STREAM; state = mime.next()) {
@@ -160,14 +316,15 @@ public final class ArchiveDocument {
                         if (current != outer) throw invalid("Nested message unsupported");
                         break;
                     case T_START_BODYPART:
-                        if (multipart != 1 || parts.size() >= PART_LIMIT) throw invalid("Part limit or nesting");
+                        if (multipart != 1) throw invalid("Part nesting");
+                        if (parts.size() >= PART_LIMIT) throw new Limit("Part limit");
                         current = new Part(); parts.add(current); break;
                     case T_FIELD:
                         Field field = mime.getField();
                         headerBytes += field.getName().length() + field.getBody().length();
-                        if (headerBytes > 128 * 1024) throw invalid("Header budget");
+                        if (headerBytes > 128 * 1024) throw new Limit("Header budget");
                         String key = field.getName().toLowerCase(Locale.ROOT);
-                        if(validationOnly && key.equals("mime-version")) {
+                        if(walk.checksMimeVersion() && key.equals("mime-version")) {
                             if(!field.getBody().trim().equals("1.0") || current.headers.put(key,field.getBody().trim())!=null)
                                 throw invalid("Ambiguous/unsupported MIME version");
                         }
@@ -188,25 +345,18 @@ public final class ArchiveDocument {
                     case T_BODY:
                         if (current == outer || multipart != 1) throw invalid("Missing related container");
                         var descriptor = mime.getBodyDescriptor();
-                        parameters(current.headers.get("content-type"));
+                        String charset = parameters(current.headers.get("content-type")).get("charset");
                         String encoding = descriptor.getTransferEncoding().toLowerCase(Locale.ROOT);
                         if (!Set.of("base64", "quoted-printable", "7bit", "8bit", "binary").contains(encoding))
                             throw invalid("Unknown transfer encoding");
                         current.mimeType = descriptor.getMimeType().toLowerCase(Locale.ROOT);
-                        if ("text/html".equals(current.mimeType)) {
-                            if(validationOnly && encoding.equals("quoted-printable")) {
-                                countQuotedPrintable(mime.getInputStream(),drain,cancelled);current.html=VALIDATED_HTML;
-                            } else current.html = validationOnly ? drainHtml(mime.getDecodedInputStream(),drain,cancelled)
-                                    : read(mime.getDecodedInputStream(), HTML_LIMIT, cancelled);
-                            current.charset = parameters(current.headers.get("content-type")).get("charset");
-                            if (retainDecoded) current.decoded = current.html;
-                        } else if (retainDecoded) {
-                            int limit = selectedRasterBounds && Set.of("image/png", "image/jpeg").contains(current.mimeType)
-                                    ? 4 * 1024 * 1024 : INPUT_LIMIT;
-                            current.decoded = read(mime.getDecodedInputStream(), limit, cancelled);
-                        }
-                        if (retainDecoded && (decodedBytes += current.decoded.length) > INPUT_LIMIT)
-                            throw invalid("Decoded part byte budget");
+                        // RawSavedPage supplies this field to WebResourceResponse. Ordinary
+                        // callers historically expose only the HTML part's charset.
+                        if (walk.mode == Mode.STORE || "text/html".equals(current.mimeType)) current.charset = charset;
+                        if ((walk.mode == Mode.STORE || walk.mode == Mode.SELECT_STORE || walk.mode == Mode.VALIDATE)
+                                && current.headers.containsKey("content-base"))
+                            throw invalid("Unsupported saved part base");
+                        walk.body(current, parts.size() == 1, encoding, mime);
                         break;
                     default: break;
                 }
@@ -238,11 +388,23 @@ public final class ArchiveDocument {
         return new Source(Format.MHT, root, parts, location);
     }
 
-    /** Validation-only counterpart of the pinned strict QP decoder's length/refusal behavior.
-     * Pending blanks are scalar counts; decoded bytes and payload-bearing diagnostics never exist.
-     * Ordinary read/source still use MimeTokenStream's configured decoder unchanged. */
-    static long countQuotedPrintable(InputStream encoded,byte[] arena,BooleanSupplier cancelled) throws IOException {
-        final var input=new QpInput(encoded,arena,cancelled);final var size=new QpSize();boolean lastCR=false;
+    /** Legacy receipt validation keeps its scalar counter and MIME4J compatibility. */
+    static long countQuotedPrintable(InputStream encoded, byte[] arena, BooleanSupplier cancelled) throws IOException {
+        return countQuotedPrintable(encoded, arena, cancelled, HTML_LIMIT);
+    }
+
+    static long countQuotedPrintable(InputStream encoded, byte[] arena, BooleanSupplier cancelled, int limit) throws IOException {
+        return decodeQuotedPrintable(encoded, arena, cancelled, limit, null, false);
+    }
+
+    /** The new walks use identical lookahead for validation and byte emission,
+     * including a double equals followed by CRLF across any buffer boundary.
+     * With no output, pending blanks are counted without retaining payload. */
+    static int decodeQuotedPrintable(InputStream encoded, byte[] arena, BooleanSupplier cancelled,
+                                      int limit, OutputStream output, boolean boundedBlanks) throws IOException {
+        final var input = new QpInput(encoded, arena, cancelled);
+        final var size = new QpSize(limit, output, boundedBlanks);
+        boolean lastCR = false;
         for(int value=input.next();value!=-1;value=input.next()) {
             if(lastCR && value!='\n')throw invalid("Found CR without LF");
             if(!lastCR && value=='\n')throw invalid("Found LF without CR");
@@ -250,7 +412,7 @@ public final class ArchiveDocument {
             lastCR=false;
             if(value=='\n') {
                 if(size.pending==0 || size.first!='=') {size.transfer('\r',false);size.transfer('\n',false);}
-                size.pending=0;continue;
+                size.clearBlanks();continue;
             }
             if(value=='=') {
                 final int first=input.next();
@@ -280,15 +442,44 @@ public final class ArchiveDocument {
         return -1;
     }
     private static final class QpSize {
-        long decoded,pending;int first;
-        void blank(int value) {if(pending==0)first=value;pending++;}
-        void transfer(int value,boolean flush) throws IOException {
-            if(flush) {decoded+=pending;pending=0;}
-            else if(pending>0)throw invalid("ignored blanks");
-            if(value!=-1)decoded++;
-            if(decoded>HTML_LIMIT)throw invalid("Byte budget");
+        final int limit;
+        final OutputStream output;
+        final boolean boundedBlanks;
+        final ByteArrayOutputStream blanks;
+        int decoded, pending, first;
+
+        QpSize(int limit, OutputStream output, boolean boundedBlanks) {
+            this.limit = limit;
+            this.output = output;
+            this.boundedBlanks = boundedBlanks;
+            blanks = output == null ? null : new ByteArrayOutputStream();
+        }
+
+        void blank(int value) throws IOException {
+            if (boundedBlanks && pending == HTML_LIMIT) throw new Limit("Quoted printable whitespace budget");
+            if (pending == 0) first = value;
+            pending++;
+            if (blanks != null) blanks.write(value);
+        }
+
+        void clearBlanks() {
+            pending = 0;
+            if (blanks != null) blanks.reset();
+        }
+
+        void transfer(int value, boolean flush) throws IOException {
+            if (!flush && pending > 0) throw invalid("ignored blanks");
+            int count = pending + (value == -1 ? 0 : 1);
+            if (count > limit - decoded) throw new Limit("Byte budget");
+            decoded += count;
+            if (pending > 0) {
+                if (blanks != null) blanks.writeTo(output);
+                clearBlanks();
+            }
+            if (output != null && value != -1) output.write(value);
         }
     }
+
     /** At most three scalar lookahead bytes; every fill reuses the one parser-owned arena. */
     private static final class QpInput {
         private final InputStream input;private final byte[] arena;private final BooleanSupplier cancelled;
@@ -311,20 +502,15 @@ public final class ArchiveDocument {
         }
         int next() throws IOException {final int value=peek(0);a=b;b=c;c=-2;return value;}
     }
-    private static final byte[] VALIDATED_HTML = new byte[0];
-    private static byte[] drainHtml(InputStream input,byte[] arena,BooleanSupplier cancelled) throws IOException {
-        int total=0;check(cancelled);
-        for(;;) {
-            final int n=input.read(arena,0,Math.min(arena.length,HTML_LIMIT+1-total));
-            check(cancelled);
-            if(n==-1) return VALIDATED_HTML;
-            if(n<=0 || n>Math.min(arena.length,HTML_LIMIT+1-total)) throw invalid("Invalid decoded read");
-            total+=n;if(total>HTML_LIMIT) throw invalid("Byte budget");
-        }
-    }
+    static final byte[] VALIDATED_HTML = new byte[0];
+
     private static boolean isHtml(byte[] bytes) {
+        return isHtml(bytes, bytes.length);
+    }
+    private static boolean isHtml(byte[] bytes, int length) {
+        if (bytes == null || length <= 0) return false;
         // Acceptance is based on document bytes, never provider names or MIME claims.
-        String prefix = new String(bytes, 0, Math.min(bytes.length, 4096), java.nio.charset.StandardCharsets.UTF_8);
+        String prefix = new String(bytes, 0, Math.min(Math.min(length, bytes.length), 4096), java.nio.charset.StandardCharsets.UTF_8);
         if (prefix.startsWith("\uFEFF")) prefix = prefix.substring(1);
         prefix = prefix.trim();
         while (prefix.startsWith("<!--")) {
@@ -345,7 +531,17 @@ public final class ArchiveDocument {
         }
     }
 
-    private static final class IndexLimit extends IOException { }
+    /** Typed refusals cross worker boundaries without interpreting exception text. */
+    public static class Limit extends IOException {
+        enum Kind { SIZE, TEXT, ITEMS, STRUCTURE }
+        final Kind kind;
+        Limit(String message) { this(Kind.STRUCTURE, message); }
+        Limit(Kind kind, String message) { super(message); this.kind = kind; }
+    }
+
+    private static final class IndexLimit extends Limit {
+        IndexLimit() { super("Document structure limit"); }
+    }
 
     private static Result anchors(byte[] html, String charset, HttpUrl location, int parts, int bytes,
                                   BooleanSupplier cancelled) throws IOException {
@@ -484,17 +680,7 @@ public final class ArchiveDocument {
         }
         return values;
     }
-    private static byte[] read(InputStream input, int limit, BooleanSupplier cancelled) throws IOException {
-        var out = new ByteArrayOutputStream(); byte[] buffer = new byte[4096]; int n;
-        check(cancelled);
-        while ((n = input.read(buffer, 0, Math.min(buffer.length, limit + 1 - out.size()))) != -1) {
-            check(cancelled);
-            out.write(buffer, 0, n);
-            if (out.size() > limit) throw invalid("Byte budget");
-        }
-        return out.toByteArray();
-    }
-    private static void check(BooleanSupplier cancelled) throws InterruptedIOException {
+    static void check(BooleanSupplier cancelled) throws InterruptedIOException {
         if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted())
             throw new InterruptedIOException("Cancelled");
     }

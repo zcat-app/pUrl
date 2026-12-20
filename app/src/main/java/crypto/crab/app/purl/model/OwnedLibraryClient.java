@@ -25,7 +25,8 @@ import java.util.concurrent.TimeUnit;
  * executor; binding survives Activity recreation. No URI/path/FD crosses IPC.
  */
 public final class OwnedLibraryClient implements AutoCloseable {
-    public static final long FORMAT_REFUSED=7;
+    public static final long CAPACITY_LIMIT=5, FORMAT_REFUSED=7, ARCHIVE_LIMIT=8,
+            SPACE_LIMIT=9, ARCHIVE_SETTING=10, LIMIT_CHANGED=11, CLEANUP_UNCERTAIN=12;
     public enum Kind { SELECTED_POST, RAW_PAGE, SOURCE_RASTER, DERIVATIVE, OPAQUE }
     public record Item(long id,Kind kind,long length,byte[] digest) {
         public Item { digest=digest.clone(); }
@@ -55,6 +56,18 @@ public final class OwnedLibraryClient implements AutoCloseable {
     private final CountDownLatch connected=new CountDownLatch(1);
     private volatile IBinder endpoint;
     private volatile boolean dead;
+    private volatile Runnable lossListener;
+    /** Listener may run on a Binder thread. A replacement binding never restores authority. */
+    public void onLoss(Runnable listener) {
+        lossListener=listener;
+        if(!isAlive())listener.run();
+    }
+    private void lost(){
+        dead=true;
+        connected.countDown();
+        final var listener=lossListener;
+        if(listener!=null)listener.run();
+    }
     private volatile String connectionState="BINDING";
     private boolean bound;
     private volatile boolean closed;
@@ -63,15 +76,15 @@ public final class OwnedLibraryClient implements AutoCloseable {
     private Status status;
     private final ServiceConnection connection=new ServiceConnection(){
         @Override public void onServiceConnected(ComponentName name,IBinder binder){
-            if(closed || endpoint!=null){connectionState="RETIRED_OR_DUPLICATE";dead=true;connected.countDown();return;}
+            if(closed || endpoint!=null){connectionState="RETIRED_OR_DUPLICATE";lost();return;}
             connectionState="CONNECTED";
             endpoint=binder;
-            try{binder.linkToDeath(()->{dead=true;connected.countDown();},0);}catch(RemoteException e){dead=true;}
+            try{binder.linkToDeath(OwnedLibraryClient.this::lost,0);}catch(RemoteException e){dead=true;}
             connected.countDown();
         }
-        @Override public void onServiceDisconnected(ComponentName name){connectionState="DISCONNECTED";dead=true;connected.countDown();}
-        @Override public void onBindingDied(ComponentName name){connectionState="BINDING_DIED";dead=true;connected.countDown();}
-        @Override public void onNullBinding(ComponentName name){connectionState="NULL_BINDING";dead=true;connected.countDown();}
+        @Override public void onServiceDisconnected(ComponentName name){connectionState="DISCONNECTED";lost();}
+        @Override public void onBindingDied(ComponentName name){connectionState="BINDING_DIED";lost();}
+        @Override public void onNullBinding(ComponentName name){connectionState="NULL_BINDING";lost();}
     };
     public OwnedLibraryClient(Context context) throws IOException {
         if(Looper.myLooper()==Looper.getMainLooper())throw new IOException("Content binding cannot block main");
@@ -105,7 +118,7 @@ public final class OwnedLibraryClient implements AutoCloseable {
     private void transact(int transaction,Parcel request,Parcel reply) throws IOException {
         try{if(!endpoint.transact(transaction,request,reply,0) || reply.hasFileDescriptors() || reply.dataSize()>65536)
             throw new IOException("Content IPC refused");}
-        catch(RemoteException|RuntimeException|IOException e){dead=true;throw new IOException("Content IPC failed",e);}
+        catch(RemoteException|RuntimeException|IOException e){lost();throw new IOException("Content IPC failed",e);}
     }
     private static long[] longs(Parcel p,int expected) throws IOException {
         if(p.dataAvail()<4 || p.readInt()!=expected || p.dataAvail()<8*expected)throw new IOException("Content reply shape");
@@ -130,9 +143,10 @@ public final class OwnedLibraryClient implements AutoCloseable {
         private final UUID incarnation;
         private final crypto.crab.app.purl.utils.SharingServerConfig servers;
         private final Memory routeMemory;
+        private final ArchiveLimits.Transfer transfer;
         private volatile boolean finished;
         private final java.util.concurrent.atomic.AtomicBoolean revokeSent=new java.util.concurrent.atomic.AtomicBoolean(),expirySent=new java.util.concurrent.atomic.AtomicBoolean();
-        private LiveReservation(DataInputStream in,crypto.crab.app.purl.utils.SharingServerConfig servers,Memory memory) throws IOException {
+        private LiveReservation(DataInputStream in,crypto.crab.app.purl.utils.SharingServerConfig servers,Memory memory,ArchiveLimits.Transfer transfer) throws IOException {
             final boolean incoming=in.readBoolean();final var ids=new UUID[3];
             for(int i=0;i<3;i++)ids[i]=new UUID(in.readLong(),in.readLong());
             final long worker=in.readLong(),operation=in.readLong(),generation=in.readLong(),source=in.readLong(),length=in.readLong();
@@ -140,12 +154,13 @@ public final class OwnedLibraryClient implements AutoCloseable {
             job=incoming?crypto.crab.app.purl.live.OwnedTransferService.Job.incoming(ids[0],ids[1],worker,operation,generation)
                 :new crypto.crab.app.purl.live.OwnedTransferService.Job(ids[0],ids[1],worker,operation,generation,source,length,digest);
             incarnation=ids[2];if(incarnation.version()!=4 || incarnation.variant()!=2)throw new IOException("Invalid original incarnation");
-            this.servers=servers;routeMemory=memory;
+            this.servers=servers;routeMemory=memory;this.transfer=transfer;
         }
         public boolean current(){return !finished && live==this && isAlive();}
         public crypto.crab.app.purl.live.OwnedTransferService.Job job(){if(!current())throw new IllegalStateException("Stale live reservation");return job;}
         public UUID incarnation(){return incarnation;}
         public crypto.crab.app.purl.utils.SharingServerConfig servers(){return servers;}
+        public ArchiveLimits.Transfer transfer(){return transfer;}
         public IBinder owner(){if(!current())throw new IllegalStateException("Stale live owner");return token;}
         public IBinder storage(){if(!current())throw new IllegalStateException("Stale live storage");return endpoint;}
     }
@@ -161,25 +176,59 @@ public final class OwnedLibraryClient implements AutoCloseable {
         return reserveLive(null,null,null,fileOnly,tor,servers,crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(128));
     }
     public LiveReservation reserveLive(Review exact,Item file,String name,boolean fileOnly,boolean tor,crypto.crab.app.purl.utils.SharingServerConfig servers,long maximum) throws IOException {
-        current();if(live!=null)throw new IOException("Live operation already owned");servers.requireRoute(tor);
-        if(maximum<1024*1024 || maximum>crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(2047) || maximum%(1024*1024)!=0)throw new IOException("Invalid file limit snapshot");
+        final int mib=ArchiveLimits.fileLimitMiB(maximum);
+        final boolean receive=exact==null && file==null;
+        if(!receive && fileOnly)throw new IOException("Send cannot use file-only mode");
+        final var limits=receive && !fileOnly ? ArchiveLimitSettings.snapshot(context) : ArchiveLimits.current();
+        return reserveLive(exact,file,name,tor,servers,limits.transfer(mib,receive && fileOnly));
+    }
+    public LiveReservation reserveLive(Review exact,Item file,String name,boolean tor,crypto.crab.app.purl.utils.SharingServerConfig servers,ArchiveLimits.Transfer transfer) throws IOException {
+        current();if(live!=null)throw new IOException("Live operation already owned");
+        if(servers==null || transfer==null)throw new IOException("Missing live configuration");
+        servers.requireRoute(tor);
+        validateLiveReservation(exact,file,name,transfer);
         final var memory=reserveMemory(65536);
         try {
             final var in=rpc(out->{
-                out.writeInt(OwnedContentService.LIVE_RESERVE);out.writeByte(file!=null?2:exact!=null?0:fileOnly?3:1);out.writeBoolean(tor);out.writeLong(maximum);
+                out.writeInt(OwnedContentService.LIVE_RESERVE);out.writeByte(file!=null?2:exact!=null?0:transfer.fileOnly()?3:1);out.writeBoolean(tor);out.writeLong(transfer.fileBytes);
+                if(exact==null && file==null && !transfer.fileOnly() && ArchiveLimitSettings.available())
+                    out.writeLong(transfer.receiveBytes);
                 out.writeUTF(servers.mailboxUrl());out.writeUTF(servers.fileRelay().host());out.writeUTF(Integer.toString(servers.fileRelay().port()));
                 if(exact!=null)decision(out,exact);
                 if(file!=null){out.writeLong(file.id());out.writeLong(file.length());out.write(file.digest());out.writeUTF(name);}
             });
-            return live=new LiveReservation(in,servers,memory);
+            return live=new LiveReservation(in,servers,memory,transfer);
         }catch(IOException|RuntimeException failure){memory.close();throw failure;}
+    }
+    static void validateLiveReservation(Review exact,Item file,String name,ArchiveLimits.Transfer transfer) throws IOException {
+        if(transfer==null)throw new IOException("Missing live transfer policy");
+        if(exact!=null && file!=null)throw new IOException("Ambiguous live source");
+        final boolean receive=exact==null && file==null;
+        if(!receive && transfer.fileOnly())throw new IOException("Send cannot use file-only mode");
+        if(exact!=null) {
+            if(exact.item()==null)throw new IOException("Missing reviewed send item");
+            final var kind=exact.item().kind();
+            if(kind!=Kind.SELECTED_POST && kind!=Kind.RAW_PAGE)throw new IOException("Unsupported reviewed send kind");
+            if(!transfer.reviewed(exact.item().length(),kind==Kind.SELECTED_POST))
+                throw new IOException("Reviewed source exceeds frozen limits");
+        } else if(file!=null) {
+            if(file.kind()!=Kind.OPAQUE || name==null || !name.equals(crypto.crab.app.purl.live.LiveFilePolicy.offeredName(name)))
+                throw new IOException("Generic source confirmation invalid");
+            if(!transfer.opaque(file.length()))throw new IOException("Generic source exceeds file limit");
+        }
     }
     public void bindLive(IBinder route) throws IOException {
         current();if(live==null || !live.current())throw new IOException("No original live reservation");
         final var in=rpc(out->out.writeInt(OwnedContentService.LIVE_BIND),route,true);end(in);
     }
     public record LiveFacts(boolean prepared,boolean fenced,int outcome,boolean retired,long progress,long total,String code,String name,long deadline,long received) { }
-    public LiveFacts startLive(String code,long deadline) throws IOException {return liveControl(1,code,deadline);}
+    public LiveFacts startLive(String code,long deadline) throws IOException {
+        current();if(live==null || !live.current())throw new IOException("No original live reservation");
+        if(!crypto.crab.app.purl.live.OwnedLiveDeadline.start(
+                live.job.incoming,deadline,android.os.SystemClock.elapsedRealtime(),live.transfer.receiveMillis))
+            throw new IOException("Original live deadline refused");
+        return liveControl(1,code,deadline);
+    }
     public LiveFacts liveControl(int command,String code) throws IOException {return liveControl(command,code,0);}
     private LiveFacts liveControl(int command,String code,long deadline) throws IOException {
         current();if(live==null || !live.current() || command<1 || command>5 || code==null || code.length()>255
@@ -226,7 +275,9 @@ public final class OwnedLibraryClient implements AutoCloseable {
         }else p=request(7,content,false);
         final var r=Parcel.obtain();
         final boolean cancellable=command==OwnedContentService.LIBRARY_DERIVE || command==OwnedContentService.LIBRARY_REVIEW
-            || command==OwnedContentService.LIBRARY_PIXELS_OPEN;
+            || command==OwnedContentService.LIBRARY_PIXELS_OPEN || command==OwnedContentService.RAW_CATEGORY
+            || command==OwnedContentService.RAW_OPEN || command==OwnedContentService.RAW_SELECT_OPEN
+            || command==OwnedContentService.RAW_SELECT_REVIEW || command==OwnedContentService.RAW_INDEX;
         if(cancellable)inFlight=sequence;
         try{
             transact(routeFrame?OwnedContentService.LIVE_ROUTE_TRANSACTION:OwnedContentService.LIBRARY_TRANSACTION,p,r);
@@ -252,15 +303,25 @@ public final class OwnedLibraryClient implements AutoCloseable {
             released=true;memories.remove(id);
         }
     }
+    public static final class MemoryLimit extends IOException {
+        private MemoryLimit(Throwable cause){super("UI memory bound",cause);}
+    }
     public Memory reserveMemory(long maximum) throws IOException {return reserveMemory(maximum,false);}
     /** Hold through actual renderer destruction and closed resource streams. After lost closure,
      * recovery requires a new actual kernel boot, not merely this main process's death. */
     public Memory reserveRendererMemory(long maximum) throws IOException {return reserveMemory(maximum,true);}
     private Memory reserveMemory(long maximum,boolean renderer) throws IOException {
-        if(maximum<1 || maximum>64L*1024*1024)throw new IOException("UI memory bound");
-        final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_MEMORY_BEGIN);
+        if(maximum<1)throw new IOException("Invalid UI memory request");
+        if(maximum>64L*1024*1024)throw new MemoryLimit(null);
+        final DataInputStream in;
+        try {
+            in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_MEMORY_BEGIN);
             out.writeLong(holder.process.boot.getMostSignificantBits());out.writeLong(holder.process.boot.getLeastSignificantBits());
             out.writeLong(holder.process.startTicks);out.writeLong(renderer?OwnedContentJournal.UI_RENDERER_POLICY:holder.policy);out.writeLong(maximum);});
+        } catch(Refused refused) {
+            if(refused.code==CAPACITY_LIMIT)throw new MemoryLimit(refused);
+            throw refused;
+        }
         final long id=in.readLong(),capacity=in.readLong();end(in);
         if(id<1 || capacity!=maximum || memories.containsKey(id))throw new IOException("UI memory identity changed");
         final var memory=new Memory(id,capacity);memories.put(id,memory);return memory;
@@ -318,9 +379,19 @@ public final class OwnedLibraryClient implements AutoCloseable {
     }
     private static int kind(Kind kind){return switch(kind){case SELECTED_POST->0;case RAW_PAGE->1;case SOURCE_RASTER->4;case DERIVATIVE->5;case OPAQUE->17;};}
     static Item item(DataInputStream in) throws IOException {
+        return item(in, ArchiveLimits.current());
+    }
+    static Item item(DataInputStream in, ArchiveLimits limits) throws IOException {
         final long id=in.readLong();final int kind=in.readInt();final long length=in.readLong();final var digest=new byte[32];in.readFully(digest);
         final Kind type=switch(kind){case 0->Kind.SELECTED_POST;case 1->Kind.RAW_PAGE;case 4->Kind.SOURCE_RASTER;case 5->Kind.DERIVATIVE;case 16,17->Kind.OPAQUE;default->throw new IOException("Unsupported content class");};
-        if(id<1 || length<0 || length==0 && type!=Kind.OPAQUE || length>(type==Kind.OPAQUE?crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES:16L*1024*1024))throw new IOException("Content item bounds");return new Item(id,type,length,digest);
+        final long maximum = switch (type) {
+            case RAW_PAGE -> limits.supportedBytes;
+            case OPAQUE -> crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES;
+            case SELECTED_POST -> SelectedPostCodec.MAX_PACKAGE_BYTES;
+            default -> OwnedContentLedger.ITEM_LIMIT;
+        };
+        if(id<1 || length<0 || length==0 && type!=Kind.OPAQUE || length>maximum)throw new IOException("Content item bounds");
+        return new Item(id,type,length,digest);
     }
     public long begin(Kind kind,long maximum) throws IOException {
         final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_BEGIN);out.writeInt(kind(kind));out.writeLong(maximum);});
@@ -342,9 +413,12 @@ public final class OwnedLibraryClient implements AutoCloseable {
         final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_INFO);out.writeLong(id);});final var item=item(in);end(in);return item;
     }
     public List<Item> list() throws IOException {
-        final var in=rpc(out->out.writeInt(OwnedContentService.LIBRARY_LIST));final int n=in.readInt();
+        return list(rpc(out->out.writeInt(OwnedContentService.LIBRARY_LIST)), ArchiveLimits.current());
+    }
+    static List<Item> list(DataInputStream in, ArchiveLimits limits) throws IOException {
+        final int n=in.readInt();
         if(n<0 || n>128)throw new IOException("Library count");final var items=new ArrayList<Item>();
-        for(int i=0;i<n;i++)items.add(item(in));end(in);return List.copyOf(items);
+        for(int i=0;i<n;i++)items.add(item(in, limits));end(in);return List.copyOf(items);
     }
     public Item derive(Item source,String mime,int width,int height) throws IOException {
         final int type="image/png".equals(mime)?1:"image/jpeg".equals(mime)?2:0;
@@ -360,6 +434,116 @@ public final class OwnedLibraryClient implements AutoCloseable {
     private static void decision(DataOutputStream out,Review exact) throws IOException {
         out.writeLong(exact.id().getMostSignificantBits());out.writeLong(exact.id().getLeastSignificantBits());out.writeLong(exact.revision());
         out.writeLong(exact.item().id());out.writeLong(exact.item().length());out.write(exact.item().digest());
+    }
+    public crypto.crab.app.purl.utils.ViewerDestination.Kind category(Item item)throws IOException{
+        var in=rpc(out->{out.writeInt(OwnedContentService.RAW_CATEGORY);out.writeLong(item.id());
+            out.writeLong(item.length());out.write(item.digest());});
+        int kind=in.readInt();end(in);
+        var values=crypto.crab.app.purl.utils.ViewerDestination.Kind.values();
+        if(kind< -1 || kind>=values.length)throw new IOException("Raw category bounds");
+        return kind<0?null:values[kind];
+    }
+    public byte[] openRaw(Review exact,java.util.function.BooleanSupplier cancelled)throws IOException{
+        var in=rpc(out->{out.writeInt(OwnedContentService.RAW_OPEN);decision(out,exact);});
+        boolean success=false;byte[] result=null;
+        try {
+            int length=in.readInt();end(in);
+            if(length<1 || length>OwnedRawPage.MAX_INDEX)throw new IOException("Raw index bounds");
+            result=new byte[length];
+            for(int at=0;at<length;at+=32768){
+                if(cancelled.getAsBoolean())throw new IOException("Raw index cancelled");
+                var block=frame(exact,OwnedContentService.RAW_INDEX,at/32768);
+                block.readFully(result,at,Math.min(length-at,32768));end(block);
+            }
+            if(cancelled.getAsBoolean())throw new IOException("Raw index cancelled");
+            success=true;return result;
+        }finally{
+            if(!success){
+                if(result!=null)java.util.Arrays.fill(result,(byte)0);
+                closeRaw(exact);
+            }
+        }
+    }
+    public record Selection(Review review,byte[] index) {}
+    public Selection reviewAndOpenSelection(Item exact,long revision,java.util.function.BooleanSupplier cancelled)throws IOException{
+        if(revision<1)throw new IOException("Invalid preview generation");
+        var in=rpc(out->{out.writeInt(OwnedContentService.RAW_SELECT_REVIEW);out.writeLong(exact.id());out.writeLong(revision);});
+        final var id=new UUID(in.readLong(),in.readLong());final long actual=in.readLong();final var item=item(in);
+        final int length=in.readInt();end(in);
+        if(actual!=revision || item.id()!=exact.id() || item.kind()!=exact.kind() || item.length()!=exact.length()
+                || !MessageDigest.isEqual(item.digest(),exact.digest()))throw new IOException("Selection review identity changed");
+        final var review=new Review(id,actual,item);
+        boolean success=false;byte[] result=null;Throwable failed=null;
+        try {
+            if(length<1 || length>OwnedRawPage.MAX_INDEX)throw new IOException("Selection index bounds");
+            result=new byte[length];
+            for(int at=0;at<length;at+=32768){
+                if(cancelled.getAsBoolean())throw new java.io.InterruptedIOException("Selection index cancelled");
+                var block=frame(review,OwnedContentService.RAW_INDEX,at/32768);
+                block.readFully(result,at,Math.min(length-at,32768));end(block);
+            }
+            if(cancelled.getAsBoolean())throw new java.io.InterruptedIOException("Selection index cancelled");
+            end(rpc(out->{out.writeInt(OwnedContentService.RAW_SELECT_READY);decision(out,review);}));
+            if(cancelled.getAsBoolean())throw new java.io.InterruptedIOException("Selection index cancelled");
+            success=true;return new Selection(review,result);
+        }catch(IOException|RuntimeException|Error error){
+            failed=error;throw error;
+        }finally{
+            if(!success){
+                if(result!=null)java.util.Arrays.fill(result,(byte)0);
+                if(isAlive()){
+                    try{invalidate(review);}
+                    catch(IOException|RuntimeException cleanup){
+                        if(failed!=null)failed.addSuppressed(cleanup);else throw cleanup;
+                    }
+                }
+            }
+        }
+    }
+    public byte[] openSelection(Review exact,java.util.function.BooleanSupplier cancelled)throws IOException{
+        var in=rpc(out->{out.writeInt(OwnedContentService.RAW_SELECT_OPEN);decision(out,exact);});
+        boolean success=false;byte[] result=null;Throwable failed=null;
+        try {
+            int length=in.readInt();end(in);
+            if(length<1 || length>OwnedRawPage.MAX_INDEX)throw new IOException("Selection index bounds");
+            result=new byte[length];
+            for(int at=0;at<length;at+=32768){
+                if(cancelled.getAsBoolean())throw new java.io.InterruptedIOException("Selection index cancelled");
+                var block=frame(exact,OwnedContentService.RAW_INDEX,at/32768);
+                block.readFully(result,at,Math.min(length-at,32768));end(block);
+            }
+            if(cancelled.getAsBoolean())throw new java.io.InterruptedIOException("Selection index cancelled");
+            end(rpc(out->{out.writeInt(OwnedContentService.RAW_SELECT_READY);decision(out,exact);}));
+            if(cancelled.getAsBoolean())throw new java.io.InterruptedIOException("Selection index cancelled");
+            success=true;return result;
+        }catch(IOException|RuntimeException|Error error){
+            failed=error;throw error;
+        }finally{
+            if(!success){
+                if(result!=null)java.util.Arrays.fill(result,(byte)0);
+                if(isAlive()){
+                    try{closeRaw(exact);}
+                    catch(IOException|RuntimeException cleanup){
+                        if(failed!=null)failed.addSuppressed(cleanup);else throw cleanup;
+                    }
+                }
+            }
+        }
+    }
+    private DataInputStream frame(Review exact,int command,int number)throws IOException{
+        var in=rpc(out->{out.writeInt(command);decision(out,exact);out.writeInt(number);});
+        if(in.readInt()!=number || in.available()<1 || in.available()>32768)throw new IOException("Raw frame sequence");
+        return in;
+    }
+    public byte[] resourceFrame(Review exact,int number)throws IOException{
+        var in=frame(exact,OwnedContentService.RAW_FRAME,number);
+        byte[] result=new byte[in.available()];in.readFully(result);return result;
+    }
+    public void drainRaw(Review exact)throws IOException{
+        end(rpc(out->{out.writeInt(OwnedContentService.RAW_DRAIN);decision(out,exact);}));
+    }
+    public void closeRaw(Review exact)throws IOException{
+        end(rpc(out->{out.writeInt(OwnedContentService.RAW_CLOSE);decision(out,exact);}));
     }
     public long keep(Review exact) throws IOException {
         final var in=rpc(out->{out.writeInt(OwnedContentService.LIBRARY_KEEP);decision(out,exact);});final long id=in.readLong();end(in);return id;
@@ -503,7 +687,6 @@ public final class OwnedLibraryClient implements AutoCloseable {
                 if(!MessageDigest.isEqual(digest.digest(),exact.digest()) || cancelled.getAsBoolean())throw new IOException("File copy finish changed");
                 output.flush();
             }
-            if(cancelled.getAsBoolean())throw new IOException("File copy cancelled");
         }catch(java.security.NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
         catch(IOException|RuntimeException|Error failure){
             if(!sourceClosed)try{source(out->{out.writeInt(OwnedContentService.SOURCE_CANCEL);out.writeLong(action);out.writeLong(generation);});}catch(IOException|RuntimeException|Error retained){failure.addSuppressed(retained);}throw failure;
@@ -514,7 +697,7 @@ public final class OwnedLibraryClient implements AutoCloseable {
         if(Thread.currentThread()==thread && !dead && baseMemory!=null) {
             try{baseMemory.close();}catch(IOException|RuntimeException retained){dead=true;}
         }
-        closed=true;dead=true;cancellation.shutdownNow();
+        lossListener=null;closed=true;dead=true;cancellation.shutdownNow();
         if(bound){context.unbindService(connection);bound=false;}
     }
 }

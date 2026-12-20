@@ -33,6 +33,7 @@ public final class OwnedContentService extends Service {
     public static final int LIBRARY_TRANSACTION=IBinder.FIRST_CALL_TRANSACTION+4;
     public static final int LIBRARY_CANCEL_TRANSACTION=IBinder.FIRST_CALL_TRANSACTION+5;
     public static final int LIVE_ROUTE_TRANSACTION=IBinder.FIRST_CALL_TRANSACTION+7, LIVE_REVOKE_TRANSACTION=IBinder.FIRST_CALL_TRANSACTION+8;
+    static final int RAW_CATEGORY=41,RAW_OPEN=42,RAW_INDEX=43,RAW_FRAME=44,RAW_CLOSE=45,RAW_DRAIN=46,RAW_SELECT_OPEN=47,RAW_SELECT_READY=48,RAW_SELECT_REVIEW=49;
     public static final int LIVE_RESERVE=38,LIVE_BIND=39,LIVE_CONTROL=40;
     public static final int LIBRARY_BEGIN=20,LIBRARY_INFO=21,LIBRARY_LIST=22,LIBRARY_DERIVE=23,
             LIBRARY_REVIEW=24,LIBRARY_KEEP=25,LIBRARY_INVALIDATE=26,LIBRARY_DELETE=27,
@@ -161,7 +162,7 @@ public final class OwnedContentService extends Service {
                         catch (Error failure) {
                             // A partially completed but unacknowledged decision cannot be retried as a new one.
                             final var c = client; if (c != null) c.dead = true;
-                            if (store != null) store.ownerLost(); throw failure;
+                            markOwnerLost(); throw failure;
                         }
                         finally { final var c = client; if (c != null && c.dead) retire(c); }
                     });
@@ -216,6 +217,7 @@ public final class OwnedContentService extends Service {
                 if (dead) return;
                 dead = true;
                 final var original=incoming;if(original!=null)original.fence();
+                final var phase=livePhase;if(phase!=null)phase.revoke(false,()->{});
                 if(files!=null)files.requestRasterRetirement();
                 try { worker.execute(() -> retire(this)); }
                 catch (java.util.concurrent.RejectedExecutionException ignored) {
@@ -229,7 +231,7 @@ public final class OwnedContentService extends Service {
             catch (IOException failure) {
                 final var old = client;
                 if (old != null) old.dead = true;
-                if (store != null) store.ownerLost();
+                markOwnerLost();
                 throw failure;
             }
             final var in = new DataInputStream(new ByteArrayInputStream(body)); final int command = in.readInt();
@@ -237,7 +239,7 @@ public final class OwnedContentService extends Service {
                 if (body.length != 4 || high != 0 || low != 0 || request != 0) throw new IOException("Invalid open");
                 if (client != null && client.dead) retire(client);
                 if (client != null) {
-                    if (client.token != token) throw new IOException("Client busy");
+                    if (client.dead || client.token != token) throw new IOException("Client busy");
                     return status(client, 0, 0);
                 }
                 if (openFailed) throw new IOException("Prior opening uncertain");
@@ -297,6 +299,9 @@ public final class OwnedContentService extends Service {
                         store.cleanClose(); break;
                     default: throw new IOException("Unknown command");
                 }
+            } catch (ArchiveAdmissionException refused) {
+                // WRITE checks available space again at the start of each physical batch.
+                error = admissionCode(refused);
             } catch (IOException | IllegalStateException | IllegalArgumentException failure) {
                 error = 1; // A failed decision is cached too. No caller-triggered replay of uncertain I/O.
             }
@@ -344,7 +349,7 @@ public final class OwnedContentService extends Service {
                 current.dispatchedRequest=request;
                 final var task=new FutureTask<byte[]>(()-> {
                     try{return executeLibrary(binding,token,high,low,request,body,callerPid,liveRoute);}
-                    catch(Error failed){final var c=client;if(c!=null)c.dead=true;if(store!=null)store.ownerLost();throw failed;}
+                    catch(Error failed){final var c=client;if(c!=null)c.dead=true;markOwnerLost();throw failed;}
                     finally{final var c=client;if(c!=null && c.dead)retire(c);}
                 });
                 worker.execute(task);final var result=await(task);
@@ -412,7 +417,7 @@ public final class OwnedContentService extends Service {
                 switch(command) {
                     case LIVE_RESERVE -> liveReserve(c,callerPid,in,out);
                     case LIVE_BIND -> {end(in);liveBind(c,liveRoute);}
-                    case LIVE_CONTROL -> liveControl(c,in,out);
+                    case LIVE_CONTROL -> liveControl(c,binding,request,in,out);
                     case LIBRARY_MEMORY_BEGIN -> {
                         final var boot=new UUID(in.readLong(),in.readLong());final long ticks=in.readLong(),policy=in.readLong(),capacity=in.readLong();end(in);
                         if(!mainLibraryCaller(callerPid) || !OwnedContentJournal.uiPolicy(policy) || ticks<1)
@@ -448,8 +453,27 @@ public final class OwnedContentService extends Service {
                                 && kind!=OwnedContentLedger.Kind.SOURCE_RASTER.ordinal() && kind!=OwnedContentLedger.Kind.GENERIC_FILE.ordinal())throw new IOException("Unsupported content kind");
                         if(kind==OwnedContentLedger.Kind.SOURCE_RASTER.ordinal() && (capacity<1 || capacity>4L*1024*1024))
                             throw new IOException("Source raster capacity");
-                        final var a=store.reserve(store.operation(),OwnedContentLedger.Kind.values()[kind],capacity);
-                        allocations.put(a.id,a);writers.put(a.id,store.writer(a));out.writeLong(a.id);
+                        // The caller can request less space, never select the storage profile.
+                        final boolean raw=kind==OwnedContentLedger.Kind.RAW_PAGE.ordinal() && ArchiveLimitSettings.available();
+                        final var limits=raw ? ArchiveLimitSettings.snapshot(context) : null;
+                        // A lower policy can veto the original request before disk or quota checks.
+                        // Never shrink the reviewed reservation and continue the same operation.
+                        if(raw && capacity>limits.inputBytes && capacity<=limits.supportedBytes)
+                            throw new ArchiveAdmissionException(ArchiveAdmissionException.Reason.CHANGED);
+                        final var action=raw ? store.operation(limits) : store.operation();
+                        final var a=store.reserve(action,OwnedContentLedger.Kind.values()[kind],capacity);
+                        allocations.put(a.id,a);
+                        try { writers.put(a.id,store.writer(a)); }
+                        catch(ArchiveAdmissionException refused) {
+                            // Space was rechecked before a writer scope or file was created.
+                            try { store.discard(a);store.cleanup(a);allocations.remove(a.id); }
+                            catch(IOException|RuntimeException uncertain) {
+                                error=OwnedLibraryClient.CLEANUP_UNCERTAIN;
+                                break;
+                            }
+                            throw refused;
+                        }
+                        out.writeLong(a.id);
                     }
                     case LIBRARY_INFO -> {final var a=libraryAllocation(in.readLong());end(in);item(out,library.item(a));}
                     case LIBRARY_LIST -> {
@@ -469,6 +493,34 @@ public final class OwnedContentService extends Service {
                             throw failed;
                         }
                     }
+                    case RAW_CATEGORY -> {
+                        var a=libraryAllocation(in.readLong());long length=in.readLong();byte[] digest=new byte[32];
+                        in.readFully(digest);end(in);
+                        out.writeInt(library.category(a,length,digest,()->c.dead || request<=c.cancelledRequest || binding!=activeBinding));
+                    }
+                    case RAW_OPEN -> {
+                        var d=libraryDecision(in);end(in);
+                        out.writeInt(library.openRaw(d,()->c.dead || request<=c.cancelledRequest || binding!=activeBinding));
+                    }
+                    case RAW_SELECT_REVIEW -> {
+                        final var a=libraryAllocation(in.readLong());final long revision=in.readLong();end(in);
+                        final var opened=library.reviewAndOpenSelection(a,revision,()->c.dead || request<=c.cancelledRequest || binding!=activeBinding);
+                        final var d=opened.decision();
+                        out.writeLong(d.id.getMostSignificantBits());out.writeLong(d.id.getLeastSignificantBits());out.writeLong(d.revision);
+                        item(out,library.item(a));out.writeInt(opened.indexLength());
+                    }
+                    case RAW_SELECT_OPEN -> {
+                        var d=libraryDecision(in);end(in);
+                        out.writeInt(library.openSelection(d,()->c.dead || request<=c.cancelledRequest || binding!=activeBinding));
+                    }
+                    case RAW_SELECT_READY -> {var d=libraryDecision(in);end(in);library.releaseSelectionIndex(d);}
+                    case RAW_INDEX,RAW_FRAME -> {
+                        var d=libraryDecision(in);int number=in.readInt();end(in);
+                        var frame=library.frame(d,command==RAW_INDEX,number);
+                        try{out.writeInt(number);out.write(frame);}finally{Arrays.fill(frame,(byte)0);}
+                    }
+                    case RAW_DRAIN -> {var d=libraryDecision(in);end(in);library.drainRaw(d);}
+                    case RAW_CLOSE -> {libraryDecision(in);end(in);library.closeRaw();}
                     case LIBRARY_REVIEW -> {
                         final var a=libraryAllocation(in.readLong());final long revision=in.readLong();end(in);
                         final var d=library.review(a,revision,()->c.dead || request<=c.cancelledRequest || binding!=activeBinding);
@@ -528,8 +580,15 @@ public final class OwnedContentService extends Service {
                 if(c.dead || request<=c.cancelledRequest || client!=c || binding!=activeBinding) {
                     library.invalidate();throw new IOException("Library owner retired during work");
                 }
-            }catch(OwnedLibrary.FormatRefused format){error=7;}
+            }catch(OwnedLibrary.FormatRefused format){
+                error=format.getCause() instanceof crypto.crab.app.purl.ui.web.ArchiveDocument.Limit
+                        ? OwnedLibraryClient.ARCHIVE_LIMIT : OwnedLibraryClient.FORMAT_REFUSED;
+            }
             catch(OwnedContentLedger.Refused refused){error=2+refused.reason.ordinal();}
+            catch(ArchiveAdmissionException refused){error=admissionCode(refused);}
+            catch(OwnedContentStore.Failed failed){
+                error=failed.getCause() instanceof ArchiveAdmissionException refused ? admissionCode(refused) : 1;
+            }
             catch(IOException|IllegalArgumentException|IllegalStateException failed){error=1;}
             final var encoded=new java.io.ByteArrayOutputStream();final var reply=new java.io.DataOutputStream(encoded);
             c.last=request;c.lastVersion=7;c.lastBody=body.clone();c.lastReply=null;c.lastSourceReply=null;
@@ -537,9 +596,19 @@ public final class OwnedContentService extends Service {
             final var payload=error==0?bytes.toByteArray():new byte[0];reply.writeInt(payload.length);reply.write(payload);
             c.lastLibraryReply=encoded.toByteArray();return c.lastLibraryReply.clone();
         }
+        private static long admissionCode(ArchiveAdmissionException refused) {
+            return switch(refused.reason){
+                case SETTING -> OwnedLibraryClient.ARCHIVE_SETTING;
+                case CHANGED -> OwnedLibraryClient.LIMIT_CHANGED;
+                case SPACE -> OwnedLibraryClient.SPACE_LIMIT;
+                default -> 1L;
+            };
+        }
         private crypto.crab.app.purl.utils.SharingServerConfig liveServers;
         private boolean liveTor,liveBound,liveFileOnly;
         private long liveMaximum;
+        private ArchiveLimits liveLimits;
+        private ArchiveLimits.Transfer liveTransfer;
         private int liveControlCalls;
         private volatile Client liveOwner;
         private volatile crypto.crab.app.purl.live.OwnedTransferService.Job liveJob;
@@ -574,7 +643,12 @@ public final class OwnedContentService extends Service {
             final boolean receive=mode==1 || mode==3;
             final boolean fileOnly=mode==3,tor=in.readBoolean();
             final long maximum=in.readLong();
-            if(maximum<1024*1024 || maximum>crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(2047) || maximum%(1024*1024)!=0)throw new IOException("Invalid live limit snapshot");
+            final int limitMiB=ArchiveLimits.fileLimitMiB(maximum);
+            final boolean preview=receive && !fileOnly && ArchiveLimitSettings.available();
+            final var limits=preview ? ArchiveLimitSettings.snapshot(context) : store.admissionLimits();
+            final var frozen=limits.transfer(limitMiB,receive && fileOnly);
+            // A reviewed capacity is a drift check only. Never use IPC to grant capacity.
+            if(preview && in.readLong()!=frozen.receiveBytes)throw new ArchiveAdmissionException(ArchiveAdmissionException.Reason.CHANGED);
             final var servers=crypto.crab.app.purl.utils.SharingServerConfig.custom(in.readUTF(),in.readUTF(),in.readUTF()).requireRoute(tor);
             final OwnedLibrary.Decision exact=mode==0?libraryDecision(in):null;
             OwnedContentLedger.Allocation generic=null;String offered=null;
@@ -589,26 +663,31 @@ public final class OwnedContentService extends Service {
             if(exact!=null)exact.receipt.checkCurrent();
             final var allocation=exact==null?generic:exact.allocation;
             final var identity=receive?null:store.storedIdentity(allocation,action);
-            if(!receive)OwnedContentLedger.requirePayloadLength(identity.length,maximum);
+            if(!receive)frozen.requireSendIdentity(identity,mode==0);
 
             // Claim the live owner after source validation and before any reservation can commit.
-            liveFileOnly=fileOnly;liveTor=tor;liveMaximum=maximum;
+            liveFileOnly=receive && fileOnly;liveTor=tor;liveMaximum=frozen.fileBytes;liveLimits=limits;liveTransfer=frozen;
             liveOwner=c;liveServers=servers;liveBound=false;liveControlCalls=0;liveReceived=null;livePhase=new OwnedLiveTransportPhase();
-            if(receive) {
-                final var reservation=store.reserveInbound(action);incoming=new IncomingIntent(action,reservation);
-                store.registerWorker(reservation.worker);final var registered=store.incomingControlWorker(reservation.worker);
-                incoming.binding=files.transfer(registered);
-                incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker,liveFileOnly?liveMaximum:Math.min(liveMaximum,16L*1024*1024));
-                if(liveTor)incoming.binding.reserveReceiveRoute();
-                liveJob=incoming.binding.liveJob();incoming.binding.liveIdentity(out);
-            } else {
-                liveName=mode==2?offered:crypto.crab.app.purl.live.LiveFilePolicy.reviewedName(identity.kind==OwnedContentLedger.Kind.SELECTED_POST);
-                ensureSourcePool();
-                final var reservation=store.reserveTransfer(action,allocation);
-                lease=new TransferLease(c,allocation,action,identity,reservation);store.registerWorker(reservation.worker);
-                final var registered=store.handoffWorker(reservation.worker);
-                lease.registered=registered;lease.binding=files.transfer(registered);lease.pid=(int)registered.pid;
-                if(liveTor)lease.binding.reserveReceiveRoute();liveJob=lease.binding.liveJob();lease.binding.liveIdentity(out);
+            try {
+                if(receive) {
+                    final var reservation=store.reserveInbound(action);incoming=new IncomingIntent(action,reservation);
+                    store.registerWorker(reservation.worker);final var registered=store.incomingControlWorker(reservation.worker);
+                    incoming.binding=files.transfer(registered);
+                    incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker,frozen.receiveBytes);
+                    if(liveTor)incoming.binding.reserveReceiveRoute();
+                    liveJob=incoming.binding.liveJob();incoming.binding.liveIdentity(out);
+                } else {
+                    liveName=mode==2?offered:crypto.crab.app.purl.live.LiveFilePolicy.reviewedName(identity.kind==OwnedContentLedger.Kind.SELECTED_POST);
+                    ensureSourcePool();
+                    final var reservation=store.reserveTransfer(action,allocation);
+                    lease=new TransferLease(c,allocation,action,identity,reservation);store.registerWorker(reservation.worker);
+                    final var registered=store.handoffWorker(reservation.worker);
+                    lease.registered=registered;lease.binding=files.transfer(registered);lease.pid=(int)registered.pid;
+                    if(liveTor)lease.binding.reserveReceiveRoute();liveJob=lease.binding.liveJob();lease.binding.liveIdentity(out);
+                }
+            } catch(Exception | Error failure) {
+                if(incoming==null && lease==null)clearLiveOwner();
+                throw failure;
             }
         }
         private void liveBind(Client c,IBinder route) throws Exception {
@@ -620,9 +699,12 @@ public final class OwnedContentService extends Service {
                 servers.mailboxUrl(),servers.fileRelay().host(),Integer.toString(servers.fileRelay().port()),liveName,liveTor?1:0,route,route==null?null:c.token);
             else throw new IOException("Original live operation absent");
         }
-        private void liveControl(Client c,DataInputStream in,java.io.DataOutputStream out) throws Exception {
+        private void liveControl(Client c,long bindingId,long requestId,DataInputStream in,java.io.DataOutputStream out) throws Exception {
             final int command=in.readInt();final String code=in.readUTF();final long deadline=in.readLong();end(in);
             if(command<1 || command>5 || command!=1 && deadline!=0 || code.length()>255 || liveOwner!=c || !liveBound && command!=4 && command!=5)throw new IOException("Live command refused");
+            if(command==1 && (liveTransfer==null || !crypto.crab.app.purl.live.OwnedLiveDeadline.start(
+                    incoming!=null,deadline,android.os.SystemClock.elapsedRealtime(),liveTransfer.receiveMillis)))
+                throw new IOException("Live deadline refused");
             if(++liveControlCalls>crypto.crab.app.purl.live.OwnedTransferService.MAX_LIVE_CONTROLS)throw new IOException("Live control admission exhausted");
             final var binding=incoming!=null?incoming.binding:lease!=null?lease.binding:null;
             if(binding==null)throw new IOException("Live binding lost");
@@ -656,14 +738,24 @@ public final class OwnedContentService extends Service {
                     final boolean uncancelled=livePhase.retired();
                     if(success && uncancelled) {
                         store.completeWorker(token);original.storage.retireAfterWorker();
-                        // Only actual original native/physical/process retirement precedes scratch cleanup.
-                        final var control=store.find(original.reservation.control.id);store.discard(control);store.cleanup(control);
-                        try{liveReceived=store.admitIncoming(receipt,liveFileOnly);received=liveReceived.id;allocations.put(received,liveReceived);}
-                        catch(ReceivedContentClassifier.Refused refused){
-                            final var quarantine=store.find(receipt.allocationId());store.discard(quarantine);store.cleanup(quarantine);received=-2;
+                        try {
+                            // Only actual original native/physical/process retirement precedes scratch cleanup.
+                            final var control=store.find(original.reservation.control.id);store.discard(control);store.cleanup(control);
+                            final var admitted=OwnedIncomingAdmission.admit(
+                                    store,receipt,liveTransfer,liveLimits!=null?liveLimits:store.admissionLimits(),livePhase,
+                                    ()->c.dead || requestId<=c.cancelledRequest || bindingId!=activeBinding,
+                                    allocation->{liveReceived=allocation;allocations.put(allocation.id,allocation);});
+                            received=admitted.receivedCode();
+                        } finally {
+                            incoming=null;
+                            clearLiveOwner();
                         }
-                    } else {original.storage.abortOnOwner();original.storage.retireAfterWorker();store.retireWorker(token);store.cleanupHidden();}
-                    incoming=null;
+                    } else {
+                        original.storage.abortOnOwner();original.storage.retireAfterWorker();
+                        store.retireWorker(token);store.cleanupHidden();
+                        incoming=null;
+                        clearLiveOwner();
+                    }
                 } else {
                     final var original=lease;binding.awaitRetirement(original.registered,success);
                     final boolean uncancelled=livePhase.retired();
@@ -671,14 +763,14 @@ public final class OwnedContentService extends Service {
                         for(final var a:new OwnedContentLedger.Allocation[]{original.reservation.nativeCopy,original.reservation.javaScratch}){store.discard(a);store.cleanup(a);}}
                     else {original.requestRetirement();store.cleanupHidden();}
                     lease=null;
+                    clearLiveOwner();
                 }
-                clearLiveOwner();
                 if(received==0)received=-1;
             }
             writeLiveFacts(out,facts,received);
         }
         private void clearLiveOwner() {
-            liveOwner=null;liveJob=null;liveServers=null;liveName=null;
+            liveOwner=null;liveJob=null;liveServers=null;liveName=null;liveTransfer=null;liveLimits=null;
         }
         private void writeLiveFacts(java.io.DataOutputStream out,OwnedTransferBinding.LiveFacts facts,long received) throws IOException {
             out.writeBoolean(facts.prepared());out.writeBoolean(facts.fenced() || livePhase.revoked());out.writeInt(facts.outcome());out.writeBoolean(facts.retired());
@@ -702,7 +794,7 @@ public final class OwnedContentService extends Service {
                     try { return version>=4?prepareIncoming(binding,token,high,low,request,body,version,callerPid):prepareLease(binding,token,high,low,request,body); }
                     catch(Error failed) {
                         final var c=client; if(c!=null) c.dead=true;
-                        if(store!=null) store.ownerLost(); throw failed;
+                        markOwnerLost(); throw failed;
                     } finally { final var c=client; if(c!=null && c.dead) retire(c); }
                 });
                 worker.execute(task);
@@ -799,7 +891,7 @@ public final class OwnedContentService extends Service {
                     incoming.routeRetirementQueued=new java.util.concurrent.atomic.AtomicBoolean();
                     if(c.dead || !incoming.binding.routeMetadataCurrent(registered))throw new IOException("Original route precharge lost");
                 }
-                incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker,liveFileOnly?liveMaximum:Math.min(liveMaximum,16L*1024*1024));
+                incoming.storage=OwnedInboundStorageEndpoint.create(store,action,reservation,incoming.binding,worker,store.admissionLimits().inputBytes);
                 if(version==5) {
                     if(c.dead || !incoming.routeAdmission.live())throw new IOException("Original route owner lost");
                     incoming.routeControl=routeControl(incoming); // Issued only AFTER actual original fixed admission.
@@ -888,7 +980,7 @@ public final class OwnedContentService extends Service {
                 this.action=action;this.reservation=reservation;
             }
             void requestRetirement() throws IOException {
-                final var exact=store.originalWorker(reservation.worker);fence();final var original=storage;
+                fence();final var exact=store.originalWorker(reservation.worker);final var original=storage;
                 if(binding==null)throw new IOException("Original transfer bind unresolved");
                 binding.awaitRetirement(exact,false);
                 if(original!=null){original.abortOnOwner();original.retireAfterWorker();}else store.cancel(action);
@@ -936,7 +1028,7 @@ public final class OwnedContentService extends Service {
                             if(data.dataAvail()!=0) return false;
                             final var task=new FutureTask<SourceReply>(() -> {
                                 try { return command(request,body); }
-                                catch(Error failed) { owner.dead=true; store.ownerLost(); throw failed; }
+                                catch(Error failed) { owner.dead=true; markOwnerLost(); throw failed; }
                                 finally { if(owner.dead) retire(owner); }
                             });
                             worker.execute(task); final var value=await(task);
@@ -1038,7 +1130,7 @@ public final class OwnedContentService extends Service {
                     try { return executeSource(binding, token, high, low, request, body); }
                     catch (Error failure) {
                         final var c = client; if (c != null) c.dead = true;
-                        if (store != null) store.ownerLost(); throw failure;
+                        markOwnerLost(); throw failure;
                     }
                     finally { final var c = client; if (c != null && c.dead) retire(c); }
                 });
@@ -1085,7 +1177,7 @@ public final class OwnedContentService extends Service {
             try { OwnedContentFdGuard.requireAdmitted(); }
             catch (IOException failure) {
                 final var old = client; if (old != null) old.dead = true;
-                if (store != null) store.ownerLost(); throw failure;
+                markOwnerLost(); throw failure;
             }
             final var c = client;
             if (c == null || c.dead || c.binding != binding || c.token != token
@@ -1188,13 +1280,22 @@ public final class OwnedContentService extends Service {
         private void cleanupHidden() throws IOException {
             store.cleanupHidden();pruneRemovedAllocations();
         }
+        private void markOwnerLost() {
+            try { if (store != null) store.ownerLost(); }
+            catch (RuntimeException ignored) {
+                // Ledger already fenced ownerAlive and recoveryBlocked before any commit failure.
+            }
+        }
         private void retire(Client old) {
-            if (client != old) return;
+            if (old == null || client != old) return;
             // Exact handle closures run on their original serialized writer thread. Death is cancellation,
             // not cleanup or a capacity release. Any close uncertainty keeps this service fenced.
             boolean failed = false;
-            if(!old.token.isBinderAlive())libraryRecoveryNotice|=store.hasUncommittedLibraryDecision();
-            pruneRemovedAllocations();
+            try {
+                if (!old.token.isBinderAlive()) libraryRecoveryNotice |= store.hasUncommittedLibraryDecision();
+            } catch (RuntimeException retained) { failed = true; }
+            try { pruneRemovedAllocations(); }
+            catch (RuntimeException retained) { failed = true; }
             for(final var memory:new java.util.ArrayList<>(uiMemory.values())) {
                 try {
                     // Normal explicit closure already retired its resources. A dead binding alone
@@ -1230,14 +1331,23 @@ public final class OwnedContentService extends Service {
                 try { writer.close(); }
                 catch (IOException | RuntimeException failure) { failed = true; }
             }
+            if (!failed) {
+                try {
+                    final var current = store.status();
+                    if (current.recoveryBlocked || current.ownerLost) failed = true;
+                } catch (RuntimeException retained) { failed = true; }
+            }
             if (failed) {
-                store.ownerLost(); // Preserve maps/dead client and refuse replacement after uncertain retirement.
+                markOwnerLost(); // Preserve maps/dead client and refuse replacement after uncertain retirement.
             } else {
-                try{cleanupHidden();}catch(IOException|RuntimeException retained){store.ownerLost();return;}
+                try { cleanupHidden(); }
+                catch (IOException | RuntimeException retained) { markOwnerLost(); return; }
                 writers.clear(); allocations.clear(); source = null;
                 // Fixed source pool remains physically allocated and durably charged for this
                 // Coordinator/store incarnation. Dead-client closure is not pool retirement.
-                old.token.unlinkToDeath(old, 0); client = null;
+                try { old.token.unlinkToDeath(old, 0); }
+                catch (RuntimeException ignored) { }
+                client = null;
             }
         }
     }

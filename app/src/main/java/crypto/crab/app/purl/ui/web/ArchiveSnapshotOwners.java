@@ -1,5 +1,9 @@
 package crypto.crab.app.purl.ui.web;
 
+import crypto.crab.app.purl.model.ArchiveAdmissionException;
+
+import crypto.crab.app.purl.model.ArchiveLimits;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -280,33 +284,49 @@ final class ArchiveSnapshotOwners implements AutoCloseable {
         return reserve(namespace);
     }
     Candidate reserveExport() throws IOException {
-        if (exportNamespace == null) throw new IOException("Archive export namespace unavailable");
+        if (exportNamespace == null) throw new ArchiveAdmissionException(ArchiveAdmissionException.Reason.UNAVAILABLE);
         return reserve(exportNamespace);
     }
     private Candidate reserve(ArchiveSnapshotNamespace selected) throws IOException {
         synchronized (lock) {
-            if (closed) throw new IOException("Archive owner registry closed");
-            if (owners.size() >= OWNER_LIMIT) throw new IOException("Archive process ownership limit");
+            if (closed) throw new ArchiveAdmissionException(ArchiveAdmissionException.Reason.UNAVAILABLE);
+            if (owners.size() >= OWNER_LIMIT) throw new ArchiveAdmissionException(ArchiveAdmissionException.Reason.STAGE_FULL);
             Candidate candidate = new Candidate(selected); owners.put(candidate.token, candidate); return candidate;
         }
     }
     /** Nonblocking submission. False means explicit busy/stale refusal, not a queued job. */
-    boolean prepareStage(Candidate candidate) {
+    private static final ArchiveDiskBudget PROCESS_BUDGET = new ArchiveDiskBudget();
+
+    boolean prepareStage(Candidate candidate) { return prepareStage(candidate, ArchiveLimits.current()); }
+
+    boolean prepareStage(Candidate candidate, ArchiveLimits limits) {
+        return prepareStageForIntake(candidate, () -> limits);
+    }
+    @FunctionalInterface interface Intake { ArchiveLimits snapshot() throws IOException; }
+
+    boolean prepareStageForIntake(Candidate candidate, Intake intake) {
         synchronized (lock) { if (candidate.entry != null) return false; }
         return submit(candidate, () -> {
-            ArchiveSnapshotNamespace.Entry entry = candidate.namespace.createSession(deleter);
-            synchronized (lock) { candidate.entry = entry; }
-            if (entry.failure != null) throw entry.failure;
-            ArchiveSnapshotSession.Stage stage = entry.session.createStage();
-            synchronized (lock) { candidate.stage = stage; }
-            candidate.namespace.recordStage(entry, stage);
+            final var limits = intake.snapshot();
+            try {
+                ArchiveSnapshotNamespace.Entry entry = candidate.namespace.createSession(deleter);
+                synchronized (lock) { candidate.entry = entry; }
+                if (entry.failure != null) throw entry.failure;
+                ArchiveSnapshotSession.Stage stage = entry.session.createStage(limits, PROCESS_BUDGET);
+                synchronized (lock) { candidate.stage = stage; }
+                candidate.namespace.recordStage(entry, stage);
+            } catch (ArchiveAdmissionException refusal) { throw refusal; }
+            catch (IOException | RuntimeException failure) {
+                throw new ArchiveAdmissionException(ArchiveAdmissionException.Reason.UNAVAILABLE, failure);
+            }
         }, false);
     }
     /** Provider worker only. Waits for preparation completion, never on UI. */
     Producer awaitProducer(Candidate candidate) throws IOException, InterruptedException {
         synchronized (lock) {
             while (candidate.busy && live(candidate)) lock.wait();
-            if (!live(candidate) || candidate.failure != null || candidate.stage == null || candidate.producerClaimed)
+            if (candidate.failure != null) throw candidate.failure;
+            if (!live(candidate) || candidate.stage == null || candidate.producerClaimed)
                 throw new IOException("Archive producer authority unavailable", candidate.failure);
             candidate.producerClaimed = true; return new Producer(candidate);
         }

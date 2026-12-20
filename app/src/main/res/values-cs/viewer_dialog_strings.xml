@@ -9,6 +9,7 @@
   <string name="save_limit_e">Archivy mohou obsahovat citlivé informace.</string>
   <string name="save_limit_label">Omezení</string>
   <string name="save_archive_unavailable">Archiv není dostupný</string>
+  <string name="save_archive_load_page">Pro uložení souboru MHT nebo výběr obsahu načtěte stránku. Odkaz můžete uložit i teď.</string>
   <string name="save_file_name_description">Navržený název souboru: %1$s</string>
   <string name="console_subtitle_tor">Prohlížeč Tor · nejnovější poslední</string>
   <string name="console_subtitle_direct">Přímý prohlížeč · nejnovější poslední</string>
@@ -28,4 +29,13 @@
     <string name="onion_route_cancel_close">Zrušit a zavřít prohlížeč</string>
   <string name="debug_prompt_run_effect">Volba Spustit obnoví vše čekající a vypne ladění.</string>
   <string name="debug_prompt_drop_description">Zahodit tento čekající požadavek nebo odpověď; odeslané nelze vzít zpět</string>
+  <string name="save_extract_selected">Vyjmout vybraný obsah</string>
+  <string name="save_extract_note">Vyberte text a obrázky z dočasné kopie stránky.</string>
+  <string name="save_extract_progress">Příprava soukromé kopie</string>
+  <string name="save_extract_size_limit">Archiv přesahuje 16 MiB.</string>
+  <string name="save_extract_text_limit">Stránka obsahuje více než 512 KiB textu k výběru.</string>
+  <string name="save_extract_item_limit">Stránka obsahuje více než 512 položek.</string>
+  <string name="save_extract_structure_limit">Obsah archivu překračuje limity zpracování.</string>
+  <string name="save_extract_failed">Stránku se nepodařilo připravit k výběru obsahu.</string>
+  <string name="save_extract_failure_title">Obsah se nepodařilo vyjmout</string>
 </resources>

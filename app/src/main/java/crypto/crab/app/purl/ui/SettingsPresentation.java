@@ -23,6 +23,7 @@ final class SettingsPresentation {
     final Map<Page,ScrollView> screens=new LinkedHashMap<>();
     final RadioGroup languages;
     final LinearLayout languageHome;
+    final SizeLimitSettings sizes;
     TextView languageError, browsingError;
     Page page=Page.HOME;
     // Reading positions restored from the saved state, each applied when its page is next laid out: a hidden page has no
@@ -42,6 +43,7 @@ final class SettingsPresentation {
             var body=ui.column();body.setTag("settings.body."+value.name());var scroll=ui.scroller(body);scroll.setTag("settings.page."+value.name());
             screens.put(value,scroll);pages.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
         }
+        sizes=new SizeLimitSettings(activity,ui);
         home(body(Page.HOME));browsing(body(Page.BROWSING));protection(body(Page.PROTECTION));appearance(body(Page.APPEARANCE));
         languageHome=ui.column();languageHome.setVisibility(View.GONE);languages=new RadioGroup(activity);languages.setOrientation(LinearLayout.VERTICAL);ui.add(languageHome,languages);ui.add(root,languageHome);
         languages.setSaveFromParentEnabled(false);
@@ -76,6 +78,14 @@ final class SettingsPresentation {
         var names=ui.text("",14,false,ui.muted);names.setId(R.id.i2p_names_summary);names.setVisibility(View.GONE);ui.add((LinearLayout)namesRow.getChildAt(1),names);
         var serverRow=nav(connection,R.id.sharing_servers_open,R.string.settings_section_servers,0,R.drawable.b_ic_dns,()->activity.startActivity(new Intent(activity,SharingServersActivity.class)));
         var summary=ui.text("",14,false,ui.muted);summary.setId(R.id.sharing_servers_summary);summary.setVisibility(View.GONE);ui.add((LinearLayout)serverRow.getChildAt(1),summary);ui.finishRows(connection);
+        final var limits=ui.group(body,R.string.size_limits,false);
+        if(crypto.crab.app.purl.model.ArchiveLimitSettings.available()){
+            sizes.bind(nav(limits,R.id.settings_archive_limit,R.string.size_archive_title,0,
+                    R.drawable.b_ic_file,sizes::openArchive),true);
+        }
+        sizes.bind(nav(limits,R.id.settings_file_limit,R.string.size_file_title,0,
+                R.drawable.b_ic_send,sizes::openFile),false);
+        ui.finishRows(limits);
         var app=ui.group(body,R.string.settings_section_app,false);
         nav(app,R.id.settings_appearance_open,R.string.appearance_title,ui.zorro?R.string.appearance_zorro:R.string.appearance_clear,R.drawable.b_ic_contrast,()->show(Page.APPEARANCE));
         var language=nav(app,R.id.settings_language_open,R.string.language,0,R.drawable.b_ic_translate,this::language);

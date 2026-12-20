@@ -49,6 +49,9 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
     static OwnedContentStore open(Context context) throws IOException {
         return new OwnedContentStore(confined(context));
     }
+    static OwnedContentStore open(Context context, ArchiveLimits limits) throws IOException {
+        return new OwnedContentStore(confined(context), limits);
+    }
     static AndroidOwnedContentFiles confined(Context context) throws IOException {
         if (!OwnedContentService.isStorageProcess(context))
             throw new IOException("Owned store requires the confined service process");
@@ -91,7 +94,8 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         OwnedContentRecovery.requirePixelMemoryRetirement(old,actual);
         if ((old.version != OwnedContentJournal.CAPPED_SERVICE && old.version != OwnedContentJournal.WORKER_SERVICE
                 && old.version != OwnedContentJournal.TRANSFER_SERVICE && old.version != OwnedContentJournal.INBOUND_SERVICE
-                && old.version != OwnedContentJournal.LIBRARY_SERVICE && old.version != OwnedContentJournal.UI_SERVICE && old.version != OwnedContentJournal.LIVE_SERVICE && old.version != OwnedContentJournal.GENERIC_SERVICE && old.version != OwnedContentJournal.CONFIG_SERVICE)
+                && old.version != OwnedContentJournal.LIBRARY_SERVICE && old.version != OwnedContentJournal.UI_SERVICE && old.version != OwnedContentJournal.LIVE_SERVICE && old.version != OwnedContentJournal.GENERIC_SERVICE && old.version != OwnedContentJournal.CONFIG_SERVICE
+                && !OwnedContentJournal.archiveVersion(old.version))
                 || old.state.worker != null || old.kernel.boot.version() != 4 || old.kernel.boot.variant() != 2)
             throw new IOException("Unknown prior service provenance or boot identity");
         if ((old.state.flags & 4) == 0 && old.kernel.boot.equals(current.boot)) {
@@ -153,7 +157,16 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
     @Override public void requireFileSpace(long maximum)throws IOException {
         checkRoot();
         if(maximum<0 || maximum>crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES)throw new IOException("Invalid file reservation");
-        try {if(new android.os.StatFs(root.getPath()).getAvailableBytes()<Math.addExact(maximum,32L*1024*1024))throw new IOException("Insufficient free storage for file reservation");}
+        checkAvailable(maximum);
+    }
+    @Override public void requireArchiveSpace(long maximum) throws IOException {
+        checkRoot();
+        if (maximum < 0 || maximum > OwnedContentLedger.GENERAL_PENDING_LIMIT)
+            throw new IOException("Invalid aggregate disk reservation");
+        checkAvailable(maximum);
+    }
+    private void checkAvailable(long maximum) throws IOException {
+        try {if(new android.os.StatFs(root.getPath()).getAvailableBytes()<Math.addExact(maximum,32L*1024*1024))throw new ArchiveAdmissionException(ArchiveAdmissionException.Reason.SPACE);}
         catch(IllegalArgumentException failure){throw new IOException("Free storage unavailable",failure);}
     }
     @Override public void requireTransferWorkspace(long maximum) throws IOException {
@@ -197,7 +210,8 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
             catch(ErrnoException observed){if(observed.errno!=OsConstants.ESRCH)throw io(observed);}
             transfer=null;return;
         }
-        if((recoveredDomain!=OwnedContentJournal.LIBRARY_SERVICE && recoveredDomain!=OwnedContentJournal.UI_SERVICE && recoveredDomain!=OwnedContentJournal.LIVE_SERVICE && recoveredDomain!=OwnedContentJournal.GENERIC_SERVICE && recoveredDomain!=OwnedContentJournal.CONFIG_SERVICE)
+        if((recoveredDomain!=OwnedContentJournal.LIBRARY_SERVICE && recoveredDomain!=OwnedContentJournal.UI_SERVICE && recoveredDomain!=OwnedContentJournal.LIVE_SERVICE && recoveredDomain!=OwnedContentJournal.GENERIC_SERVICE && recoveredDomain!=OwnedContentJournal.CONFIG_SERVICE
+                && !OwnedContentJournal.archiveVersion(recoveredDomain))
                 || (worker.kind!=OwnedContentJournal.WorkerKind.RASTER && worker.kind!=OwnedContentJournal.WorkerKind.PIXELS))
             throw new IOException("External worker retirement unknown");
         if(raster!=null) {
@@ -351,6 +365,13 @@ final class AndroidOwnedContentFiles implements OwnedContentStore.Files {
         private boolean attempted, closed;
         PrivateReadHandle(File file, FileDescriptor descriptor) { this.file = file; this.descriptor = descriptor; }
         private void active() throws IOException { if (attempted) throw new IOException("Owned read descriptor retired or uncertain"); }
+        @Override public int readAt(long position,byte[] bytes,int offset,int length) throws IOException {
+            active();checkRoot();
+            if(position<0 || length<1 || length>OwnedContentStore.SOURCE_AUTH_CHUNK
+                    || offset<0 || offset>bytes.length-length)throw new IOException("Private frame bound");
+            try { return Os.pread(descriptor,bytes,offset,length,position); }
+            catch(ErrnoException failure){throw io(failure);}
+        }
         @Override public int read(byte[] bytes, int offset, int length) throws IOException {
             active(); checkRoot();
             if (bytes == null || offset < 0 || length < 1 || length > OwnedContentStore.READ_CHUNK_LIMIT

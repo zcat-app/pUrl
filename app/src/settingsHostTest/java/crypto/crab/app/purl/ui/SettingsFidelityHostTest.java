@@ -24,27 +24,40 @@ public class SettingsFidelityHostTest {
     static int tagged(View v,String tag){int n=tag.equals(v.getTag())?1:0;if(v instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)n+=tagged(g.getChildAt(i),tag);return n;}
     static boolean inside(View child,View parent){for(View v=child;v!=null;v=v.getParent() instanceof View p?p:null)if(v==parent)return true;return false;}
     static void assertLandingOrder(SettingsActivity screen) {
-        assertDividedRows(screen, R.id.settings_browsing_open, R.id.web_dns_open, R.id.nym_settings_open,
+        var connection = assertDividedRows(screen, R.string.settings_section_connection, R.id.settings_browsing_open, R.id.web_dns_open, R.id.nym_settings_open,
                 R.id.i2p_names_open, R.id.sharing_servers_open);
-        assertDividedRows(screen, R.id.settings_appearance_open, R.id.settings_language_open, R.id.settings_protection_open);
+        var limits = assertDividedRows(screen, R.string.size_limits, R.id.settings_archive_limit, R.id.settings_file_limit);
+        var app = assertDividedRows(screen, R.string.settings_section_app, R.id.settings_appearance_open, R.id.settings_language_open, R.id.settings_protection_open);
+        ViewGroup body = (ViewGroup) connection.getParent();
+        assertSame(body, limits.getParent());
+        assertSame(body, app.getParent());
+        assertEquals(body.indexOfChild(connection) + 1, body.indexOfChild(limits));
+        assertEquals(body.indexOfChild(limits) + 1, body.indexOfChild(app));
         TextView dns = screen.findViewById(R.id.web_dns_summary);
         assertTrue(dns.isShown());
         assertTrue(inside(dns, screen.findViewById(R.id.web_dns_open)));
         assertFalse(dns.getText().toString().isBlank());
     }
-    private static void assertDividedRows(SettingsActivity screen, int... ids) {
+    private static ViewGroup assertDividedRows(SettingsActivity screen, int title, int... ids) {
         View first = screen.findViewById(ids[0]);
         ViewGroup group = (ViewGroup) first.getParent();
+        ViewGroup section = (ViewGroup) group.getParent();
+        TextView heading = section.findViewWithTag("settings.group.heading");
+        assertEquals(screen.getString(title), heading.getText().toString());
+        assertTrue(heading.isAccessibilityHeading());
         int start = group.indexOfChild(first);
+        assertEquals(heading.getParent() == group ? 1 : 0, start);
+        assertEquals(start + 2 * ids.length - 1, group.getChildCount());
         for (int i = 1; i < ids.length; i++) {
             assertEquals("settings.row.divider", group.getChildAt(start + 2*i - 1).getTag());
             assertSame(screen.findViewById(ids[i]), group.getChildAt(start + 2*i));
         }
+        return section;
     }
     @Test public void landingRowsKeepDividersAndOwnedSummaries()throws Exception{
         for(var skin:Appearance.Skin.values()){
             configure("cs",skin,Appearance.Mode.LIGHT,1);var c=Robolectric.buildActivity(SettingsActivity.class).setup();
-            try{var a=c.get();var p=settings(a);layout(root(a));assertEquals(6,tagged(p.screens.get(SettingsPresentation.Page.HOME),"settings.row.divider"));
+            try{var a=c.get();var p=settings(a);layout(root(a));assertEquals(7,tagged(p.screens.get(SettingsPresentation.Page.HOME),"settings.row.divider"));
                 assertLandingOrder(a);
                 View names=a.findViewById(R.id.i2p_names_summary),summary=a.findViewById(R.id.sharing_servers_summary);
                 assertTrue(inside(names,a.findViewById(R.id.i2p_names_open)));assertTrue(inside(summary,a.findViewById(R.id.sharing_servers_open)));

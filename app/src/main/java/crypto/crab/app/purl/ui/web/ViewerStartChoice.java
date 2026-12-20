@@ -50,7 +50,8 @@ public final class ViewerStartChoice {
         final var head = new LinearLayout(context);
         head.setGravity(Gravity.CENTER_VERTICAL);
         body.addView(head, -1, -2);
-        final var mark = icon(zorro ? R.drawable.e_ic_i2p : R.drawable.b_ic_i2p,
+        final var mark = icon(title == R.string.nym_start_title ? R.drawable.ic_nym_mixnet
+                : zorro ? R.drawable.e_ic_i2p : R.drawable.b_ic_i2p,
                 zorro ? palette.getColor(R.color.e_on_primary) : accent);
         mark.setBackground(shape(zorro ? accent : palette.getColor(R.color.b_primary_container), 0, 0));
         mark.setPadding(d(8), d(8), d(8), d(8));

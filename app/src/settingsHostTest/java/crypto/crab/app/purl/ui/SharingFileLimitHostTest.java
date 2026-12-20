@@ -46,10 +46,11 @@ public final class SharingFileLimitHostTest {
         final var official=crypto.crab.app.purl.utils.SharingServerConfig.official();
         assertTrue(SharedPreferencesUtils.setSharingServerConfig(app,official));
         var controller=Robolectric.buildActivity(SharingServersActivity.class).setup();
+        var limits=Robolectric.buildActivity(SettingsActivity.class).setup();
         try{
             final var screen=controller.get();
             SettingsSectionsHostTest.await(screen,"loading");
-            SettingsSectionsHostTest.await(screen,"fileLimitLoading");
+            SettingsSectionsHostTest.await(SettingsSectionsHostTest.settings(limits.get()).sizes,"loading");
             final var form=SettingsSectionsHostTest.servers(screen);
             form.custom.setChecked(true);
             final EditText mailbox=screen.findViewById(R.id.sharing_mailbox);
@@ -58,8 +59,9 @@ public final class SharingFileLimitHostTest {
             ((EditText)screen.findViewById(R.id.sharing_host)).setText(RELAY);
             ((EditText)screen.findViewById(R.id.sharing_port)).setText("4001");
             form.official.setChecked(true);
-            assertTrue(screen.findViewById(R.id.sharing_file_limit).performClick());
-            final var editor=editor(screen);
+            assertNull(screen.findViewById(R.id.settings_file_limit));
+            assertTrue(limits.get().findViewById(R.id.settings_file_limit).performClick());
+            final var editor=editor(limits.get());
             final EditText input=editor.dialog().findViewById(R.id.live_limit_value);
             for(int valid:new int[]{1,2047}){
                 input.setText(Integer.toString(valid));
@@ -83,8 +85,9 @@ public final class SharingFileLimitHostTest {
             controller=controller.recreate();
             final var again=controller.get();
             SettingsSectionsHostTest.await(again,"loading");
-            SettingsSectionsHostTest.await(again,"fileLimitLoading");
-            final var restored=editor(again);
+            limits=limits.recreate();
+            SettingsSectionsHostTest.await(SettingsSectionsHostTest.settings(limits.get()).sizes,"loading");
+            final var restored=editor(limits.get());
             assertEquals("10000",restored.draft());
             final EditText value=restored.dialog().findViewById(R.id.live_limit_value);
             assertEquals(1,value.getSelectionStart());
@@ -97,18 +100,20 @@ public final class SharingFileLimitHostTest {
             assertDraft(draft,again.findViewById(R.id.sharing_host),again.findViewById(R.id.sharing_port));
             assertEquals(6,draft.getSelectionStart());
             assertEquals(10,draft.getSelectionEnd());
-        }finally{controller.pause().stop().destroy();}
+        }finally{limits.pause().stop().destroy();controller.pause().stop().destroy();}
         final var fresh=Robolectric.buildActivity(SharingServersActivity.class).setup();
+        final var freshSettings=Robolectric.buildActivity(SettingsActivity.class).setup();
         try{
             final var screen=fresh.get();
             SettingsSectionsHostTest.await(screen,"loading");
-            SettingsSectionsHostTest.await(screen,"fileLimitLoading");
-            assertNull(ReflectionHelpers.getField(screen,"fileLimitEditor"));
+            final var sizes=SettingsSectionsHostTest.settings(freshSettings.get()).sizes;
+            SettingsSectionsHostTest.await(sizes,"loading");
+            assertNull(ReflectionHelpers.getField(sizes,"editor"));
             assertEquals(128,LiveFileSettings.read(app));
             assertTrue(SettingsSectionsHostTest.servers(screen).official.isChecked());
             SettingsSectionsHostTest.servers(screen).custom.setChecked(true);
             assertEquals(official.mailboxUrl(),((EditText)screen.findViewById(R.id.sharing_mailbox)).getText().toString());
-        }finally{fresh.pause().stop().destroy();}
+        }finally{freshSettings.pause().stop().destroy();fresh.pause().stop().destroy();}
     }
 
     @Test public void actualLimitEditorSavesIndependentlyAndRetainsAFailedAttempt() throws Exception {
@@ -129,18 +134,19 @@ public final class SharingFileLimitHostTest {
 
     private void exercise(String profile,int width)throws Exception{
         final var controller=Robolectric.buildActivity(SharingServersActivity.class).setup();
+        final var limits=Robolectric.buildActivity(SettingsActivity.class).setup();
         final var screen=controller.get();
         try{
             SettingsSectionsHostTest.await(screen,"loading");
-            await(()->!ReflectionHelpers.<Boolean>getField(screen,"fileLimitLoading"));
+            SettingsSectionsHostTest.await(SettingsSectionsHostTest.settings(limits.get()).sizes,"loading");
             final var presentation=SettingsSectionsHostTest.servers(screen);
-            final View root=SettingsSectionsHostTest.root(screen);
-            final View row=screen.findViewById(R.id.sharing_file_limit);
-            final TextView value=screen.findViewById(R.id.sharing_file_limit_value);
+            final View root=SettingsSectionsHostTest.root(limits.get());
+            final View row=limits.get().findViewById(R.id.settings_file_limit);
+            final TextView value=limits.get().findViewById(R.id.settings_file_limit_value);
             final View serverSave=screen.findViewById(R.id.sharing_save);
-            assertTrue(presentation.body.indexOfChild(presentation.intro)<presentation.body.indexOfChild(row));
-            assertTrue(presentation.body.indexOfChild(row)<presentation.body.indexOfChild(presentation.form));
-            assertEquals(screen.getString(R.string.live_limit_value_text,128),value.getText().toString());
+            assertNull(screen.findViewById(R.id.settings_file_limit));
+            assertTrue(presentation.body.indexOfChild(presentation.intro)<presentation.body.indexOfChild(presentation.form));
+            assertEquals(screen.getString(R.string.size_file_summary,128),value.getText().toString());
             assertTrue(row.isEnabled());
             final View help=help(presentation.intro,screen.getText(R.string.settings_section_info));
             assertNotNull(help);
@@ -151,7 +157,7 @@ public final class SharingFileLimitHostTest {
             capture(root,null,profile+"-screen",width);
 
             assertTrue(row.performClick());
-            final var first=editor(screen);
+            final var first=editor(limits.get());
             assertEquals("128",first.draft());
             capture(root,first.dialog(),profile+"-editor",width);
             assertTrue(first.dialog().getButton(DialogInterface.BUTTON_NEGATIVE).performClick());
@@ -168,7 +174,7 @@ public final class SharingFileLimitHostTest {
             final var saved=SharedPreferencesUtils.getSharingServerConfig(screen);
 
             assertTrue(row.performClick());
-            final var editor=editor(screen);
+            final var editor=editor(limits.get());
             ((EditText)editor.dialog().findViewById(R.id.live_limit_value)).setText("96");
             final var blocker=screen.getFilesDir().toPath().resolve("live-file-limit-v1.new");
             Files.createDirectory(blocker);
@@ -178,11 +184,10 @@ public final class SharingFileLimitHostTest {
                 assertTrue(save.performClick());
                 await(()->save.isEnabled() && editor.dialog().isShowing());
                 final TextView feedback=editor.dialog().findViewById(R.id.live_limit_feedback);
-                assertEquals(screen.getString(R.string.live_limit_save_failed_old,
-                        screen.getString(R.string.live_limit_value_text,128)),feedback.getText().toString());
+                assertEquals(screen.getString(R.string.size_failed,128),feedback.getText().toString());
                 assertEquals("96",editor.draft());
                 assertEquals(128,LiveFileSettings.read(screen));
-                assertEquals(screen.getString(R.string.live_limit_value_text,128),value.getText().toString());
+                assertEquals(screen.getString(R.string.size_file_summary,128),value.getText().toString());
                 assertDraft(mailbox,host,port);
                 capture(root,editor.dialog(),profile+"-write-failed",width);
             }finally{
@@ -192,7 +197,7 @@ public final class SharingFileLimitHostTest {
             assertTrue(save.performClick());
             await(()->!editor.dialog().isShowing());
             assertEquals(96,LiveFileSettings.read(screen));
-            assertEquals(screen.getString(R.string.live_limit_value_text,96),value.getText().toString());
+            assertEquals(screen.getString(R.string.size_file_summary,96),value.getText().toString());
             assertSame(serverSave,screen.findViewById(R.id.sharing_save));
             assertDraft(mailbox,host,port);
             assertTrue(presentation.custom.isChecked());
@@ -223,7 +228,7 @@ public final class SharingFileLimitHostTest {
             assertEquals(saved.mode(),afterBack.mode());
             assertEquals(saved.mailboxUrl(),afterBack.mailboxUrl());
             assertEquals(saved.fileRelay().authority(),afterBack.fileRelay().authority());
-        }finally{controller.pause().stop().destroy();}
+        }finally{limits.pause().stop().destroy();controller.pause().stop().destroy();}
     }
 
     private static View help(View view,CharSequence title){
@@ -241,8 +246,8 @@ public final class SharingFileLimitHostTest {
         assertEquals("4001",port.getText().toString());
     }
 
-    private static FileLimitEditor editor(SharingServersActivity screen){
-        final FileLimitEditor editor=ReflectionHelpers.getField(screen,"fileLimitEditor");
+    private static FileLimitEditor editor(SettingsActivity screen)throws Exception{
+        final FileLimitEditor editor=ReflectionHelpers.getField(SettingsSectionsHostTest.settings(screen).sizes,"editor");
         assertNotNull(editor);
         assertTrue(editor.dialog().isShowing());
         return editor;

@@ -9,6 +9,7 @@
   <string name="save_limit_e">Archives may contain sensitive information.</string>
   <string name="save_limit_label">Limit</string>
   <string name="save_archive_unavailable">Archive unavailable</string>
+  <string name="save_archive_load_page">Load the page to save an MHT file or extract content. You can still save the link.</string>
   <string name="save_file_name_description">Suggested file name: %1$s</string>
   <string name="console_subtitle_tor">Tor viewer · newest last</string>
   <string name="console_subtitle_direct">Direct viewer · newest last</string>
@@ -28,4 +29,13 @@
     <string name="onion_route_cancel_close">Cancel and close viewer</string>
   <string name="debug_prompt_run_effect">Run resumes all paused work and turns debugging off.</string>
   <string name="debug_prompt_drop_description">Drop this paused request or response; already sent work cannot be undone</string>
+  <string name="save_extract_selected">Extract selected content</string>
+  <string name="save_extract_note">Choose text and images from a temporary copy of this page.</string>
+  <string name="save_extract_progress">Preparing a private copy</string>
+  <string name="save_extract_size_limit">The archive exceeds 16 MiB.</string>
+  <string name="save_extract_text_limit">The page has more than 512 KiB of selectable text.</string>
+  <string name="save_extract_item_limit">The page has more than 512 items.</string>
+  <string name="save_extract_structure_limit">The archive contents exceed processing limits.</string>
+  <string name="save_extract_failed">Could not prepare this page for selection.</string>
+  <string name="save_extract_failure_title">Extraction failed</string>
 </resources>

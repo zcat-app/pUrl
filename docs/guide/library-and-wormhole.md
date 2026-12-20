@@ -2,11 +2,11 @@
 
 # Private Library & Live File Sharing (Magic Wormhole)
 
-The **Library** tab combines two privacy tools: an app-private offline library for keeping saved posts/pages, and **Magic Wormhole** live file sharing to send **any file** or kept item straight to a friend without creating an account or uploading to cloud storage.
+On Home, open **Menu → Library** in Clear or Zorro. Clear also has a **Library** tab. To go straight to **Send a file** or **Receive a file**, choose **Menu → Transfer**.
 
-> **How Magic Wormhole works (optional):** When you tap **Send live**, pURL generates a fresh **6-word secret code** (for example `7-aardvark-absurd-accrue-acme-adrift-adult`). You tell your friend that code privately (in person, by voice, or via Signal). Both phones use that code to establish an end-to-end encrypted session and stream the file through a relay server between the two active devices. Nothing is stored in an online inbox — both phones must stay open at the same time.
->
-> **Honest limits:** Magic Wormhole server operators can see connection IP addresses, timing, and file size (even over Tor, anonymity is not guaranteed). pURL does **not** scan files for malware (**Not scanned**).
+Magic Wormhole transfers one file or Library item through a relay with end-to-end encryption. Both devices must stay active. Anyone with the code can access the transfer. The code does not prove identity.
+
+With Direct, server operators can observe your IP address, timing and traffic size. Tor does not guarantee anonymity. pURL does not scan files for malware.
 
 ---
 
@@ -14,72 +14,69 @@ The **Library** tab combines two privacy tools: an app-private offline library f
 
 **Important before keeping items:** Private library items live in Android's app-private `noBackupFilesDir` (excluded from Android cloud backup and device transfer). They are **not encrypted at rest**, are **deleted if you uninstall pURL or clear app data**, and have **no file export** — you can only share kept items via **Send live**.
 
-<img src="../images/07-library-clear.png" alt="Private library screen with Import, Receive live, Send live, 1 kept item, and Storage quota" width="240">
+You can start from either a loaded page or a saved file.
 
-1. First save a webpage as an `.mht` archive from the viewer ([see Part 2 of Debugging & Archiving](debug-and-archive.md#part-2--save-a-webpage-as-an-offline-mht-archive) — direct selection from a live webpage is not available in 2.0.0).
-2. Open **Library → Import saved HTML/MHT** and pick your `.mht`, `.mhtml`, or `.html` file.
-3. Choose how to keep it:
-   - **`Select post content`** *(strips HTML & image metadata)*:
-     1. *(Optional)* Add unverified **Source URL**, **Author**, or **Date**.
-     2. Under **Saved candidates — select explicitly**, long-press/select the text you want and tap **Add**, or tap **Add saved image** on supported PNG/JPEG images.
-     3. Tap **Preview** — pURL re-encodes selected images into fresh static PNGs with EXIF/GPS container metadata removed *(details visible inside the picture itself remain)*.
-     4. Review every item, then tap **Keep** or **Discard**.
-   - **`Review whole raw saved page`** *(keeps full archive bytes, including hidden data)*:
-     1. Wait for the full offline page to finish displaying.
-     2. Tap **Keep** or **Discard**.
+- **From a loaded page**, choose **Save → Extract selected content**. pURL opens a temporary private copy in the composer. You do not need to export a file first.
+- **From a file**, open **Library → Import saved HTML/MHT**. Choose a [saved archive](debug-and-archive.md#part-2--save-a-webpage-as-an-offline-mht-archive) or standalone HTML file. Tap **Select post content** to open the composer. To keep the complete archive instead, choose **Review whole raw saved page**, wait for the offline page to display, then tap **Keep** or **Discard**. The whole page includes hidden or sensitive data.
+
+### Make a Selected post
+
+1. Select the text you want in a saved candidate and tap **Add**. For a supported PNG or JPEG, tap **Add saved image**. Nothing is selected automatically.
+2. Edit the text and use **Move up**, **Move down** or **Remove** to arrange your selection. You can add a **Source URL**, **Author** or **Date**. These details are unverified.
+3. Tap **Preview**. pURL converts selected images into fresh static PNGs without EXIF/GPS metadata. Details visible in the picture remain visible. If the post exceeds **16 MiB**, remove an image or shorten the text and try again.
+4. Review every item. Choose **Re-edit selection** to make changes, **Keep** to add the post to Library, or **Discard** to leave without keeping it.
 
 ---
 
-## Part 2 — Send Any File or Archived Page Live (`Send live`)
+## Part 2 — Send a file or kept item
 
-1. **Pick what to send**:
-   - **Any single file on your phone** (PDF, photo, `.mht` archive, ZIP, etc.): Open **Library → Send live → Choose a file** and select the file in Android's picker.
-   - **A kept Library item**: Open **Library** → tap **Show 1 kept item** / **Show all N kept items** (or pick a kept item from inside **Send live**), review its preview (wait for a Raw page to finish displaying), then tap **Send live**.
-2. On the **Send live** screen:
+1. Choose what to send.
+   - **File on your phone** — Open **Library → Send a file → Choose a file** and pick one file.
+   - **Kept item** — Open **Library → Send a file**, select the kept item and review it. For a Raw page, wait for the full page to display. If needed, tap **Display retained local page**. Tap **Send live** in the preview.
+2. Check the item and its size. In **Transfer settings**, leave **Tor** unchecked for Direct, or check **Tor** and tap **Start Tor** if prompted. Check **File limit** and **Sharing servers**.
+3. Check **I will share this fresh code privately with the intended friend.** Tap **Review transfer**, verify the details and tap **Create code**.
+4. Tap **Copy code**. Share the number and six words, including all hyphens, privately with the intended recipient. The code is for one attempt. Stay on screen until the transfer finishes. If you retry, create a fresh code.
 
-<img src="../images/guide/wormhole-01-send.png" alt="Send live screen annotated with 1 Chosen file and Not scanned notice, 2 Transfer settings, 3 Private code checkbox, 4 Review send" width="260">
-
-- **① File & Not scanned notice**: Confirm the exact filename and byte size.
-- **② Transfer settings**: Tap here if you want to switch between **Direct** and **Tor**, change **File limit**, or pick **Sharing servers** before sending.
-- **③ Private code checkbox**: Check **I will share this fresh code privately with the intended friend.**
-- **④ Review send → Create code**: Once checkbox **③** is checked, **Review send** becomes active — tap it, verify every detail, and tap **Create code**.
-- Tap **Copy code** and share the 6-word **Wormhole code** privately with your friend, then **stay on screen** until they connect and receive the file!
-  - *Note:* **Transport acknowledged** means your friend's device received the authenticated bytes — not that they saved, scanned, or kept the file.
+**Transfer acknowledged** means the recipient’s device acknowledged the transferred data. It does not confirm that the recipient saved, scanned or kept the file.
 
 ---
 
-## Part 3 — Receive a File or Archived Page (`Receive live`)
+## Part 3 — Receive a file or kept item
 
-While your friend's **Send live** screen is showing the code, open **Library → Receive live**:
+1. Open **Library → Receive a file** and enter the sender’s **Wormhole code** exactly, including the number, six words and hyphens.
+2. Under **How to receive**, choose a mode before connecting.
+   - **Preview** lets you review supported Raw saved pages and Selected posts. Pages must fit both the Web archive limit and the File transfer limit. Posts must fit both 16 MiB and the File transfer limit.
+   - **File only** accepts files up to your File transfer limit without preview or Library storage. Use it for ordinary files or pages above the preview limit.
+3. In **Transfer settings**, check the servers and route. Leave **Tor** unchecked for Direct, or check it and tap **Start Tor** if prompted.
+4. Check **I received this code privately from the intended sender.** Tap **Review connection**, verify the details and tap **Connect**.
+5. Check the **Unverified filename** and **Declared size**. Choose **Receive** or **Decline** before the countdown ends (at most 60 seconds). If the offer exceeds your limit, decline it. Adjust the limit or choose **File only** if appropriate and ask the sender for a fresh code.
+6. Review a previewed page or post and choose **Keep** or **Discard**. For a file without preview, tap **Save a copy…**, read the warning, tap **Save a copy…** again and choose a folder. A failed or cancelled save can leave a partial copy.
 
-<img src="../images/guide/wormhole-02-receive.png" alt="Receive live screen annotated with 1 Wormhole code box, 2 Receive as a file without preview, 3 Code from sender checkbox, 4 Review connection" width="260">
+### How long transfers can take
 
-- **① Wormhole code**: Type or paste the exact 6-word code from your friend.
-- **② Receive mode (`Receive as a file, without preview`)**:
-  - **Check this box** when receiving any ordinary file (photo, PDF, ZIP, video, etc.) up to your **File limit**.
-  - **Leave unchecked** when receiving a pURL **Selected post** or **Raw saved page** (up to 16 MiB) that you want to preview and optionally **Keep** in Library.
-- **③ Code from the sender**: Check **I received this code privately from the intended sender.** *(And tap **Transfer settings** right below it if you want to switch between **Direct** and **Tor**.)*
-- **④ Review connection → Connect → Receive**:
-  1. Once the code is entered and checkbox **③** is checked, **Review connection** becomes active — tap it, check the route and servers, and tap **Connect**.
-  2. When the offer arrives, inspect the **Unverified filename** and **Declared size** (60-second offer window), then tap **Receive** (or **Decline**).
-  3. **Save your received item**:
-     - **Ordinary / opaque file**: Shows **Not scanned** (never previewed, opened automatically, or kept in Library). Tap **Save a copy…**, read the warning, and choose a folder in Android's picker.
-     - **Selected post / Raw saved page**: Review the preview, then tap **Keep** or **Discard**.
+The sender’s timer starts at code creation. Sends up to 16 MiB allow five minutes and larger sends allow two hours.
+
+The recipient’s timer starts at **Connect**. For **Preview**, the displayed page limit determines the window. A limit up to 16 MiB allows five minutes and a higher limit allows two hours. **File only** allows two hours. Transfers stop after 60 seconds without progress.
 
 ---
 
-## Part 4 — Adjust `File limit` or Use Custom Servers
+## Part 4 — Adjust the File transfer limit or use custom servers
 
-Open **Settings → Transfer servers** (or **Transfer settings → Sharing servers** during live setup):
+Open **Settings → Size limits**. **Web archive limit** defaults to **64 MiB**. Choose **128 MiB** for larger new pages. Lowering it later leaves kept pages available. Standalone HTML and the main HTML in an archive are limited to 2 MiB.
 
-<img src="../images/guide/wormhole-03-servers.png" alt="Transfer servers screen annotated with 1 File limit, 2 Official/Custom servers selector, 3 Save" width="260">
+For example, with a 64 MiB archive limit and a 128 MiB file limit, you can receive a 90 MiB page using **File only**. With a 32 MiB file limit, pages can be received only up to 32 MiB in either mode.
 
-- **① File limit (`128 MiB`)**: Tap to set any limit from **1** to **2047 MiB** (recommended default: 128 MiB; applies to your next transfer).
-- **② Servers (`Official` / `Custom`)**:
+In **File transfer limit**, choose **1–2047 MiB**.
+The recommended default is **128 MiB**. Changes apply to the next transfer.
+The **File limit** shortcut in Library’s **Transfer settings** edits the same value.
+
+To change servers, open **Settings → Transfer servers** or **Transfer settings → Sharing servers** during live setup. If you change servers during setup, close and reopen setup to use the new pair.
+
+- **Servers (Official / Custom)**
   - **Official** uses the public Magic Wormhole servers (`wss://relay.magic-wormhole.io:443/v1` and `transit.magic-wormhole.io:4001`).
   - **Custom** lets you enter your own **Mailbox → WSS address** (requires TLS 1.2+ trusted by Android system CAs — self-signed/user CAs are rejected) and **Files → Host** and **Port** (end-to-end encrypted TCP without outer TLS; `.onion` relays require Tor).
   - **Both sender and receiver must enter the exact same custom server pair** — the Wormhole code carries no server addresses.
-- **③ Save**: Applies your changes to future transfers without connecting immediately.
+- **Save** applies your changes to future transfers without connecting immediately.
 
 ---
 

@@ -1,6 +1,7 @@
 package crypto.crab.app.purl.ui.web;
 
 import static org.junit.Assert.*;
+import crypto.crab.app.purl.model.ArchiveAdmissionException;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -24,6 +25,22 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Controlled finite slots plus actual files, streams, blocked I/O and identities. */
 public class ArchiveSnapshotOwnersTest {
     @Rule public final TemporaryFolder temporary = new TemporaryFolder();
+
+    @Test public void preflightFailureRetainsItsCauseAndNeverAdmitsAProducer() throws Exception {
+        try (Harness h = harness(Files::delete)) {
+            for (var reason : ArchiveAdmissionException.Reason.values()) {
+                var candidate = h.owners.reserve();
+                var refusal = new ArchiveAdmissionException(reason);
+                assertTrue(h.owners.prepareStageForIntake(candidate, () -> { throw refusal; }));
+                h.preparation.run();
+                assertSame(refusal, assertThrows(ArchiveAdmissionException.class,
+                        () -> h.owners.awaitProducer(candidate)));
+                assertEquals(0, h.owners.status().producers);
+                h.drain();
+                assertEquals(0, h.owners.status().owners);
+            }
+        }
+    }
 
     @Test public void processCeilingIncludesReservationsAndNeverEvictsCurrent() throws Exception {
         try (Harness h = harness(Files::delete)) {

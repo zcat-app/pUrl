@@ -4,6 +4,10 @@
     <item name="live_limit" type="id"/>
     <item name="live_limit_value" type="id"/>
     <item name="live_limit_feedback" type="id"/>
-    <item name="sharing_file_limit" type="id"/>
-    <item name="sharing_file_limit_value" type="id"/>
+    <item name="settings_file_limit" type="id"/>
+    <item name="settings_file_limit_value" type="id"/>
+    <item name="settings_archive_limit" type="id"/>
+    <item name="settings_archive_limit_value" type="id"/>
+    <item name="archive_limit_64" type="id"/>
+    <item name="archive_limit_128" type="id"/>
 </resources>

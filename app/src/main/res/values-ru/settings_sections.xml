@@ -32,7 +32,8 @@
   <string name="settings_section_capture">Снимки и удалённая помощь</string>
   <string name="settings_section_menu">Меню</string>
   <string name="settings_section_info">Сведения</string>
-  <string name="settings_section_server_intro">Оба участника должны использовать одинаковые серверы.</string>
+  <string name="settings_server_mode">Magic Wormhole · %1$s</string>
+  <string name="settings_section_server_intro">Magic Wormhole передаёт файлы между устройствами. Оба участника должны использовать одни и те же серверы.</string>
   <string name="settings_section_server_saved">Сохранено. Эти адреса применятся к следующей передаче.</string>
   <string name="settings_section_server_label">Серверы</string>
   <string name="settings_section_mailbox">Почтовый ящик</string>

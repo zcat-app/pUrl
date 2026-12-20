@@ -616,8 +616,9 @@ public final class ActualSettingsHostTest {
             try {
                 final var summary = (TextView) owner.get().findViewById(R.id.sharing_servers_summary);
                 final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                // The row's short label names the saved mode with the approved Official/Custom words; an unreadable record stays neutral.
-                final String expected = state == 0 ? application.getString(R.string.settings_section_official) : state == 1 ? application.getString(R.string.settings_section_custom) : neutral;
+                // Only a readable saved pair can supply a mode for the Magic Wormhole summary.
+                final String expected = state == 2 ? neutral : application.getString(R.string.settings_server_mode,
+                        application.getString(state == 0 ? R.string.settings_section_official : R.string.settings_section_custom));
                 while (System.nanoTime() < deadline && !expected.contentEquals(summary.getText())) { Shadows.shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5); }
                 assertEquals("sharing state " + state, expected, summary.getText().toString());
                 assertEquals("sharing state " + state + ": the summary is shown inside its own row", View.VISIBLE, summary.getVisibility());

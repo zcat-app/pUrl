@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="size_limits">Limity velikosti</string>
+    <string name="size_file_title">Limit přenosu souborů</string>
+    <string name="size_archive_title">Limit webového archivu</string>
+    <string name="size_file_summary">%1$d MiB · Soubory odesílané nebo přijímané přes Magic Wormhole</string>
+    <string name="size_archive_summary">%1$d MiB · Ukládané a importované stránky</string>
+    <string name="size_file_input">Limit přenosu souborů v MiB</string>
+    <string name="size_mib">MiB</string>
+    <string name="size_file_range">Zvolte 1–2047 MiB. Doporučujeme 128 MiB.</string>
+    <string name="size_file_scope">Platí pro příští odeslaný nebo přijatý soubor. Přenos může omezit volné místo.</string>
+    <string name="size_file_time">Přenos velkých souborů může trvat až 2 hodiny. Po 60 sekundách bez pokroku se ukončí.</string>
+    <string name="size_default">64 MiB (výchozí)</string>
+    <string name="size_large">128 MiB</string>
+    <string name="size_archive_scope">Platí pro nově ukládané nebo importované webové stránky. Uložené stránky zůstanou dostupné.</string>
+    <string name="size_over">Můžete přijímat soubory do %1$d MiB. Pro stránky nad %2$d MiB zvolte Jen soubor a přijměte je bez náhledu.</string>
+    <string name="size_equal">Oba limity jsou %1$d MiB. Webové stránky do %1$d MiB můžete přijímat s náhledem.</string>
+    <string name="size_under">Limit přenosu souborů je %1$d MiB. I s vyšším limitem archivu můžete přijímat stránky jen do %1$d MiB.</string>
+    <string name="size_file_unknown">Limit přenosu souborů není dostupný. Před příjmem ho zkontrolujte.</string>
+    <string name="size_archive_unreadable">Limit archivu se nepodařilo načíst. Zvolte limit a uložte ho.</string>
+    <string name="size_archive_saving">Ukládání limitu archivu…</string>
+    <string name="size_failed">Změnu se nepodařilo uložit. Uložený limit je %1$d MiB.</string>
+    <string name="size_import_limits">MHT/MHTML nejvýše %1$d MiB; samostatné HTML nejvýše 2 MiB. Soubor se nejprve zkopíruje do soukromého úložiště.</string>
+    <string name="size_import_failed">Snímek nelze otevřít. Může být nečitelný, nepodporovaný, nejednoznačný nebo překračovat limity. Zkuste MHT/MHTML nebo samostatný HTML soubor (nejvýše %1$d MiB; HTML nejvýše 2 MiB).</string>
+    <string name="size_archive_exceeded">Archiv přesahuje %1$d MiB.</string>
+    <string name="size_limits_changed">Limity velikosti se změnily. Zkontrolujte je a potvrďte znovu.</string>
+    <string name="size_preview_unavailable">Limit archivu není k dispozici. Zvolte Jen soubor nebo v nastavení uložte nový limit webového archivu.</string>
+    <string name="size_archive_repair">Limit archivu se nepodařilo načíst. V části Nastavení → Limity velikosti uložte limit webového archivu.</string>
+    <string name="size_stage_full">Dočasné úložiště archivů je plné. Zavřete ostatní snímky nebo počkejte na dokončení práce s archivy a zkuste to znovu.</string>
+    <string name="size_space_low">Nedostatek volného místa. Uvolněte místo v zařízení a zkuste to znovu.</string>
+    <string name="size_stage_unavailable">Soukromé úložiště archivů není k dispozici. Zkontrolujte úložiště zařízení a restartujte aplikaci.</string>
+    <string name="size_send_repair">Limit souboru se nepodařilo načíst. Před odesláním uložte novou hodnotu v části Nastavení přenosu → Limit souboru.</string>
+    <string name="size_archive_changed">Limit webového archivu se změnil. Zkontrolujte ho v části Nastavení → Limity velikosti a zkuste to znovu.</string>
+</resources>

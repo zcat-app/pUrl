@@ -7,7 +7,6 @@
     <string name="live_file_limit">File limit: %1$d MiB. Archive previews keep their separate 16 MiB limit.</string>
     <string name="live_limit_title">File limit</string>
     <string name="live_limit_action">File limit: %1$d MiB</string>
-    <string name="live_limit_help">Maximum file size in MiB. Recommended: 128 MiB. Choose 1–2047 MiB. Available storage can require a lower value. A change applies to the next preparation or connection. Large-file sessions can last up to two hours; 60 seconds without progress ends the transfer.</string>
     <string name="live_limit_invalid">Enter a whole number from 1 to 2047.</string>
     <string name="live_limit_read_error">The file limit could not be read. Save a new value to continue.</string>
     <string name="live_offer_over_limit">This offer exceeds the current %1$d MiB receive limit. Decline and reconnect after changing the file limit or receive mode.</string>
@@ -18,6 +17,4 @@
     <string name="live_limit_loading">Loading…</string>
     <string name="live_limit_unavailable">Unavailable</string>
     <string name="live_limit_saving">Saving the file limit…</string>
-    <string name="live_limit_save_failed">Couldn’t save the file limit.</string>
-    <string name="live_limit_save_failed_old">Couldn’t save the file limit. The saved limit is still %1$s.</string>
 </resources>

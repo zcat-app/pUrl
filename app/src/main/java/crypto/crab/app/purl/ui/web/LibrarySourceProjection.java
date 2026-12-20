@@ -1,5 +1,6 @@
 package crypto.crab.app.purl.ui.web;
 
+import crypto.crab.app.purl.model.ArchiveLimits;
 import crypto.crab.app.purl.model.OwnedLibraryClient;
 import crypto.crab.app.purl.utils.ViewerDestination;
 import java.io.IOException;
@@ -31,13 +32,18 @@ final class LibrarySourceProjection {
     static Map<Long,Entry> refresh(List<OwnedLibraryClient.Item> items,Map<Long,Entry> previous,
             OwnedLibraryClient.Item seed,ViewerDestination.Kind seedSource,boolean scan,
             boolean retryUnavailable,Reader reader) throws IOException {
+        return refresh(items, previous, seed, seedSource, scan, retryUnavailable, reader, ArchiveLimits.current());
+    }
+    static Map<Long,Entry> refresh(List<OwnedLibraryClient.Item> items,Map<Long,Entry> previous,
+            OwnedLibraryClient.Item seed,ViewerDestination.Kind seedSource,boolean scan,
+            boolean retryUnavailable,Reader reader,ArchiveLimits limits) throws IOException {
         if(items==null || items.size()>MAX_ITEMS || previous==null || previous.size()>MAX_ITEMS)throw new IOException("Library projection bound");
         // Refuse incoherent native metadata before any payload read.
         final var ids=new HashSet<Long>();
         for(final var item:items) {
             if(item==null || item.id()<1 || item.kind()==null || !ids.add(item.id()))throw new IOException("Library projection identity");
             if(item.kind()==OwnedLibraryClient.Kind.RAW_PAGE
-                    && (item.length()<1 || item.length()>ArchiveDocument.INPUT_LIMIT || item.digest().length!=32))
+                    && (item.length()<1 || item.length()>limits.supportedBytes || item.digest().length!=32))
                 throw new IOException("Library projection source bounds");
         }
         final var next=new LinkedHashMap<Long,Entry>();

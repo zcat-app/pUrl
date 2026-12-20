@@ -3,12 +3,15 @@ package crypto.crab.app.purl.ui.web;
 import crypto.crab.app.purl.model.SelectedPostCodec;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Process-local selection from immutable saved bytes. Contains no Activity, provider or network.
  * This model does not grant raster, scanner, storage/publication or user confirmation authority.
@@ -54,21 +57,38 @@ final class SelectedPostDraft {
     private Decision decision;
 
     SelectedPostDraft(SelectedPostSource.Quarantine saved) throws IOException {
-        if (saved == null) throw new IllegalArgumentException("Missing saved source");
+        this(saved, () -> false);
+    }
+
+    SelectedPostDraft(SelectedPostSource.Quarantine saved, BooleanSupplier cancelled) throws IOException {
+        if (saved == null || cancelled == null) throw new IllegalArgumentException("Missing saved source");
         this.saved = saved;
         final var entries = new ArrayList<Candidate>();
+        final var inspected = new HashMap<Integer, int[]>();
         for (int i = 0; i < saved.entries().size(); i++) {
+            if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted())
+                throw new InterruptedIOException("Cancelled");
             final var entry = saved.entries().get(i);
             if (entry.text() != null) {
                 entries.add(new Candidate(i, entry.text(), null, 0, 0, null));
             } else if (entry.part() != null && entry.omission() == null) {
-                try {
-                    final byte[] bytes=entry.part().bytes();
-                    try {
-                        final var structure = SelectedPostRaster.inspectSource(bytes, entry.part().mimeType(), () -> false);
-                        entries.add(new Candidate(i, null, entry.part().mimeType(), structure.width(), structure.height(), null));
-                    } finally {java.util.Arrays.fill(bytes,(byte)0);}
-                } catch (IOException refused) {
+                final var part = entry.part();
+                if (part.width() > 0 && part.height() > 0) {
+                    entries.add(new Candidate(i, null, part.mimeType(), part.width(), part.height(), null));
+                } else if (part.inMemory()) {
+                    if (!inspected.containsKey(part.ordinal())) {
+                        final byte[] bytes = part.bytes();
+                        try {
+                            final var structure = SelectedPostRaster.inspectSource(bytes, part.mimeType(), cancelled);
+                            inspected.put(part.ordinal(), new int[]{structure.width(), structure.height()});
+                        } catch (SelectedPostRaster.Refused refused) {
+                            inspected.put(part.ordinal(), null);
+                        } finally { java.util.Arrays.fill(bytes, (byte) 0); }
+                    }
+                    final int[] dimensions = inspected.get(part.ordinal());
+                    if (dimensions != null) entries.add(new Candidate(i, null, part.mimeType(), dimensions[0], dimensions[1], null));
+                    else entries.add(new Candidate(i, null, null, 0, 0, SelectedPostSource.Omission.UNSUPPORTED));
+                } else {
                     entries.add(new Candidate(i, null, null, 0, 0, SelectedPostSource.Omission.UNSUPPORTED));
                 }
             } else entries.add(new Candidate(i, null, null, 0, 0, entry.omission()));
@@ -92,15 +112,33 @@ final class SelectedPostDraft {
         current();if(exact==null || !owner.equals(exact.owner()) || generation!=exact.generation())
             throw new IllegalStateException("Stale selected generation");
     }
+    synchronized int sourceLength(Content exact, int ordinal) {
+        requireContent(exact);
+        final var chosen = exact.records().get(ordinal);
+        if (!chosen.image()) throw new IllegalArgumentException("Not a selected image");
+        return saved.entries().get(chosen.sourceOrdinal()).part().length();
+    }
+    /** Streams one selected image in authenticated <=32 KiB chunks without allocating an image-sized buffer. */
+    void copySource(Content exact, int ordinal, SelectedPostSource.ByteSink sink, BooleanSupplier cancelled) throws IOException {
+        final SelectedPostSource.Part part;
+        synchronized (this) {
+            requireContent(exact); final var chosen = exact.records().get(ordinal);
+            if (!chosen.image() || sink == null) throw new IllegalArgumentException("Not a selected image");
+            part = saved.entries().get(chosen.sourceOrdinal()).part();
+        }
+        saved.copyPart(part, sink, () -> cancelled.getAsBoolean() || !isContentCurrent(exact));
+        synchronized (this) { requireContent(exact); }
+    }
     /** One bounded source copy, borrowed synchronously and scrubbed before returning. */
     <T> T withSource(Content exact,int ordinal,SourceConsumer<T> consumer) throws IOException {
-        final Candidate candidate;final byte[] bytes;
+        final Candidate candidate;final SelectedPostSource.Part part;
         synchronized(this) {
             requireContent(exact);final var chosen=exact.records().get(ordinal);
             if(!chosen.image() || consumer==null)throw new IllegalArgumentException("Not a selected image");
             candidate=candidate(chosen.sourceOrdinal());
-            bytes=saved.entries().get(candidate.sourceOrdinal()).part().bytes();
+            part=saved.entries().get(candidate.sourceOrdinal()).part();
         }
+        final byte[] bytes=saved.readPartBytes(part,()->!isContentCurrent(exact));
         try {
             final T result=consumer.use(candidate.mime(),candidate.width(),candidate.height(),bytes);
             synchronized(this){requireContent(exact);}return result;
@@ -180,14 +218,14 @@ final class SelectedPostDraft {
             else {
                 if (deriver == null) throw new IOException("Raster adapter unavailable");
                 final var entry = saved.entries().get(selection.sourceOrdinal());
-                final byte[] bytes=entry.part().bytes();
+                final byte[] bytes = saved.readPartBytes(entry.part(), () -> !isGenerationCurrent(expected));
                 try {
                     final var pixels = deriver.derive(selection.sourceOrdinal(), entry.part().mimeType(), bytes);
                     final var candidate = candidate(selection.sourceOrdinal());
                     if (pixels == null || pixels.isText() || pixels.getWidth() != candidate.width() || pixels.getHeight() != candidate.height())
                         throw new IOException("Different raster result");
                     encoded.add(pixels);
-                } finally {java.util.Arrays.fill(bytes,(byte)0);}
+                } finally { java.util.Arrays.fill(bytes, (byte) 0); }
             }
         }
         final var frozen = new Decision(expected, SelectedPostCodec.create(s, a, d, encoded).getWireBytes());
@@ -206,6 +244,12 @@ final class SelectedPostDraft {
     synchronized void close() { if (!closed) { changed(); closed = true; selected.clear(); } }
     private synchronized void checkGeneration(long expected) {
         current(); if (expected != generation) throw new IllegalStateException("Draft changed during derivation");
+    }
+    private synchronized boolean isContentCurrent(Content exact) {
+        return !closed && exact != null && owner.equals(exact.owner()) && generation == exact.generation();
+    }
+    private synchronized boolean isGenerationCurrent(long expected) {
+        return !closed && expected == generation;
     }
     private void add(Selection selection) {
         if (selected.size() >= SelectedPostCodec.MAX_RECORDS) throw new IllegalArgumentException("Record limit");

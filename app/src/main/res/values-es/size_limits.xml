@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="size_limits">Límites de tamaño</string>
+    <string name="size_file_title">Límite de transferencia</string>
+    <string name="size_archive_title">Límite de archivo web</string>
+    <string name="size_file_summary">%1$d MiB · Archivos enviados o recibidos por Magic Wormhole</string>
+    <string name="size_archive_summary">%1$d MiB · Páginas que guardas o importas</string>
+    <string name="size_file_input">Límite de transferencia en MiB</string>
+    <string name="size_mib">MiB</string>
+    <string name="size_file_range">Elige entre 1 y 2047 MiB. Recomendamos 128 MiB.</string>
+    <string name="size_file_scope">Se aplica al próximo archivo que envíes o recibas. El espacio disponible puede limitar las transferencias.</string>
+    <string name="size_file_time">Las transferencias grandes pueden durar hasta 2 horas. Se detienen tras 60 segundos sin avances.</string>
+    <string name="size_default">64 MiB (por defecto)</string>
+    <string name="size_large">128 MiB</string>
+    <string name="size_archive_scope">Se aplica a las páginas web nuevas que guardes o importes. Las páginas guardadas seguirán disponibles.</string>
+    <string name="size_over">Puedes recibir archivos de hasta %1$d MiB. Para páginas de más de %2$d MiB, elige Solo archivo para recibirlas sin vista previa.</string>
+    <string name="size_equal">Ambos límites son de %1$d MiB. Puedes recibir y previsualizar páginas web de hasta %1$d MiB.</string>
+    <string name="size_under">El límite de transferencia es de %1$d MiB. Puedes recibir páginas de hasta %1$d MiB aunque el límite de archivo web sea mayor.</string>
+    <string name="size_file_unknown">El límite de transferencia no está disponible. Revísalo antes de recibir archivos.</string>
+    <string name="size_archive_unreadable">No se pudo leer el límite de archivo web. Elige un límite y guárdalo.</string>
+    <string name="size_archive_saving">Guardando el límite de archivo web…</string>
+    <string name="size_failed">No se pudo guardar el cambio. El límite guardado es de %1$d MiB.</string>
+    <string name="size_import_limits">MHT/MHTML hasta %1$d MiB; HTML independiente hasta 2 MiB. El archivo se copia primero a un almacenamiento privado.</string>
+    <string name="size_import_failed">No se puede abrir esta copia. Puede ser ilegible, incompatible, ambigua o superar los límites. Prueba un archivo MHT/MHTML o HTML independiente (máximo %1$d MiB; HTML máximo 2 MiB).</string>
+    <string name="size_archive_exceeded">El archivo supera los %1$d MiB.</string>
+    <string name="size_limits_changed">Los límites de tamaño han cambiado. Revísalos y vuelve a confirmar.</string>
+    <string name="size_preview_unavailable">El límite de archivo web no está disponible. Elige Solo archivo o guarda otro límite de archivo web en Ajustes.</string>
+    <string name="size_archive_repair">No se pudo leer el límite de archivo web. Ve a Ajustes → Límites de tamaño y guarda un límite de archivo web.</string>
+    <string name="size_stage_full">El almacenamiento temporal de archivos web está lleno. Cierra otras instantáneas o espera a que finalicen las tareas de archivo y vuelve a intentarlo.</string>
+    <string name="size_space_low">No hay suficiente espacio libre. Libera espacio en el dispositivo y vuelve a intentarlo.</string>
+    <string name="size_stage_unavailable">El almacenamiento privado de archivos web no está disponible. Comprueba el almacenamiento del dispositivo y reinicia la aplicación.</string>
+    <string name="size_send_repair">No se pudo leer el límite de archivo. Abre Ajustes de transferencia → Límite de archivo y guarda un nuevo valor antes de enviar.</string>
+    <string name="size_archive_changed">El límite de archivo web ha cambiado. Revísalo en Ajustes → Límites de tamaño y vuelve a intentarlo.</string>
+</resources>

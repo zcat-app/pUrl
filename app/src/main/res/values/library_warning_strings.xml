@@ -28,7 +28,6 @@
     <string name="live_review_scan_risk">Malicious content may remain undetected. Validation and image conversion do not make content safe.</string>
     <string name="live_received_short_risk">Harmful content may go undetected.</string>
     <string name="live_review_route">Route</string>
-    <string name="live_review_next">Next · Review, then Create code</string>
     <string name="library_warning_file_limit_title">File exceeds the limit</string>
     <string name="live_received_local_title">Received on this device</string>
     <string name="live_verified_size">Verified size</string>

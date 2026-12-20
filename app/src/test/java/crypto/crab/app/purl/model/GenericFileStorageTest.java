@@ -9,7 +9,7 @@ import static org.junit.Assert.*;
 public class GenericFileStorageTest {
     @Test public void uncertainPhysicalCloseAfterJournalFailureIsNeverRetried()throws Exception {
         for(boolean inbound:new boolean[]{false,true})try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);final Allocation file;final AutoCloseable writer;
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);final Allocation file;final AutoCloseable writer;
             if(inbound) {
                 final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);file=store.acceptInbound(r.worker,1024*1024);
                 final var incoming=store.inboundWriter(r.worker);incoming.write(0,new byte[32768],0,32768);writer=incoming;
@@ -26,7 +26,7 @@ public class GenericFileStorageTest {
     }
     @Test public void failedMismatchRetirementCheckpointCannotSkipPhysicalCloseOrPublishReceipt()throws Exception {
         try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);
             final var file=store.acceptInbound(r.worker,1024*1024);final var writer=store.inboundWriter(r.worker);
             final var data=new byte[32768];writer.write(0,data,0,data.length);final long charged=store.status().pendingBytes;
             disk.failNextForce=true;
@@ -37,7 +37,7 @@ public class GenericFileStorageTest {
     }
     @Test public void cancelledInboundBatchCheckpointFailureStillAttemptsPhysicalClose()throws Exception {
         try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);
             final var file=store.acceptInbound(r.worker,1024*1024);final var writer=store.inboundWriter(r.worker);
             writer.write(0,new byte[32768],0,32768);final long charged=store.status().pendingBytes;
             disk.failJournalForceAt=disk.journalForces+2; // Retiring checkpoint succeeds; batch-completion checkpoint fails.
@@ -49,7 +49,7 @@ public class GenericFileStorageTest {
     }
     @Test public void failedCancelledInboundCheckpointStillClosesItsPartialPayload()throws Exception {
         try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);
             final var file=store.acceptInbound(r.worker,1024*1024);final var writer=store.inboundWriter(r.worker);
             writer.write(0,new byte[32768],0,32768);final long charged=store.status().pendingBytes;disk.failNextForce=true;
             assertThrows(OwnedContentStore.Failed.class,writer::close);
@@ -59,7 +59,7 @@ public class GenericFileStorageTest {
     }
     @Test public void emptyFileAlsoNeedsVerifiedEofAndCloseBeforePublication()throws Exception {
         try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);final var source=store.reserve(store.operation(),Kind.GENERIC_FILE,1);
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);final var source=store.reserve(store.operation(),Kind.GENERIC_FILE,1);
             try(final var writer=store.writer(source)){writer.write(new byte[0],0,0);}
             try(final var reader=store.verifiedReader(source,store.operation(),new byte[OwnedContentStore.SOURCE_AUTH_CHUNK],new byte[OwnedContentStore.SOURCE_AUTH_CHUNK],new byte[OwnedContentStore.SOURCE_HASH_BYTES])) {
                 assertFalse(reader.ready());assertThrows(java.io.IOException.class,()->reader.readFullyInto(0,new byte[1],0,1));
@@ -71,7 +71,7 @@ public class GenericFileStorageTest {
     }
     @Test public void largeFileBatchesKeepOriginalDurableIntentAndFullCrashCharge() throws Exception {
         try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);final long maximum=2*1024*1024+17;
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);final long maximum=2*1024*1024+17;
             final var source=store.reserve(store.operation(),Kind.GENERIC_FILE,maximum);
             final var writer=store.writer(source);assertEquals(maximum,disk.payloadMaximum);final long sequence=disk.current().sequence;
             final var bytes=new byte[16384];java.util.Arrays.fill(bytes,(byte)42);
@@ -91,7 +91,7 @@ public class GenericFileStorageTest {
     }
     @Test public void failedBatchedWriteRetainsFullReservationAndCannotSeal() throws Exception {
         try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);final var source=store.reserve(store.operation(),Kind.GENERIC_FILE,2*1024*1024);
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);final var source=store.reserve(store.operation(),Kind.GENERIC_FILE,2*1024*1024);
             final var writer=store.writer(source);writer.write(new byte[32768],0,32768);
             disk.onPayloadWrite=()->{throw new IllegalStateException("synthetic uncertain write");};
             assertThrows(IllegalStateException.class,()->writer.write(new byte[32768],0,32768));disk.onPayloadWrite=null;writer.close();
@@ -101,7 +101,7 @@ public class GenericFileStorageTest {
 
     @Test public void inboundWriteFailureAtomicallyCancelsWorkerAndRetiresOriginalActors() throws Exception {
         for(int version:new int[]{INBOUND_SERVICE,CONFIG_SERVICE})try(final var disk=new OwnedInboundStorageTest.Disk(version)) {
-            final var store=new OwnedContentStore(disk);final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);
+            final var store=new OwnedContentStore(disk, version==CONFIG_SERVICE ? ArchiveLimits.LEGACY : ArchiveLimits.current());final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);
             final var output=store.acceptInbound(r.worker,65536);final var writer=store.inboundWriter(r.worker);
             disk.onPayloadWrite=()->{throw new IllegalStateException("synthetic uncertain write");};
             assertThrows(IllegalStateException.class,()->writer.write(0,new byte[32768],0,32768));disk.onPayloadWrite=null;
@@ -119,7 +119,7 @@ public class GenericFileStorageTest {
         // Admission/checkpoint arithmetic only: no claim of a physical multi-GiB transfer.
         for(long fileBytes:new long[]{128L*1024*1024,crypto.crab.app.purl.live.LiveFilePolicy.configuredBytes(2047),crypto.crab.app.purl.live.LiveFilePolicy.MAX_BYTES})
         try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);
             final var r=store.reserveInbound(store.operation());store.registerWorker(r.worker);store.reserveInboundStorageProfile(r.worker);
             store.acceptInboundStorage(r.worker,fileBytes);
             final var writer=store.inboundWriter(r.worker);assertEquals(fileBytes,disk.payloadMaximum);
@@ -148,7 +148,7 @@ public class GenericFileStorageTest {
     }
     @Test public void largerSourceAndWorkerKeepVersionTwelveAccountingAndExactLength() throws Exception {
         try(final var disk=new OwnedInboundStorageTest.Disk(CONFIG_SERVICE)) {
-            final var store=new OwnedContentStore(disk);final var source=store.reserve(store.operation(),Kind.GENERIC_FILE,128L*1024*1024);
+            final var store=new OwnedContentStore(disk, ArchiveLimits.LEGACY);final var source=store.reserve(store.operation(),Kind.GENERIC_FILE,128L*1024*1024);
             // Actual physical bytes are tiny here: this checks durable source/worker authority,
             // not a claimed 128 MiB runtime send.
             try(final var writer=store.writer(source)){writer.write(new byte[]{42},0,1);}

@@ -226,6 +226,36 @@ case "${PURL_LIVE_TOR_LIFECYCLE_ONLY:-}" in
     1) [[ "$live_tor" == true ]] || fail 'Tor lifecycle-only requires the owned read-only Tor-only profile.'; live_tor_lifecycle=true ;;
     *) fail 'PURL_LIVE_TOR_LIFECYCLE_ONLY must be unset or 1.' ;;
 esac
+live_s5_case=${PURL_LIVE_S5_CASE:-}
+if [[ -n "$live_s5_case" ]]; then
+    [[ "$mode" == --live-delivery ]] || fail 'PURL_LIVE_S5_CASE requires --live-delivery.'
+    [[ "$live_general" == false && -z "${PURL_LIVE_PYTHON_CLIENT:-}" && "$live_tor_lifecycle" == false ]] \
+        || fail 'PURL_LIVE_S5_CASE cannot combine with general-only, Python peer, or Tor lifecycle-only.'
+    case "$live_s5_case" in
+        direct16DormantReceiveReviewKeepAndBoundaries|\
+        direct16DormantColdReopenAndResend|\
+        direct64ReceiveReviewKeepAndBoundaries|\
+        direct64ColdReopenLowerLimitAndResend|\
+        direct64SlowProgressBeyondFiveMinutesSucceeds|\
+        direct128ReceiveReviewKeepAndBoundaries|\
+        direct128ColdReopenAndResend|\
+        oldU1ReceiverOverLimitFormatAndValidMhtDirect|\
+        oldU1ColdReopenAndSenderDirect)
+            [[ "$live_tor" == false ]] || fail 'Direct S5 live case cannot combine with PURL_LIVE_TOR_ONLY=1.' ;;
+        tor64ReceiveReviewKeepAndSeed|\
+        tor64ColdReopenAndResend|\
+        tor128ReceiveReviewKeepAndSeed|\
+        tor128ColdReopenAndResend|\
+        oldU1TorOverLimitAndValidMht)
+            [[ "$live_tor" == true ]] || fail 'Tor S5 live case requires PURL_LIVE_TOR_ONLY=1 and an owned API30/36 read-only AVD.' ;;
+        *)
+            fail "Unknown PURL_LIVE_S5_CASE: $live_s5_case" ;;
+    esac
+    for key in class annotation notAnnotation purlS5Live purlLiveNonce; do
+        [[ -z $(printenv "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.$key" || true) ]] \
+            || fail "S5 live selection owns $key."
+    done
+fi
 memory_receipt=false
 case "${PURL_LIBRARY_MEMORY_RECEIPT:-}" in
     "") ;;
@@ -1202,31 +1232,41 @@ elif [[ "$mode" == --scanner-isolation ]]; then
                 '-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolation=true'
                 "-Pandroid.testInstrumentationRunnerArguments.purlScannerIsolationExpectedSdk=$scanner_expected_sdk")
 elif [[ "$mode" == --live-delivery ]]; then
-    live_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
-    [[ "$live_tor_lifecycle" == false ]] || live_class+='#torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'
-    test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$live_class" "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
-    # File-limit cases run separately. Setup checks are offline only.
-    live_excluded=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
-    test_args+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$live_excluded#externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview,$live_excluded#activeReceiveRetainsLimitAndNextReceiveUsesExternalChange,$live_excluded#receiveCodeRefusalAndReplacementInvalidateReviewBeforeAdmission,$live_excluded#setupBlockersPreserveOriginalPairUntilFreshEntry,$live_excluded#receiveGuideFollowsCodeAndConsentWithoutActingForTheUser,$live_excluded#homeTransferSendStopsAtSourceChoice,$live_excluded#homeTransferReceiveStopsAtEmptySetup")
-    if [[ "$live_direct" == true ]]; then
-        test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase')
-        if [[ "${PURL_LIVE_GENERAL_ONLY:-}" == 1 ]]; then
-            echo 'Live-delivery selection: exact two general-file Direct methods.'
-        else
-            echo 'Live-delivery selection: exact seven Direct methods.'
+    if [[ -n "$live_s5_case" ]]; then
+        test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.ui.web.S5LiveTransferDeviceTest#$live_s5_case"
+                    '-Pandroid.testInstrumentationRunnerArguments.purlS5Live=true'
+                    "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
+        if [[ "$live_tor" == true ]]; then
+            test_args+=("-Pandroid.testInstrumentationRunnerArguments.purlNativeTorLiveExpectedSdk=$live_tor_sdk")
         fi
-        if [[ "$live_general" == true ]]; then test_args+=('-Pandroid.testInstrumentationRunnerArguments.annotation=crypto.crab.app.purl.ui.web.GeneralFileLiveCase'); fi
-    elif [[ "$live_tor" == true ]]; then
-        test_args+=('-Pandroid.testInstrumentationRunnerArguments.annotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase'
-                    "-Pandroid.testInstrumentationRunnerArguments.purlNativeTorLiveExpectedSdk=$live_tor_sdk")
-        if [[ "$live_tor_lifecycle" == true ]]; then
-            echo 'Live-delivery selection: exact one small-fixture native-Tor lifecycle method.'
+        echo "Live-delivery S5 selection: exact method $live_s5_case."
+    else
+        live_class=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
+        [[ "$live_tor_lifecycle" == false ]] || live_class+='#torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'
+        test_args+=("-Pandroid.testInstrumentationRunnerArguments.class=$live_class" "-Pandroid.testInstrumentationRunnerArguments.purlLiveNonce=$live_nonce")
+        # File-limit cases run separately. Setup checks are offline only.
+        live_excluded=crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest
+        test_args+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$live_excluded#externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview,$live_excluded#activeReceiveRetainsLimitAndNextReceiveUsesExternalChange,$live_excluded#receiveCodeRefusalAndReplacementInvalidateReviewBeforeAdmission,$live_excluded#setupBlockersPreserveOriginalPairUntilFreshEntry,$live_excluded#receiveGuideFollowsCodeAndConsentWithoutActingForTheUser,$live_excluded#homeTransferSendStopsAtSourceChoice,$live_excluded#homeTransferReceiveStopsAtEmptySetup")
+        if [[ "$live_direct" == true ]]; then
+            test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase')
+            if [[ "${PURL_LIVE_GENERAL_ONLY:-}" == 1 ]]; then
+                echo 'Live-delivery selection: exact two general-file Direct methods.'
+            else
+                echo 'Live-delivery selection: exact seven Direct methods.'
+            fi
+            if [[ "$live_general" == true ]]; then test_args+=('-Pandroid.testInstrumentationRunnerArguments.annotation=crypto.crab.app.purl.ui.web.GeneralFileLiveCase'); fi
+        elif [[ "$live_tor" == true ]]; then
+            test_args+=('-Pandroid.testInstrumentationRunnerArguments.annotation=crypto.crab.app.purl.ui.web.NativeTorLiveCase'
+                        "-Pandroid.testInstrumentationRunnerArguments.purlNativeTorLiveExpectedSdk=$live_tor_sdk")
+            if [[ "$live_tor_lifecycle" == true ]]; then
+                echo 'Live-delivery selection: exact one small-fixture native-Tor lifecycle method.'
+            else
+                test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.TorLifecycleLiveCase')
+                echo 'Live-delivery selection: exact two native-Tor methods.'
+            fi
         else
             test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.TorLifecycleLiveCase')
-            echo 'Live-delivery selection: exact two native-Tor methods.'
         fi
-    else
-        test_args+=('-Pandroid.testInstrumentationRunnerArguments.notAnnotation=crypto.crab.app.purl.ui.web.TorLifecycleLiveCase')
     fi
 elif [[ "$mode" == --owned-storage ]]; then
     test_args+=('-Pandroid.testInstrumentationRunnerArguments.class=crypto.crab.app.purl.model.OwnedStoragePrerequisiteTest'
@@ -1306,31 +1346,39 @@ if sys.argv[4]:
         raise SystemExit('ERROR: Explicit focused instrumentation selection did not execute exactly.')
 if sys.argv[2] == '--live-delivery':
     import os
-    expected_class = 'crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest'
-    expected = {
-        'directEmptySmallMaximumOpaqueAndRawStayExactAndFresh',
-        'declineCancelExpiryAndMalformedNeverPublish',
-        'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt',
-        'opaqueExportRequiresWarningCreatesNewExactCopyAndPreservesCancelledOrFailedDecision',
-        'directSelectedPostUsesActualEntryOfferClosedReceiptAndNativePreview',
-        'receiverAbsoluteAndNoProgressRetireOriginalOperationWithoutPublishing',
-        'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview',
-        'documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview',
-        'generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
-    if os.environ.get('PURL_LIVE_DIRECT_ONLY') == os.environ.get('PURL_LIVE_TOR_ONLY') == '1':
-        raise SystemExit('ERROR: Conflicting live-delivery selections.')
-    if os.environ.get('PURL_LIVE_DIRECT_ONLY') == '1':
-        expected -= {'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt','generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
-        if os.environ.get('PURL_LIVE_GENERAL_ONLY') == '1':
-            expected = {'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview','documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview'}
-    elif os.environ.get('PURL_LIVE_TOR_ONLY') == '1':
-        expected = {'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt','generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
-        if os.environ.get('PURL_LIVE_TOR_LIFECYCLE_ONLY') == '1':
-            expected = {'torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'}
-    if (classes != {expected_class} or tests != len(expected) or len(cases) != len(expected)
-            or {case.get('name') for case in cases} != expected
-            or any(case.find(tag) is not None for case in cases for tag in ('failure','error','skipped'))):
-        raise SystemExit('ERROR: Exact live-delivery functional matrix did not pass.')
+    s5_case = os.environ.get('PURL_LIVE_S5_CASE', '')
+    if s5_case:
+        expected_class = 'crypto.crab.app.purl.ui.web.S5LiveTransferDeviceTest'
+        if (classes != {expected_class} or tests != 1 or len(cases) != 1
+                or cases[0].get('name') != s5_case
+                or any(case.find(tag) is not None for case in cases for tag in ('failure', 'error', 'skipped'))):
+            raise SystemExit('ERROR: Exact S5 live-delivery method did not pass.')
+    else:
+        expected_class = 'crypto.crab.app.purl.ui.web.LiveDeliveryDeviceTest'
+        expected = {
+            'directEmptySmallMaximumOpaqueAndRawStayExactAndFresh',
+            'declineCancelExpiryAndMalformedNeverPublish',
+            'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt',
+            'opaqueExportRequiresWarningCreatesNewExactCopyAndPreservesCancelledOrFailedDecision',
+            'directSelectedPostUsesActualEntryOfferClosedReceiptAndNativePreview',
+            'receiverAbsoluteAndNoProgressRetireOriginalOperationWithoutPublishing',
+            'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview',
+            'documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview',
+            'generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
+        if os.environ.get('PURL_LIVE_DIRECT_ONLY') == os.environ.get('PURL_LIVE_TOR_ONLY') == '1':
+            raise SystemExit('ERROR: Conflicting live-delivery selections.')
+        if os.environ.get('PURL_LIVE_DIRECT_ONLY') == '1':
+            expected -= {'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt','generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
+            if os.environ.get('PURL_LIVE_GENERAL_ONLY') == '1':
+                expected = {'generalFileReceiveAndMaximumExportPreserveEveryByteWithoutPreview','documentPickerSendsEmptyAndMaximumFilesWithoutLibraryReview'}
+        elif os.environ.get('PURL_LIVE_TOR_ONLY') == '1':
+            expected = {'torSelectedPostReceiveSendAndLossBeforeAndAfterLocalReceipt','generalTorMaximumReceiptAndSendRemainBoundToTheOriginalRoute'}
+            if os.environ.get('PURL_LIVE_TOR_LIFECYCLE_ONLY') == '1':
+                expected = {'torLossBeforeAndAfterReceiptRetiresAndPreservesOriginalDecision'}
+        if (classes != {expected_class} or tests != len(expected) or len(cases) != len(expected)
+                or {case.get('name') for case in cases} != expected
+                or any(case.find(tag) is not None for case in cases for tag in ('failure','error','skipped'))):
+            raise SystemExit('ERROR: Exact live-delivery functional matrix did not pass.')
 if sys.argv[2] == '--i2p-archive':
     expected = {('crypto.crab.app.purl.i2p.I2pArchiveDeviceTest', name) for name in
                 ('actualI2pCaptureSurvivesRetirementAndReopensOffline', 'actualI2pChildRetiresParentAndReturnsToExactOfflineBytes')}

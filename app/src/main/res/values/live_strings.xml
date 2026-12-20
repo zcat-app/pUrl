@@ -65,4 +65,15 @@
     <string name="live_setup_servers_back">The addresses above still apply to this draft. To use the newly saved servers, press the “%1$s” button, then close and reopen transfer setup.</string>
     <string name="live_receive_check_guide">Check how you’ll receive the file and who sent the code.</string>
     <string name="live_receive_review_guide">Review the connection.</string>
+    <string name="live_opening_receive">Preparing to receive…</string>
+    <string name="live_opening_send">Preparing to send…</string>
+    <string name="live_mode_preview_short">Preview</string>
+    <string name="live_mode_file_short">File only</string>
+    <string name="live_mode_preview_limit">Pages and posts up to %1$d MiB</string>
+    <string name="live_mode_preview_limit_split">Pages up to %1$d MiB · posts up to %2$d MiB</string>
+    <string name="live_mode_file_limit">Up to %1$d MiB · no preview · not kept in Library</string>
+    <string name="live_mode_compact_preview">Preview · up to %1$d MiB</string>
+    <string name="live_mode_compact_preview_split">Preview · pages %1$d MiB · posts %2$d MiB</string>
+    <string name="live_mode_compact_file">File only · up to %1$d MiB</string>
+    <string name="live_review_details">Technical details</string>
 </resources>

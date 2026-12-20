@@ -1,5 +1,7 @@
 package crypto.crab.app.purl.ui.web;
 
+import crypto.crab.app.purl.model.ArchiveLimits;
+
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
@@ -27,6 +29,7 @@ final class ArchiveNativeCapture extends ArchiveCapture {
     private static final int F_SETPIPE_SZ = 1031, F_GETPIPE_SZ = 1032;
     private static final long CAPTURE_MS = 30_000;
     final File stage;
+    private final java.io.OutputStream pending;
     final String destination;
     final int capacity;
     final long originalInode, originalDevice;
@@ -47,9 +50,24 @@ final class ArchiveNativeCapture extends ArchiveCapture {
 
     /** Ownership I/O only. The stage must be minted by the caller's archive owner. */
     ArchiveNativeCapture(File stage, long limit, BooleanSupplier cancellation) throws IOException {
+        this(stage, null, limit, cancellation);
+    }
+
+    ArchiveNativeCapture(File stage, java.io.OutputStream pending, long limit, BooleanSupplier cancellation) throws IOException {
+        this(stage, pending, limit, ArchiveLimits.current(), cancellation);
+    }
+
+    ArchiveNativeCapture(File stage, java.io.OutputStream pending, ArchiveLimits limits,
+                          BooleanSupplier cancellation) throws IOException {
+        this(stage, pending, limits.inputBytes, limits, cancellation);
+    }
+
+    private ArchiveNativeCapture(File stage, java.io.OutputStream pending, long limit,
+                          ArchiveLimits limits, BooleanSupplier cancellation) throws IOException {
         offMain();
-        if (limit < 1 || limit > ArchiveDocument.INPUT_LIMIT) throw new IOException("Native archive output limit");
-        this.stage = Objects.requireNonNull(stage);
+        if (limit < 1 || limit > limits.inputBytes) throw new IOException("Native archive output limit");
+        this.stage = pending == null ? Objects.requireNonNull(stage) : null;
+        this.pending = pending;
         this.limit = limit;
         this.cancellation = Objects.requireNonNull(cancellation);
         try {
@@ -97,15 +115,16 @@ final class ArchiveNativeCapture extends ArchiveCapture {
     /** Returns/throws only after actual original descriptor/writer retirement.
      * Missing callback or unproved closure keeps this original worker occupied.
      */
-    @Override void collect() throws IOException {
+    @Override ArchiveTransferWorker.Receipt collect() throws IOException {
         offMain();
         synchronized (this) {
             if (collecting) throw new IOException("Native archive collector already owned");
             collecting = true;
         }
+        final var digest = ArchiveWalk.sha256();
         final byte[] bytes = new byte[PIPE_BYTES];
-        try (final var output = outputStream = new FileOutputStream(stage)) {
-            outputDescriptor = output.getFD();
+        try (final var output = pending == null ? (outputStream = new FileOutputStream(stage)) : pending) {
+            if (outputStream != null) outputDescriptor = outputStream.getFD();
             while (true) {
                 final boolean stop = stopRequested();
                 synchronized (this) { if (stop && !invoked) refused = true; }
@@ -117,12 +136,13 @@ final class ArchiveNativeCapture extends ArchiveCapture {
                 if (count == 0) { eof = true; break; }
                 received += count;
                 if (count > limit - stored) {
-                    overflow = true; problem(new IOException("Native archive output exceeds limit")); break;
+                    overflow = true; problem(new ArchiveDocument.Limit(ArchiveDocument.Limit.Kind.SIZE, "Native archive output exceeds limit")); break;
                 }
+                digest.update(bytes, 0, count);
                 output.write(bytes, 0, count); stored += count;
             }
             output.flush();
-            if (eof && !stopRequested()) output.getFD().sync();
+            if (eof && !stopRequested() && outputDescriptor != null) outputDescriptor.sync();
         } catch (IOException | ErrnoException | RuntimeException error) {
             problem(new IOException("Native archive collection unavailable", error));
         } finally {
@@ -140,6 +160,7 @@ final class ArchiveNativeCapture extends ArchiveCapture {
             error = failure;
         }
         if (error != null) throw error;
+        return new ArchiveTransferWorker.Receipt(stored, digest.digest());
     }
 
     private synchronized boolean terminalNative() { return refused && !invoked || callbackSeen; }

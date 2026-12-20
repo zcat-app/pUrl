@@ -51,7 +51,7 @@
     <string name="guide_e2_s4_d">Tor, I2P a Nym se před spuštěním JavaScriptu stále zeptají. Tlačítko „^1“ je bezpečnější volba. Souhlas nezaručuje anonymitu. Na webu JavaScript zapíná i automatické načítání obrázků a úložiště webů.</string>
     <string name="guide_e3_intro">Uchování stránek a příspěvků offline a soukromě.</string>
     <string name="guide_e3_s1_t">Uložte stránku</string>
-    <string name="guide_e3_s1_d">Přidejte ji do adresáře nebo stáhněte archiv MHT.</string>
+    <string name="guide_e3_s1_d">Uložte záložku, stáhněte archiv MHT nebo vyberte části stránky.</string>
     <string name="guide_e3_s2_t">Snímky zůstanou offline</string>
     <string name="guide_e3_s2_d">Skripty, formuláře i online zdroje jsou blokované. Archivy mohou obsahovat citlivé informace.</string>
     <string name="guide_e3_s3_t">Uchovat, nebo odstranit</string>
@@ -90,7 +90,7 @@
     <string name="guide_archive_t">Uložení a otevření archivu</string>
     <string name="guide_archive_d">V prohlížeči otevřete Uložit, zvolte archiv MHT, je-li dostupný, a vyberte výstupní soubor.\nNa obrazovce „^1“ otevřete „^2“ a vyberte „^3“. Pak vyberte podporovaný soubor HTML nebo MHT.\nZůstává místní: skripty, formuláře i síťové zdroje jsou blokovány.\nPodrobnosti vysvětlují omezení; Odkazy ukazují nalezené cíle.\nOtevření online potřebuje nové potvrzení cíle a trasy.\nOtevřít vybere jiný soubor; Načíst znovu zobrazí současný snímek.\nArchiv může obsahovat citlivá data.</string>
     <string name="guide_library_t">Uložení příspěvku do knihovny</string>
-    <string name="guide_library_d">Importujte uložený soubor HTML či MHT do soukromé knihovny.\nZkontrolujte získaný text a obrázky a vyberte, co ponechat.\nPřímý výběr z živé stránky nyní není dostupný.\nNativní náhled a původní zdroj jsou různé pohledy; zdroj je původní, nedůvěryhodný obsah.\nUchovat uloží výběr. Odstranit jej odstraní.\nNic se nekontroluje na malware.\nOtevření odkazu online stále vyžaduje potvrzení.</string>
+    <string name="guide_library_d">Na načtené stránce zvolte „^1“ → „^2“. Z dočasné kopie vyberte text a obrázky. Do knihovny můžete také importovat soubor HTML nebo MHT.\nNativní náhled a původní zdroj jsou různé pohledy; zdroj je původní, nedůvěryhodný obsah.\nUchovat uloží výběr. Odstranit jej odstraní.\nNic se nekontroluje na malware.\nOtevření odkazu online stále vyžaduje potvrzení.</string>
     <string name="guide_saved_t">Uložené odkazy a přenos</string>
     <string name="guide_saved_d">Vyčištěný odkaz uložte mezi Uložené; tam lze změnit jméno, adresu i poznámky. Import a Export přenášejí záložky, nikoli důvěryhodná jména I2P. Před přijetím import zkontrolujte; zrušení nic nezmění. Export může odhalit uložené adresy a poznámky.\n\nV části „^1“ použijte „^2“ k filtrování podle jednoho nebo více témat. Pro import i export otevřete „^3“.</string>
     <string name="guide_route_example_cd">Příklad tras v pURL. ^1, ^2, ^3 a ^4.</string>

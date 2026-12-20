@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="size_limits">Ограничения размера</string>
+    <string name="size_file_title">Лимит передачи файлов</string>
+    <string name="size_archive_title">Лимит веб-архива</string>
+    <string name="size_file_summary">%1$d МиБ · Отправка и получение файлов через Magic Wormhole</string>
+    <string name="size_archive_summary">%1$d МиБ · Страницы для сохранения и импорта</string>
+    <string name="size_file_input">Лимит передачи файлов в МиБ</string>
+    <string name="size_mib">МиБ</string>
+    <string name="size_file_range">Выберите от 1 до 2047 МиБ. Рекомендуем 128 МиБ.</string>
+    <string name="size_file_scope">Лимит действует со следующей отправки или получения файла. Размер может ограничить свободное место.</string>
+    <string name="size_file_time">Передача больших файлов может длиться до 2 часов. Если за 60 секунд нет прогресса, передача прекращается.</string>
+    <string name="size_default">64 МиБ (по умолчанию)</string>
+    <string name="size_large">128 МиБ</string>
+    <string name="size_archive_scope">Применяется к новым страницам при сохранении или импорте. Сохранённые страницы останутся доступны.</string>
+    <string name="size_over">Можно получать файлы до %1$d МиБ. Чтобы получить страницы больше %2$d МиБ без предпросмотра, выберите «Только файл».</string>
+    <string name="size_equal">Оба лимита равны %1$d МиБ. Можно получать и просматривать страницы до %1$d МиБ.</string>
+    <string name="size_under">Лимит передачи файлов — %1$d МиБ. Даже при большем лимите архива можно получить страницы только до %1$d МиБ.</string>
+    <string name="size_file_unknown">Лимит передачи файлов недоступен. Проверьте его перед получением файлов.</string>
+    <string name="size_archive_unreadable">Не удалось прочитать лимит архива. Выберите лимит и сохраните его.</string>
+    <string name="size_archive_saving">Сохранение лимита архива…</string>
+    <string name="size_failed">Не удалось сохранить изменение. Сохранённый лимит — %1$d МиБ.</string>
+    <string name="size_import_limits">MHT/MHTML не более %1$d МиБ; отдельный HTML не более 2 МиБ. Сначала файл копируется в приватное хранилище.</string>
+    <string name="size_import_failed">Не удалось открыть снимок. Возможно, он нечитаемый, неподдерживаемый, неоднозначный или превышает ограничения. Попробуйте MHT/MHTML или отдельный HTML-файл (до %1$d МиБ; HTML до 2 МиБ).</string>
+    <string name="size_archive_exceeded">Размер архива превышает %1$d МиБ.</string>
+    <string name="size_limits_changed">Ограничения размера изменились. Проверьте их и подтвердите ещё раз.</string>
+    <string name="size_preview_unavailable">Лимит веб-архива недоступен. Выберите «Только файл» или сохраните новый лимит веб-архива в настройках.</string>
+    <string name="size_archive_repair">Не удалось прочитать лимит веб-архива. Откройте «Настройки» → «Ограничения размера» и сохраните лимит веб-архива.</string>
+    <string name="size_stage_full">Временное хранилище архивов заполнено. Закройте другие снимки или дождитесь завершения работы с архивами и повторите попытку.</string>
+    <string name="size_space_low">Недостаточно свободного места. Освободите место на устройстве и повторите попытку.</string>
+    <string name="size_stage_unavailable">Закрытое хранилище архивов недоступно. Проверьте хранилище устройства и перезапустите приложение.</string>
+    <string name="size_send_repair">Не удалось прочитать предел файла. Откройте «Настройки передачи» → «Предел файла» и сохраните новое значение перед отправкой.</string>
+    <string name="size_archive_changed">Лимит веб-архива изменился. Проверьте его в разделе «Настройки» → «Ограничения размера» и повторите попытку.</string>
+</resources>

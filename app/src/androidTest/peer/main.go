@@ -16,6 +16,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -32,8 +33,11 @@ type tracked struct {
 	once          sync.Once
 	closed        *atomic.Int32
 	ctx           context.Context
-	delay         time.Duration
-	payloadWrites *atomic.Int32
+	delay          time.Duration
+	delayWindow    time.Duration
+	firstWriteOnce sync.Once
+	firstWriteAt   time.Time
+	payloadWrites  *atomic.Int32
 	observeClose  bool
 	observeOnce   sync.Once
 	onPeerClose   func(int, error)
@@ -52,12 +56,21 @@ func (c *tracked) Write(b []byte) (int, error) {
 				go func() { defer c.observers.Done(); var b [1]byte; n, e := c.Conn.Read(b[:]); c.onPeerClose(n, e) }()
 			})
 		}
-		timer := time.NewTimer(c.delay)
-		defer timer.Stop()
-		select {
-		case <-timer.C:
-		case <-c.ctx.Done():
-			return 0, c.ctx.Err()
+		applyDelay := true
+		if c.delayWindow > 0 {
+			c.firstWriteOnce.Do(func() { c.firstWriteAt = time.Now() })
+			if time.Since(c.firstWriteAt) >= c.delayWindow {
+				applyDelay = false
+			}
+		}
+		if applyDelay {
+			timer := time.NewTimer(c.delay)
+			defer timer.Stop()
+			select {
+			case <-timer.C:
+			case <-c.ctx.Done():
+				return 0, c.ctx.Err()
+			}
 		}
 		c.payloadWrites.Add(1)
 	}
@@ -162,6 +175,10 @@ func payload(r request) ([]byte, error) {
 		return b.Bytes(), nil
 	case "malformed":
 		return []byte("PURLPOSTmalformed"), nil
+	case "mht":
+		return mhtPayload(r.Size, false)
+	case "mht-malformed":
+		return mhtPayload(r.Size, true)
 	case "opaque":
 		if r.Size < 0 || r.Size > 256*1024*1024 {
 			return nil, errors.New("size")
@@ -174,6 +191,54 @@ func payload(r request) ([]byte, error) {
 	default:
 		return nil, errors.New("kind")
 	}
+}
+
+// Deterministic valid or malformed MHT of exact byte length, paired with S5MhtFixture.java.
+func mhtPayload(size int, malformed bool) ([]byte, error) {
+	if size < 0 || size > 256*1024*1024 {
+		return nil, errors.New("size")
+	}
+	sizeText := strconv.Itoa(size)
+	version := "1.0"
+	if malformed {
+		version = "2.0"
+	}
+	prefix := "MIME-Version: " + version + "\r\n" +
+		"Content-Type: multipart/related; boundary=PURLS5MHT\r\n\r\n" +
+		"--PURLS5MHT\r\n" +
+		"Content-Type: text/html; charset=UTF-8\r\n" +
+		"Content-Transfer-Encoding: 7bit\r\n" +
+		"Content-Location: https://example.invalid/s5-mht\r\n\r\n" +
+		"<!doctype html><html><head><title>S5-MHT-" + sizeText + "</title><meta name=\"viewport\" content=\"width=device-width\"></head>" +
+		"<body style=\"margin:0\"><img width=\"64\" height=\"64\" src=\"badge.svg\"><p>S5 MHT " + sizeText + "</p>" +
+		"<script>document.title='bad'</script></body></html>\r\n" +
+		"--PURLS5MHT\r\n" +
+		"Content-Type: image/svg+xml\r\n" +
+		"Content-Transfer-Encoding: 7bit\r\n" +
+		"Content-ID: <badge>\r\n" +
+		"Content-Location: badge.svg\r\n\r\n" +
+		"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 1 1\"><rect width=\"1\" height=\"1\" fill=\"#ff00ff\"/></svg>\r\n" +
+		"--PURLS5MHT\r\n" +
+		"Content-Type: font/woff\r\n" +
+		"Content-Transfer-Encoding: binary\r\n" +
+		"Content-ID: <pad>\r\n" +
+		"Content-Location: https://example.invalid/s5-pad.woff\r\n\r\n"
+	tail := "\r\n--PURLS5MHT--\r\n"
+	padLen := size - len(prefix) - len(tail)
+	if padLen < 1 {
+		return nil, errors.New("mht size")
+	}
+	out := make([]byte, size)
+	off := copy(out, prefix)
+	for i := 0; i < padLen; i++ {
+		if (i & 63) == 63 {
+			out[off+i] = '\n'
+		} else {
+			out[off+i] = byte('a' + (((i&63)*31 + ((i>>10)&255)*17 + 7) & 15))
+		}
+	}
+	copy(out[off+padLen:], tail)
+	return out, nil
 }
 
 // Fixed, nonsecret diagnostics only: never retain peer codes, raw errors or URLs.
@@ -206,7 +271,13 @@ func run() error {
 	if r.Mode == "send-slow" && (r.Kind != "opaque" || r.Size != 16*1024*1024) {
 		return errors.New("partial slow fixture only")
 	}
+	if r.Mode == "send-beyond-short" && (r.Kind != "mht" || r.Size < 256*1024 || r.Size > 16*1024*1024) {
+		return errors.New("beyond-short fixture only")
+	}
 	duration := 350 * time.Second
+	if r.Mode == "send-beyond-short" {
+		duration = 12 * time.Minute
+	}
 	if r.Size > 16*1024*1024 {
 		duration = 40 * time.Minute
 	} // Large counterparts cover the bounded slow-Tor test window.
@@ -238,15 +309,20 @@ func run() error {
 		}
 		admitted.Add(1)
 		delay := time.Duration(0)
+		delayWindow := time.Duration(0)
 		if address == "transit.magic-wormhole.io:4001" {
 			if r.Mode == "send-slow" {
 				delay = 20 * time.Second
+			}
+			if r.Mode == "send-beyond-short" {
+				delay = 20 * time.Second
+				delayWindow = 315 * time.Second
 			}
 			if r.Mode == "send-stall" {
 				delay = 90 * time.Second
 			}
 		}
-		return &tracked{Conn: c, closed: &closed, ctx: ctx, delay: delay, payloadWrites: &payloadWrites, observeClose: r.Mode == "send-slow" || r.Mode == "send-stall", observers: &observers, onPeerClose: func(n int, e error) {
+		return &tracked{Conn: c, closed: &closed, ctx: ctx, delay: delay, delayWindow: delayWindow, payloadWrites: &payloadWrites, observeClose: r.Mode == "send-slow" || r.Mode == "send-stall", observers: &observers, onPeerClose: func(n int, e error) {
 			if n != 0 || e == nil {
 				unexpectedPeerBytes.Store(true)
 				return
@@ -274,7 +350,7 @@ func run() error {
 	ack := false
 	var locallyCancelled, codeAllocated atomic.Bool
 	setupFailure := "none"
-	if r.Mode == "send" || r.Mode == "send-cancel" || r.Mode == "send-expire" || r.Mode == "send-stall" || r.Mode == "send-slow" {
+	if r.Mode == "send" || r.Mode == "send-cancel" || r.Mode == "send-expire" || r.Mode == "send-stall" || r.Mode == "send-slow" || r.Mode == "send-beyond-short" {
 		data, e := payload(r)
 		if e != nil {
 			return e
@@ -285,7 +361,8 @@ func run() error {
 		_, status, e := client.SendFile(ctx, "unverified-file.bin", bytes.NewReader(data), wormhole.WithPURLCodeAllocated(func(code string) error {
 			codeAllocated.Store(true)
 			if r.Mode == "send-cancel" {
-				time.AfterFunc(10*time.Second, func() { locallyCancelled.Store(true); cancel() })
+				// Leave enough headroom for process startup and public relay offer arrival in case=1.
+				time.AfterFunc(30*time.Second, func() { locallyCancelled.Store(true); cancel() })
 			}
 			// Expiry belongs to the app's original offer/operation, not a competing
 			// 90-second peer timer. The finite350-second context still bounds this fixture.

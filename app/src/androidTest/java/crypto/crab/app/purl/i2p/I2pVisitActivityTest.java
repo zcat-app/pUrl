@@ -254,7 +254,10 @@ public final class I2pVisitActivityTest {
                 assertTrue(activity.findViewById(R.id.add_address).performClick());
                 final var save = (android.app.Dialog) I2pBrowsingDeviceTest.field(activity, "dialog");
                 assertNotNull(save);
-                assertTrue(save.findViewById(R.id.dialog_add_archive_mht).performClick());
+                assertEquals(View.GONE, save.findViewById(R.id.dialog_add_archive_mht).getVisibility());
+                assertEquals(View.VISIBLE, save.findViewById(R.id.dialog_archive_unavailable).getVisibility());
+                assertTrue(save.findViewById(R.id.dialog_add_address_book).isEnabled());
+                assertFalse(save.findViewById(R.id.dialog_add_archive_mht).performClick());
                 assertNull("An unready route creates no capture job", I2pBrowsingDeviceTest.field(activity, "archiveJob"));
                 assertNull("An unready route cannot launch a picker", I2pBrowsingDeviceTest.field(activity, "pendingExport"));
                 assertNull(activity.i2pRendererRoute(view));

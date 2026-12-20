@@ -231,15 +231,17 @@ public class ArchiveSnapshotSessionTest {
 
     @Test public void ownershipAndReaderBoundsRefuseWithoutEvictingLiveFilesOrLeases() throws Exception {
         final var session = session("session");
+        final var legacy = crypto.crab.app.purl.model.ArchiveLimitsTest.legacyAllowance();
+        final var budget = new ArchiveDiskBudget();
         final var stages = new ArrayList<ArchiveSnapshotSession.Stage>();
-        for (int i = 0; i < ArchiveSnapshotSession.FILE_LIMIT; i++) stages.add(session.createStage());
-        assertThrows(IOException.class, session::createStage);
+        for (int i = 0; i < ArchiveSnapshotSession.FILE_LIMIT; i++) stages.add(session.createStage(legacy, budget));
+        assertThrows(IOException.class, () -> session.createStage(legacy, budget));
         for (final var stage : stages) {
             assertTrue(stage.file().isFile());
             assertNotNull(Files.readAttributes(stage.file().toPath(), BasicFileAttributes.class).fileKey());
         }
         stages.remove(0).close();
-        final var replacement = session.createStage();
+        final var replacement = session.createStage(legacy, budget);
         Files.writeString(replacement.file().toPath(), html("one"));
         final var snapshot = session.adopt(replacement, "one", document("one"));
         final var readers = new ArrayList<ArchiveSnapshotSession.Lease>();

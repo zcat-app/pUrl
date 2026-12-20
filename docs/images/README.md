@@ -1,8 +1,8 @@
 # Documentation Screenshots (`docs/images/`)
 
-## Clean Screenshots (`docs/images/01-*.png` – `11-*.png`)
+## Clean Screenshots
 
-11 clean, unannotated lossless PNG screenshots (`720×1600`, ~0.98 MiB total) captured from a fresh pURL 2.0.0 debug build (`main @ 673c272`) on a read-only Android 16 (API 36) emulator using synthetic/placeholder data only. Used in `README.md` and `docs/USER_GUIDE.md`, and kept clean for future F-Droid / Fastlane store reuse.
+The 10 remaining clean PNG screenshots (`720×1600`) were captured from a fresh pURL 2.0.0 debug build (`main @ 673c272`) on a read-only Android 16 (API 36) emulator using synthetic/placeholder data only. The original numbering is preserved. Screenshot `07` was retired because its Library actions are outdated.
 
 ## Annotated Walkthrough Screenshots (`docs/images/guide/*.png`)
 
@@ -29,5 +29,5 @@
 
 ## Store / Fastlane Reuse Notes
 
-- Clean shots `01` through `08` in `docs/images/` are ordered as an 8-screenshot product tour suitable for copying/renaming into `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png`…`8.png` if an F-Droid listing is added later.
+- For a store tour, use `01`–`06` and `08` in order. Verify each screen against the release build before publishing.
 - Resolution is `720×1600` (9:20, matching the repo's emulator AVD).

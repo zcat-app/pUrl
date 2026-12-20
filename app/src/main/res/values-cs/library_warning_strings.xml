@@ -8,7 +8,6 @@
     <string name="library_warning_lost_title">Předchozí výběr se ztratil</string>
     <string name="library_warning_storage_title">Úložiště vyžaduje pozornost</string>
     <string name="live_review_send">Zkontrolovat přenos</string>
-    <string name="live_review_send_zorro">Vytvořit kód a odeslat?</string>
     <string name="live_create_reviewed_code">Vytvořit kód</string>
     <string name="live_review_connection">Zkontrolovat připojení</string>
     <string name="live_review_send_guidance">Zkontrolujte údaje a potom vytvořte kód.</string>

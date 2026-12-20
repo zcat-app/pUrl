@@ -32,6 +32,26 @@ class PlanTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 guide.check_links(page)
 
+    def test_fenced_examples_are_neither_links_nor_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / 'guide.md'
+            target = Path(tmp) / 'other.md'
+            for marker in ('`', '~'):
+                with self.subTest(marker=marker):
+                    example = (f'  {marker * 4}markdown\n[demo](missing.md)\n'
+                               f'{marker * 3}\n# Example\n  {marker * 5}  \n# Real\n')
+                    target.write_text(example)
+                    page.write_text(example + '[good](other.md#real)\n')
+                    guide.check_links(page)
+                    for ref in ('#example', 'other.md#example'):
+                        page.write_text(example + f'[bad]({ref})\n')
+                        with self.assertRaises(ValueError):
+                            guide.check_links(page)
+
+    def test_fence_requires_matching_close(self):
+        self.assertEqual('before', guide.prose('before\n~~~\n```\n# Hidden'))
+        self.assertEqual('after', guide.prose('```\n``` text\n# Hidden\n```\nafter'))
+
     def test_real_guide_and_bad_variants(self):
         summary, detail = [(guide.ROOT / path).read_text() for path in guide.GUIDES]
         strings = guide.labels()

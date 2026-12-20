@@ -37,8 +37,25 @@ def check_flow(summary, detail, strings):
                      'live_review_connection live_receive_review_connect live_save live_save')
 
 
+def prose(text):
+    """Exclude fenced examples from link, heading and action checks."""
+    fence = None
+    lines = []
+    for line in text.splitlines():
+        if fence:
+            if re.fullmatch(r' {0,3}' + fence[0] + '{' + str(len(fence)) + r',}[ \t]*', line):
+                fence = None
+            continue
+        opening = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
+        if opening and not (opening[1][0] == '`' and '`' in opening[2]):
+            fence = opening[1]
+        else:
+            lines.append(line)
+    return '\n'.join(lines)
+
+
 def check_links(path):
-    for pair in re.findall(r'\]\(([^)]+)\)|src="([^"]+)"', path.read_text()):
+    for pair in re.findall(r'\]\(([^)]+)\)|src="([^"]+)"', prose(path.read_text())):
         link = urlsplit(pair[0] or pair[1])
         if link.scheme or link.netloc:
             continue
@@ -46,7 +63,7 @@ def check_links(path):
         if not target.is_file():
             raise ValueError(f'{path}: missing {target}')
         if link.fragment:
-            headings = re.findall(r'^#+ +(.+)$', target.read_text(), re.M)
+            headings = re.findall(r'^#+ +(.+)$', prose(target.read_text()), re.M)
             ids = {re.sub(r'[^\w -]', '', h.lower()).replace(' ', '-') for h in headings}
             if unquote(link.fragment) not in ids:
                 raise ValueError(f'{path}: missing #{link.fragment} in {target}')
@@ -56,5 +73,5 @@ if __name__ == '__main__':
     files = [ROOT / guide for guide in GUIDES]
     for path in files:
         check_links(path)
-    check_flow(files[0].read_text(), files[1].read_text(), labels())
+    check_flow(prose(files[0].read_text()), prose(files[1].read_text()), labels())
     print('Transfer guide labels, sequences and local links passed. Inspect screenshots and rendered controls separately.')

@@ -8,7 +8,6 @@
     <string name="library_warning_lost_title">Previous draft lost</string>
     <string name="library_warning_storage_title">Storage needs attention</string>
     <string name="live_review_send">Review transfer</string>
-    <string name="live_review_send_zorro">Create a code and send?</string>
     <string name="live_create_reviewed_code">Create code</string>
     <string name="live_review_connection">Review connection</string>
     <string name="live_review_send_guidance">Review the details, then create the code.</string>

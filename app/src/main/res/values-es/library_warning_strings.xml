@@ -8,7 +8,6 @@
     <string name="library_warning_lost_title">Se perdió el borrador anterior</string>
     <string name="library_warning_storage_title">El almacenamiento requiere atención</string>
     <string name="live_review_send">Revisar transferencia</string>
-    <string name="live_review_send_zorro">¿Crear un código y enviar?</string>
     <string name="live_create_reviewed_code">Crear código</string>
     <string name="live_review_connection">Revisar conexión</string>
     <string name="live_review_send_guidance">Revisa los datos y luego crea el código.</string>

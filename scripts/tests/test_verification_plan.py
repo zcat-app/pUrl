@@ -2,6 +2,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import verification_plan as selector
@@ -24,6 +25,22 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(['unknown.java'], plan['unmapped_paths'])
         self.assertFalse(plan['tests'])
         self.assertTrue(plan['check_transfer_guide'])
+
+    def test_control_callers_include_indirect_test_sources(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(selector, 'ROOT', Path(tmp)):
+            for name, text in {
+                    'main/App.java': 'R.id.reload',
+                    'androidTest/Helper.java': 'R.id.reload_extra',
+                    'settingsHostTest/Limit.kt': 'targetId("reload")',
+                    'isolated/Fixture.xml': '@id/reload',
+                    'androidTest/Screen.java': 'R.id.reload, R.id.reload'}.items():
+                path = Path(tmp)/'app/src'/name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('\n' + text)
+            self.assertEqual({'reload': ['app/src/androidTest/Screen.java:2',
+                                         'app/src/isolated/Fixture.xml:2',
+                                         'app/src/settingsHostTest/Limit.kt:2'], 'missing': []},
+                             selector.control_callers(['reload', 'missing']))
 
     def test_broken_reference(self):
         with tempfile.TemporaryDirectory() as tmp:

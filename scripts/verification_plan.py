@@ -31,6 +31,23 @@ def changed(base):
     return git('diff','--no-renames','--name-only','-z',tree,'--') | git('ls-files','--others','--exclude-standard','-z')
 
 
+def control_callers(controls):
+    hits = {name: [] for name in controls}
+    if not hits:
+        return hits
+    pattern = re.compile(r'\b(?:' + '|'.join(map(re.escape, hits)) + r')\b')
+    src = ROOT / 'app/src'
+    for path in sorted(src.rglob('*')):
+        if path.relative_to(src).parts[0] == 'main' or path.suffix not in {'.java', '.kt', '.xml'}:
+            continue
+        if not path.is_file():
+            continue
+        for line, text in enumerate(path.read_text().splitlines(), 1):
+            for token in set(pattern.findall(text)):
+                hits[token].append(f'{path.relative_to(ROOT).as_posix()}:{line}')
+    return hits
+
+
 def plan(paths, behaviors):
     groups = set(behaviors)
     unmatched = []
@@ -86,9 +103,16 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--base', help='compare this Git tree with the worktree including untracked files')
     cli.add_argument('--behavior', choices=[*GROUPS,'guide'], action='append', default=[])
+    cli.add_argument('--control', action='append', default=[], help='bare resource name to trace in tests and fixtures')
     args = cli.parse_args()
-    if not (args.base or args.behavior):
-        cli.error('Choose --base or --behavior')
+    if any(not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', name) for name in args.control):
+        cli.error('Use a bare resource name such as action_reload')
+    if not (args.base or args.behavior or args.control):
+        cli.error('Choose --base, --behavior or --control')
     result = plan(changed(args.base) if args.base else [], args.behavior)
+    if args.control:
+        callers = control_callers(args.control)
+        result['control_callers'] = callers
+        result['missing'].extend('control ' + name for name, hits in callers.items() if not hits)
     print(json.dumps(result, indent=2))
     raise SystemExit(1 if result['missing'] or result['unmapped_paths'] else 0)

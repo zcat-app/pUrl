@@ -56,7 +56,7 @@ def run_cell(cell, directory):
                PURL_TEST_AVD=f"Purl_P053_API{cell['sdk']}_ReadOnly", PURL_QUEUE_SDK=str(cell['sdk']))
     logfile = directory / (cell['id'] + '.log')
     with logfile.open('x') as out:
-        code = subprocess.run([RUNNER, '--full'], cwd=ROOT, env=env, stdout=out,
+        code = subprocess.run([RUNNER, '--full'], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=out,
                               stderr=subprocess.STDOUT).returncode
     output = logfile.read_text(errors='replace')
     final = re.search(r'Test emulator stopped\. Result: (\d+)\. Logs: ([^\n]+)\n?\Z', output)

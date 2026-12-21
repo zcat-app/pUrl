@@ -33,6 +33,29 @@ Wormhole instructions. It checks local Markdown links and anchors, selected
 resource labels, ordered actions and known obsolete references. Inspect actual
 screenshots, translated controls and behavior separately when affected.
 
+## Check UI callers
+
+During implementation, list former and current control IDs, resource names
+and labels affected by the change. Search before submission, even when the
+test files are outside the diff. For example, run
+
+```sh
+python3 scripts/verification_plan.py --control action_reload --control action_reload_command
+```
+
+The report lists exact tokens with file and line in non-main Java, Kotlin and
+XML sources under `app/src`, including host and isolated fixtures. A missing
+token exits 1 for manual inspection. Check generated names, assembled strings,
+shared helpers, scripts and removed references in the base separately. A match
+does not establish test coverage.
+
+Trace each affected caller through setup, visibility, enabled state, scrolling,
+focus, click helpers and final assertions. Record the test and expected outcome
+or the reason it is unaffected. Exercise the changed state and a neighboring
+control case. For example, a hidden offline action needs an absence check and
+a separate check of the underlying refusal if still callable. Retain the online
+reachability assertion. A test that stops in setup cannot prove either outcome.
+
 ## Queue ordinary focused device checks
 
 Use the [local runner prerequisites](local-testing.md), including exclusive
@@ -61,6 +84,15 @@ List earlier IDs in `requires` for true prerequisites. For example, an opt-in
 stage must depend on every mandatory default-capacity stage. Order alone does
 not express that dependency. Each method gets a new guest and must establish
 its own state. The queue cannot pass kept data between guests.
+
+The queue gives child processes an empty stdin. In any approved shell batch,
+keep the method list on a separate descriptor, for example
+`while IFS= read -r method <&3; do run_method "$method" </dev/null; done 3< "$plan"`.
+This isolates the list from ADB and health checks. Compare planned IDs with
+actual class and method results, including the final entry. Treat a missing,
+duplicate or wrong result as incomplete even if the wrapper exits zero.
+After confirmed cleanup, rerun only gaps and invalidated cases. Keep earlier
+failures and the evidence for reused passes.
 
 Inspect `results.jsonl`, each ID's log and the linked runner output including
 `queue-apks.sha256`. Guest health, dialog focus, assertion and build labels

@@ -7,14 +7,34 @@ agents. `CLAUDE.md` imports this file. Update shared instructions here.
 
 Read and follow the [pURL interface design rules](docs/design/ui-design-rules.md) before proposing, implementing or reviewing any UI change. They record Home and Cleaning decisions, theme-specific constraints, walkthrough findings and required approval points.
 
-All UI changes, including layout, styling and user-facing text, require the
-user's explicit approval of the resulting previews **before** starting any
-independent reviewer or review gate. Show the previews first and wait for that
-approval. Permission to implement is not approval of the resulting UI, and
-approval of an earlier revision does not approve a changed revision. If the UI
-changes again, show updated previews and obtain approval before reviewing it.
-Authorized focused builds, checks and preview generation may prepare that result;
-they do not replace the user's visual approval.
+### Design iteration
+
+For authorized UI work, run the usual advisory design loop automatically unless
+the user specifies a different scope. Use one fresh Astra 6.3 High designer per
+round. Supply the actual rendered screens and theme references. Rate each
+screen and skin separately from 1 to 10 on clarity without a guide, consistency
+with its theme and visual appeal. Record the three scores, concrete evidence
+and suggested fixes. The unrounded equal-weight mean must reach **9.3** for
+each screen. Never average across screens to clear the threshold.
+
+Keep passing screens unchanged. Apply in-scope improvements to those below
+threshold, regenerate their previews and rescore only affected screens. Include
+previously passing screens if a shared change affects them. Do not pause for
+intermediate sign-off. Stop when every screen passes or after **three rounds
+total**, including the initial rating. Preserve the count across sessions.
+Report unmet scores honestly at the cap and leave further iteration to the
+user. If rating is unavailable, report the gap. A request for feedback alone
+does not authorize edits or additional rounds.
+
+### Final preview approval
+
+Show the resulting previews, scores and outstanding issues together. Obtain
+explicit user approval before independent engineering review or integration
+of any layout, styling or user-facing text change. Advisory design scoring and
+focused checks to prepare previews are allowed before that approval. They do
+not consume engineering review rounds or grant approval. If the approved UI
+changes, show the revised previews and obtain approval again. Preserve the
+design round limit and all separate product-spec and interaction permissions.
 
 ## Git ownership
 
@@ -69,7 +89,9 @@ explicitly changes it.
 1. Before submission the implementer and orchestrator check the actual diff
    against acceptance. Trace affected entry points, adjacent callers, boundary
    values, partial failure, recovery and preserved controls. Check the regression
-   assertions and record gaps. Consolidate fixes before verification. Do not
+   assertions and record gaps. For moved, renamed, hidden or repurposed controls,
+   follow the [caller check](docs/process/focused-verification.md#check-ui-callers)
+   before submission. Consolidate fixes before verification. Do not
    launch a separate pre-review agent. Preserve preview and spec approval gates.
 2. Run affected checks and close missing gates. Reuse valid results with their
    candidate, artifact, environment and dependency evidence. Record why they
@@ -82,6 +104,11 @@ explicitly changes it.
    the user specifies reviewers. For v2.0.0 UX repairs require GPT-6.3 Astra
    high and OpenCode GLM 5.4 max in parallel, both approving the same verified
    candidate before each local merge. Record actual models, effort and verdicts.
+   Give each reviewer the repository and packet paths, exact scope and evidence
+   index up front. Record start, finish, elapsed time and observed delays per
+   reviewer, including retries. Compare similar scopes and separate parallel
+   wall time from summed reviewer time. Investigate slow rounds from logs before
+   changing the process. Never trade required coverage or approvals for speed.
 4. Corrective review starts at the last reviewed candidate. Supply the exact
    delta, prior findings and dispositions, affected dependencies, controls,
    regression risks and verification evidence. Review those paths and their

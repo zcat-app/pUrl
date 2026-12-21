@@ -39,7 +39,8 @@ class QueueTest(unittest.TestCase):
             self.assertEqual(1, invoke.call_count)
 
     def test_exact_runner_protocol(self):
-        def run(command, cwd, env, stdout, stderr):
+        def run(command, cwd, env, stdin, stdout, stderr):
+            self.assertEqual(subprocess.DEVNULL, stdin)
             self.assertEqual([queue.RUNNER, '--full'], command)
             self.assertEqual('1', env['PURL_TEST_READ_ONLY'])
             self.assertEqual('Purl_P053_API30_ReadOnly', env['PURL_TEST_AVD'])
@@ -71,7 +72,8 @@ class QueueTest(unittest.TestCase):
                 verify(bad,selected)
 
     def test_before_boot_build_failure_stops_dispatch(self):
-        def fail_build(command, cwd, env, stdout, stderr):
+        def fail_build(command, cwd, env, stdin, stdout, stderr):
+            self.assertEqual(subprocess.DEVNULL, stdin)
             print('Phase 1: focused queue APK assembly only.', file=stdout)
             print(f'Test emulator stopped. Result: 1. Logs: {self.out}', file=stdout)
             return subprocess.CompletedProcess(command, 1)

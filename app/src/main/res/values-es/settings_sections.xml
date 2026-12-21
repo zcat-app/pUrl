@@ -37,7 +37,7 @@
   <string name="settings_section_server_saved">Guardado. Estas direcciones se usarán en la próxima transferencia.</string>
   <string name="settings_section_server_label">Servidores</string>
   <string name="settings_section_mailbox">Buzón</string>
-  <string name="settings_section_files">Archivos</string>
+  <string name="settings_section_files">Relé de archivos</string>
   <string name="settings_section_wss">Dirección WSS</string>
   <string name="settings_section_host">Servidor</string>
   <string name="settings_section_port">Puerto</string>

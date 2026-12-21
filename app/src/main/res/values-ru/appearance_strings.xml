@@ -5,7 +5,7 @@
   <string name="appearance_system">Как в системе</string>
   <string name="appearance_light">Всегда светлое</string>
   <string name="appearance_dark">Всегда тёмное</string>
-  <string name="appearance_deferred">Сохранено. Завершите работу и выберите Настройки → Меню → Выход. Снова откройте pURL, чтобы увидеть новый вид.</string>
+  <string name="appearance_deferred">Сохранено. Завершите работу и выберите Настройки → Меню → Выход. Дождитесь закрытия pURL и снова откройте приложение, чтобы увидеть новый вид.</string>
   <string name="appearance_failed">Не удалось сохранить оформление. Сохранён предыдущий выбор.</string>
   <string name="appearance_saving">Сохранение оформления…</string>
   <string name="appearance_clean">Очистка</string>

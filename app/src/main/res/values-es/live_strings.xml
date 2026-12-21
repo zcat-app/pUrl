@@ -4,7 +4,7 @@
     <string name="live_receive">Recibir en vivo</string>
     <string name="live_notice">Ambos participantes deben seguir activos. Cualquiera con el código privado puede acceder a la transferencia. El código no demuestra la identidad. Sin reintentos automáticos.</string>
     <string name="live_server_notice">El buzón usa TLS de confianza del sistema. El relé de archivos usa el protocolo cifrado Wormhole sin certificado TLS exterior. Los participantes deben configurar por separado los mismos servidores personalizados.</string>
-    <string name="live_servers">Buzón:\n%1$s\nRelé de archivos:\n%2$s:%3$d</string>
+    <string name="live_servers">Buzón:\n%1$s\n\nRelé de archivos:\n%2$s:%3$d</string>
     <string name="live_tor_this_transfer">Usar Tor para esta transferencia</string>
     <string name="live_tor">Tor</string>
     <string name="live_direct">Directo</string>

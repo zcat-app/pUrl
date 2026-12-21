@@ -37,7 +37,7 @@
   <string name="settings_section_server_saved">Uloženo. Tyto adresy platí pro další přenos.</string>
   <string name="settings_section_server_label">Servery</string>
   <string name="settings_section_mailbox">Schránka</string>
-  <string name="settings_section_files">Soubory</string>
+  <string name="settings_section_files">Souborové relé</string>
   <string name="settings_section_wss">WSS adresa</string>
   <string name="settings_section_host">Hostitel</string>
   <string name="settings_section_port">Port</string>

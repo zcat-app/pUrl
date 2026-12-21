@@ -715,6 +715,120 @@ public final class LiveDeliveryDeviceTest {
         } catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
     }
 
+    private static void clickVisible(int id) {
+        onView(org.hamcrest.Matchers.allOf(withId(id),
+                androidx.test.espresso.matcher.ViewMatchers.isDisplayed())).perform(click());
+    }
+
+    /** Exercise the stopped owner, not the fresh-Activity transfer path. */
+    @Test public void homeMenuReusesLibraryAfterCleanWithoutStartingTransfer()throws Exception {
+        final var instrumentation=InstrumentationRegistry.getInstrumentation();
+        try(final var home=ActivityScenario.launch(crypto.crab.app.purl.ui.MainActivity.class)){
+            final var monitor=instrumentation.addMonitor(PrivateLibraryActivity.class.getName(),null,false);
+            try {
+                clickVisible(R.id.nav_library);
+                final var original=(PrivateLibraryActivity)instrumentation.waitForMonitorWithTimeout(monitor,15000);
+                assertNotNull(original);
+                try {
+                    final var initial=new AtomicReference<PrivateLibrarySession>();
+                    await(()->{
+                        instrumentation.runOnMainSync(()->{
+                            if(session(original)!=null && !session(original).busy && original.hasWindowFocus())
+                                initial.set(session(original));
+                        });
+                        return initial.get()!=null;
+                    },15000,"Original Library ready");
+                    final int[] targets={R.id.private_library,R.id.library_send_kept,R.id.live_receive,R.id.library_send_kept};
+                    for(int step=0;step<targets.length;step++){
+                        final int target=targets[step];
+                        final boolean returningToReceive=step==targets.length-1;
+                        final String action=context.getResources().getResourceEntryName(target)+(returningToReceive?" during Receive":"");
+                        final var focused=new java.util.concurrent.atomic.AtomicBoolean();
+                        await(()->{
+                            instrumentation.runOnMainSync(()->focused.set(original.hasWindowFocus()
+                                    && confirmation(original)==null && !session(original).busy));
+                            return focused.get();
+                        },15000,"Library ready for Clean before "+action);
+                        BoundedActivityAction.onMain(()->{
+                            assertTrue("Library focused before "+action,original.hasWindowFocus());
+                            assertNull(confirmation(original));
+                            final View phone=original.findViewById(R.id.library_phone_navigation);
+                            final View navigation=phone.isShown()?phone:original.findViewById(R.id.library_wide_navigation);
+                            final View clean=navigation.findViewById(R.id.nav_clean);
+                            assertNotNull("Clean present before "+action,clean);
+                            assertTrue("Clean visible before "+action,clean.isShown() && clean.getGlobalVisibleRect(new android.graphics.Rect()));
+                            assertTrue("Clean enabled before "+action,clean.isEnabled());
+                            assertTrue("Clean activated before "+action,clean.performClick());
+                        },5000);
+                        await(()->home.getState()==androidx.lifecycle.Lifecycle.State.RESUMED,15000,"Home resumed before "+action);
+                        BoundedActivityAction.onActivity(home,a->{
+                            assertTrue(a.findViewById(R.id.home_overflow).performClick());
+                            try {
+                                final var field=a.getClass().getDeclaredField("choice");
+                                field.setAccessible(true);
+                                final var menu=(android.app.Dialog)field.get(a);
+                                assertTrue(menu.isShowing());
+                                if(target!=R.id.private_library)assertTrue(menu.findViewById(R.id.live_receive).performClick());
+                                final var destination=(android.app.Dialog)field.get(a);
+                                assertTrue(destination.isShowing());
+                                assertTrue(destination.findViewById(target).performClick());
+                            }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+                        });
+                        final var ready=new java.util.concurrent.atomic.AtomicBoolean();
+                        await(()->{
+                            instrumentation.runOnMainSync(()->{
+                                final var owner=session(original);
+                                assertSame(initial.get(),owner);
+                                assertFalse(owner.liveRunning || owner.liveConsent || owner.picker);
+                                if(owner.busy)return;
+                                if(returningToReceive){
+                                    ready.set(original.hasWindowFocus() && confirmation(original)==null
+                                            && owner.state==PrivateLibrarySession.State.LIVE && owner.liveReceive
+                                            && owner.liveCode.isEmpty() && original.findViewById(R.id.live_code)!=null
+                                            && containsText(original.getWindow().getDecorView(),original.getString(R.string.live_return_busy)));
+                                }else if(target==R.id.library_send_kept){
+                                    final var dialog=confirmation(original);
+                                    ready.set(dialog!=null && dialog.isShowing() && dialog.getWindow().getDecorView().hasWindowFocus()
+                                            && owner.state==PrivateLibrarySession.State.LIBRARY);
+                                }else if(target==R.id.live_receive){
+                                    ready.set(original.hasWindowFocus() && owner.state==PrivateLibrarySession.State.LIVE
+                                            && owner.liveReceive && owner.liveCode.isEmpty() && original.findViewById(R.id.live_code)!=null);
+                                }else ready.set(original.hasWindowFocus() && owner.state==PrivateLibrarySession.State.LIBRARY);
+                            });
+                            return ready.get();
+                        },15000,"Existing Library did not receive Home action "+action);
+                        if(target==R.id.library_send_kept && !returningToReceive)androidx.test.espresso.Espresso.pressBack();
+                    }
+                    androidx.test.espresso.Espresso.pressBack();
+                    await(()->home.getState()==androidx.lifecycle.Lifecycle.State.RESUMED,10000,"Receive returns to Home");
+                }finally{instrumentation.runOnMainSync(original::finish);}
+            }finally{instrumentation.removeMonitor(monitor);}
+        }
+    }
+
+    @Test public void overLimitAdviceChangesOnlyAtTheMaximum()throws Exception {
+        try(final var screen=open(); final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            // Drain the opening refresh before seeding synthetic warning values.
+            executor(read(screen,s->s),"limitIo").submit(()->{}).get(5,TimeUnit.SECONDS);
+            final int maximum=crypto.crab.app.purl.live.LiveFilePolicy.MAX_MIB;
+            for(int limit:new int[]{maximum-1,maximum}){
+                BoundedActivityAction.onActivity(screen,a->{
+                    final var owner=session(a);
+                    owner.fileLimitNoticeMiB=limit;
+                    owner.notice=PrivateLibrarySession.Notice.FILE_LIMIT;
+                    redraw(owner);
+                });
+                BoundedActivityAction.onActivity(screen,a->((RecyclerView)a.findViewById(R.id.library_warning_row)).scrollToPosition(1));
+                onView(androidx.test.espresso.matcher.ViewMatchers.withTagKey(R.id.library_warning_title,
+                        org.hamcrest.Matchers.is(R.string.library_warning_file_limit_title))).perform(click());
+                final int message=limit==maximum?R.string.live_maximum_error:R.string.live_file_limit_error;
+                onView(withId(R.id.library_warning_message)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                        androidx.test.espresso.matcher.ViewMatchers.withText(DisplayBreaks.text(context.getString(message,limit)))));
+                onView(withId(R.id.library_warning_close_action)).perform(click());
+            }
+        }
+    }
+
     @Test public void homeTransferSendStopsAtSourceChoice() throws Exception {
         homeTransfer(true);
     }
@@ -1829,6 +1943,25 @@ public final class LiveDeliveryDeviceTest {
         });
     }
 
+    private void verifyIdleLimitRefresh(ActivityScenario<PrivateLibraryActivity> screen,PrivateLibrarySession owner,
+            boolean available,PrivateLibrarySession.Notice expected)throws Exception {
+        final long generation=read(screen,PrivateLibrarySession::actionGeneration);
+        BoundedActivityAction.onActivity(screen,a->session(a).refreshFileLimit());
+        executor(owner,"limitIo").submit(()->{}).get(5,TimeUnit.SECONDS);
+        BoundedActivityAction.onActivity(screen,a->{
+            assertSame(owner,session(a));
+            assertEquals(generation,owner.actionGeneration());
+            assertEquals(PrivateLibrarySession.State.LIBRARY,owner.state);
+            assertEquals(expected,owner.notice);
+            assertEquals(available,owner.liveLimitAvailable);
+            assertFalse(owner.busy || owner.liveConsent || owner.liveRunning || owner.picker);
+            assertNull(owner.item);
+            assertNull(confirmation(a));
+        });
+        assertEquals(0,ordinaryProvider("status").getInt("queried"));
+        assertEquals(0,ordinaryProvider("status").getInt("opened"));
+    }
+
     @Test public void externalFileLimitAppliesToNextPreparationAndRejectsAnOpenSendReview()throws Exception {
         final var arguments=InstrumentationRegistry.getArguments();
         assertEquals("Owned disposable guest only","true",arguments.getString("purlP071LimitOffline"));
@@ -1853,6 +1986,16 @@ public final class LiveDeliveryDeviceTest {
                 assertNull(read(screen,s->s.item));
 
                 ordinaryProvider("reset");
+                verifyIdleLimitRefresh(screen,owner,true,PrivateLibrarySession.Notice.FILE_LIMIT);
+                Files.writeString(limitFile,"invalid\n");
+                verifyIdleLimitRefresh(screen,owner,false,PrivateLibrarySession.Notice.FILE_LIMIT);
+                LiveFileSettings.save(context,1);
+                verifyIdleLimitRefresh(screen,owner,true,PrivateLibrarySession.Notice.FILE_LIMIT);
+                LiveFileSettings.save(context,2);
+                // Simulate an already updated cache. Only the captured refusal still refers to 1 MiB.
+                BoundedActivityAction.onActivity(screen,a->owner.liveLimitMiB=2);
+                verifyIdleLimitRefresh(screen,owner,true,PrivateLibrarySession.Notice.NONE);
+
                 Files.writeString(limitFile,"invalid\n");
                 chooseFile(screen,"generic-limit-edge");
                 state(screen,PrivateLibrarySession.State.LIBRARY);

@@ -152,7 +152,10 @@ final class PrivateLibrarySession {
                     final boolean archiveChanged=liveArchive==null ? nextArchive!=null
                             : nextArchive==null || liveArchive.inputBytes!=nextArchive.inputBytes;
                     final boolean fileChanged=finalAvailable!=liveLimitAvailable || finalAvailable && finalLoaded!=liveLimitMiB;
-                    if(archiveChanged || fileChanged){
+                    final boolean obsoleteLimit=state==State.LIBRARY && !picker && notice==Notice.FILE_LIMIT
+                            && finalAvailable && finalLoaded!=fileLimitNoticeMiB;
+                    if(archiveChanged || fileChanged || obsoleteLimit){
+                        if(obsoleteLimit)notice=Notice.NONE;
                         if((editingReceive() && (fileChanged || !liveFileOnly))
                                 || (editingSend() && fileChanged)){
                             receiveRevision++;

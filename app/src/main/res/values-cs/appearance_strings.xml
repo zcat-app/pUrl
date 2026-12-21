@@ -5,7 +5,7 @@
   <string name="appearance_system">Podle systému</string>
   <string name="appearance_light">Vždy světlý</string>
   <string name="appearance_dark">Vždy tmavý</string>
-  <string name="appearance_deferred">Uloženo. Dokončete práci a zvolte Nastavení → Nabídka → Ukončit. Po dalším otevření se zobrazí nový vzhled.</string>
+  <string name="appearance_deferred">Uloženo. Dokončete práci a zvolte Nastavení → Nabídka → Ukončit. Počkejte, až se pURL zavře. Nový vzhled uvidíte po opětovném otevření.</string>
   <string name="appearance_failed">Vzhled se nepodařilo uložit. Předchozí volba zůstává.</string>
   <string name="appearance_saving">Ukládání vzhledu…</string>
   <string name="appearance_clean">Čistit</string>

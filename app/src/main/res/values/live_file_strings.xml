@@ -2,19 +2,26 @@
 <resources>
     <string name="live_file">File</string>
     <string name="live_choose_file">Choose a file</string>
-    <string name="live_choose_source">Choose a file from your device. You can review it before sending.</string>
+    <string name="live_choose_source">Choose a file. Check its name and size before sending.</string>
     <string name="live_file_only">Receive as a file, without preview</string>
     <string name="live_file_limit">File limit: %1$d MiB. Archive previews keep their separate 16 MiB limit.</string>
     <string name="live_limit_title">File transfer limit</string>
+    <string name="live_limit_hide_warning">Hide warning</string>
+    <string name="live_limit_close_details">Close details</string>
     <string name="live_limit_action">File transfer limit: %1$d MiB</string>
     <string name="live_limit_invalid">Enter a whole number from 1 to 2047.</string>
     <string name="live_limit_read_error">The file limit could not be read. Save a new value to continue.</string>
     <string name="live_offer_over_limit">This offer exceeds the current %1$d MiB receive limit. Decline and reconnect after changing the file limit or receive mode.</string>
-    <string name="live_file_limit_error">This file exceeds %1$d MiB. Increase File transfer limit before choosing or sending it again.</string>
+    <string name="live_file_limit_error">This file exceeds %1$d MiB. Open Settings → File transfer limit, raise the limit and try again.</string>
+    <string name="live_offer_too_large_guidance">This file is too large to accept.</string>
     <string name="live_local_file_ready">File ready to send</string>
     <string name="live_local_file_notice">You chose this file to send. It has not been scanned.</string>
     <string name="live_limit_value_text">%1$d MiB</string>
     <string name="live_limit_loading">Loading…</string>
     <string name="live_limit_unavailable">Unavailable</string>
     <string name="live_limit_saving">Saving the file limit…</string>
+    <string name="live_maximum_error">This file exceeds the maximum of %1$d MiB. Choose a smaller file.</string>
+    <string name="live_return_draft">Finish or discard this draft before starting a new transfer.</string>
+    <string name="live_return_busy">A new transfer can start when you return to the Library list.</string>
+    <string name="live_offer_above_maximum">This file exceeds the maximum of %1$d MiB. Decline and ask the sender for a smaller file.</string>
 </resources>

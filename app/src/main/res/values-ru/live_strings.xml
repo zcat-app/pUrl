@@ -4,7 +4,7 @@
     <string name="live_receive">Получить сейчас</string>
     <string name="live_notice">Оба участника должны оставаться активными. Любой, кто знает личный код, получает доступ к передаче. Код не подтверждает личность. Без автоматических повторов.</string>
     <string name="live_server_notice">Сервер кодов использует TLS с системным доверием. Файловое реле использует шифрованный протокол Wormhole без внешнего TLS-сертификата. Для своих серверов оба участника независимо задают одинаковые адреса.</string>
-    <string name="live_servers">Сервер кодов:\n%1$s\nФайловое реле:\n%2$s:%3$d</string>
+    <string name="live_servers">Сервер кодов:\n%1$s\n\nФайловое реле:\n%2$s:%3$d</string>
     <string name="live_tor_this_transfer">Использовать Tor для этой передачи</string>
     <string name="live_tor">Tor</string>
     <string name="live_direct">Напрямую</string>

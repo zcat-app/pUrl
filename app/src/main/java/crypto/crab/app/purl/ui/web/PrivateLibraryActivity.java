@@ -25,6 +25,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import crypto.crab.app.purl.live.LiveFilePolicy;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -179,8 +180,12 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         super.onNewIntent(intent);
         // Reordering a draft or an operation only brings it back into view.
         // Consume a Home direction once, without saving it for a later state.
-        if(session==null || session.state!=PrivateLibrarySession.State.LIBRARY
-                || session.busy || session.picker || confirmation!=null || isFinishing())return;
+        if(session==null || isFinishing())return;
+        if(!intent.getBooleanExtra(RECEIVE_LIVE,false) && !intent.getBooleanExtra(SEND_LIVE,false))return;
+        if(session.state!=PrivateLibrarySession.State.LIBRARY || session.busy || session.picker || confirmation!=null){
+            showReturnNotice();
+            return;
+        }
         if(intent.getBooleanExtra(RECEIVE_LIVE,false)){
             session.receiveFromHome=true;
             session.openLive(true);
@@ -188,6 +193,39 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             sendEntry=true;
             offerSendEntry();
         }
+    }
+
+    private View returnNotice;
+    private PrivateLibrarySession.State returnState;
+    private void clearReturnNotice(){
+        if(returnNotice!=null && returnNotice.getParent() instanceof ViewGroup parent)parent.removeView(returnNotice);
+        returnNotice=null;
+        returnState=null;
+    }
+    private void showReturnNotice(){
+        clearReturnNotice();
+        if(rows==null || !(rows.getParent() instanceof LinearLayout parent))return;
+        returnState=session.state;
+        final boolean draft=!session.kept && switch(returnState){
+            case CHOICE,SELECT,POST,RAW,OPAQUE -> true;
+            default -> false;
+        };
+        final var card=LibraryViews.card(this,false);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14),dp(6),dp(4),dp(6));
+        final var message=LibraryViews.line(this,getText(draft?R.string.live_return_draft:R.string.live_return_busy),15,false,false);
+        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        card.addView(message,new LinearLayout.LayoutParams(0,-2,1));
+        final var dismiss=new android.widget.ImageButton(this);
+        dismiss.setImageResource(LibraryViews.icon(this,R.drawable.b_ic_close,R.drawable.e_ic_close));
+        dismiss.setImageTintList(message.getTextColors());
+        dismiss.setBackgroundResource(android.R.drawable.list_selector_background);
+        dismiss.setContentDescription(getText(R.string.library_warning_dismiss));
+        dismiss.setOnClickListener(v->clearReturnNotice());
+        card.addView(dismiss,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        parent.addView(card,parent.indexOfChild(rows));
+        returnNotice=card;
     }
 
     @Override public Object onRetainCustomNonConfigurationInstance(){
@@ -226,6 +264,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         childPaused=true;cancelChild();super.onPause();
     }
     @Override protected void onStop(){
+        clearReturnNotice();
         if(serverWatch!=null){serverWatch.close();serverWatch=null;}
         if(session!=null)session.stopServerRead();
         // Only a configuration handoff can reopen this local editor. Never retain a confirmation.
@@ -354,6 +393,10 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             header=line;
         }
         final var content=new LibraryWarningDialog(this,header,DisplayBreaks.text(card.message()),card.dismissible());
+        if(card.title()==R.string.library_warning_file_limit_title && session.notice==PrivateLibrarySession.Notice.FILE_LIMIT){
+            if(content.dismiss!=null)content.dismiss.setText(R.string.live_limit_hide_warning);
+            content.close.setText(R.string.live_limit_close_details);
+        }
         final var dialog=dialogBuilder().setView(content).create();
         content.close.setOnClickListener(v->dialog.dismiss());
         if(content.dismiss!=null)content.dismiss.setOnClickListener(v->{
@@ -458,6 +501,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     }
     private void render(){
         if(session==null || !isSafeContext(this))return;
+        if(returnNotice!=null && session.state!=returnState)clearReturnNotice();
         if(session.selectionLost() && !session.liveRunning && session.state!=PrivateLibrarySession.State.UNAVAILABLE){
             session.fenceLostSelection();
             return;
@@ -763,7 +807,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             case ARCHIVE_SIZE->getString(R.string.size_archive_exceeded,session.archiveNoticeMiB);
             case ARCHIVE_TEXT->getString(R.string.save_extract_text_limit);
             case ARCHIVE_ITEMS->getString(R.string.save_extract_item_limit);
-            case LIMIT->getString(R.string.library_limit_error);case POST_LIMIT->getString(R.string.library_post_limit_error);case FILE_LIMIT->getString(R.string.live_file_limit_error,session.fileLimitNoticeMiB);case CANCELLED->getString(R.string.library_cancelled);
+            case LIMIT->getString(R.string.library_limit_error);case POST_LIMIT->getString(R.string.library_post_limit_error);case FILE_LIMIT->
+                getString(session.fileLimitNoticeMiB==LiveFilePolicy.MAX_MIB
+                        ?R.string.live_maximum_error:R.string.live_file_limit_error,session.fileLimitNoticeMiB);case CANCELLED->getString(R.string.library_cancelled);
             case COPY_CANCELLED->getString(R.string.live_copy_cancelled);
             case CLEANUP->getString(R.string.library_cleanup_error);case CAPABILITY->getString(R.string.library_capability);
             case STORAGE->getString(R.string.library_storage_error);
@@ -1917,11 +1963,12 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     private void incomingOffer(Rows.Holder holder){
         final boolean zorro=isZorro(this);
         final boolean large=getResources().getConfiguration().fontScale>=1.5f;
-        if(zorro)holder.add(offerGuidance());
+        final boolean aboveMaximum=session.liveTotal>LiveFilePolicy.configuredBytes(LiveFilePolicy.MAX_MIB);
+        if(zorro)holder.add(offerGuidance(aboveMaximum));
         final var file=LibraryViews.card(this,false);
         if(zorro)file.setBackgroundResource(R.drawable.e_bg_panel);
         file.setPadding(dp(10),dp(6),dp(10)+(zorro?dp(2):0),dp(9));
-        final var title=offerLine(getText(zorro?R.string.live_offer_title:R.string.live_incoming_offer),large?18:22,!zorro,false,0);
+        final var title=offerLine(getText(zorro && !aboveMaximum?R.string.live_offer_title:R.string.live_incoming_offer),large?18:22,!zorro,false,0);
         if(zorro)title.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD_ITALIC));
         title.setAccessibilityHeading(true);
         file.addView(title);
@@ -1931,7 +1978,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         addOfferFact(facts,R.string.live_unverified_filename,session.liveOffer,true);
         addOfferFact(facts,R.string.live_declared_size,getString(R.string.live_bytes,session.liveTotal),false);
         file.addView(facts);
-        if(session.liveTotal>session.receiveMaximum())
+        if(aboveMaximum)
+            file.addView(note(getString(R.string.live_offer_above_maximum,LiveFilePolicy.MAX_MIB),true));
+        else if(session.liveTotal>session.receiveMaximum())
             file.addView(note(getString(R.string.live_offer_over_limit,session.receiveMaximum()/1048576),true));
         final var scanStatus=offerLine(getText(R.string.live_received_scan_title),14,true,false,4);
         scanStatus.setId(R.id.live_offer_not_scanned);
@@ -1952,7 +2001,12 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final var countdown=offerLine("",14,true,false,6);
         countdown.setId(R.id.live_expiry);
         holder.add(countdown);
-        holder.add(LibraryViews.routePill(this,session.liveTor));
+        final var route=LibraryViews.routePill(this,session.liveTor);
+        if(zorro && aboveMaximum && !session.liveTor){
+            route.setTextColor(getColor(R.color.e_on_primary));
+            androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(route,getColorStateList(R.color.e_on_primary));
+        }
+        holder.add(route);
         holder.add(receiveModeSummary());
         final var absolute=offerLine("",14,false,true,4);
         holder.updateReadings=()->{
@@ -1967,7 +2021,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         holder.add(offerSessionDetails(absolute));
         if(!large || compactOffer())holder.action(R.id.library_cancel,android.R.string.cancel,session::cancel);
     }
-    private View offerGuidance(){
+    private View offerGuidance(boolean aboveMaximum){
         final var frame=new LinearLayout(this);
         frame.setLayoutParams(LibraryViews.match(this,8));
         frame.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -1976,7 +2030,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         final int size=dp(getResources().getConfiguration().fontScale>=1.5f?40:56);
         frame.addView(portrait,new LinearLayout.LayoutParams(size,size));
-        final var text=LibraryViews.line(this,getText(R.string.live_offer_guidance),14,false,false);
+        final var text=LibraryViews.line(this,getText(aboveMaximum?R.string.live_offer_too_large_guidance:R.string.live_offer_guidance),14,false,false);
         text.setBackgroundResource(R.drawable.e_library_neutral_bubble);
         text.setTextColor(getColor(R.color.e_speech_neutral_ink));
         text.setPadding(dp(22),dp(7),dp(9),dp(9));
@@ -2534,6 +2588,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         h.add(limit);
         h.action(R.id.library_preview_storage_details,R.string.library_storage_title,this::showPreviewStorage);
         final var back=adapter.button(R.id.live_back,R.string.back,()->{session.transferSettingsOpen=false;render();});
+        if(zorro)back.setStrokeWidth(0);
         ((LinearLayout.LayoutParams)back.getLayoutParams()).topMargin=dp(24);
         h.add(back);
     }

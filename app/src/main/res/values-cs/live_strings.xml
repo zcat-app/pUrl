@@ -4,7 +4,7 @@
     <string name="live_receive">Přijmout živě</string>
     <string name="live_notice">Oba účastníci musí zůstat aktivní. K přenosu má přístup každý, kdo zná soukromý kód. Kód nepotvrzuje totožnost. Bez automatického opakování.</string>
     <string name="live_server_notice">Schránka používá TLS se systémovou důvěrou. Souborové relé používá šifrovaný protokol Wormhole bez vnějšího certifikátu TLS. Oba účastníci musí samostatně nastavit stejné vlastní servery.</string>
-    <string name="live_servers">Schránka:\n%1$s\nSouborové relé:\n%2$s:%3$d</string>
+    <string name="live_servers">Schránka:\n%1$s\n\nSouborové relé:\n%2$s:%3$d</string>
     <string name="live_tor_this_transfer">Použít Tor pro tento přenos</string>
     <string name="live_tor">Tor</string>
     <string name="live_direct">Přímo</string>

@@ -37,7 +37,7 @@
   <string name="settings_section_server_saved">Сохранено. Эти адреса применятся к следующей передаче.</string>
   <string name="settings_section_server_label">Серверы</string>
   <string name="settings_section_mailbox">Почтовый ящик</string>
-  <string name="settings_section_files">Файлы</string>
+  <string name="settings_section_files">Файловое реле</string>
   <string name="settings_section_wss">Адрес WSS</string>
   <string name="settings_section_host">Хост</string>
   <string name="settings_section_port">Порт</string>

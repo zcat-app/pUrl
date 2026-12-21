@@ -37,7 +37,7 @@
   <string name="settings_section_server_saved">Saved. These addresses apply to the next transfer.</string>
   <string name="settings_section_server_label">Servers</string>
   <string name="settings_section_mailbox">Mailbox</string>
-  <string name="settings_section_files">Files</string>
+  <string name="settings_section_files">File relay</string>
   <string name="settings_section_wss">WSS address</string>
   <string name="settings_section_host">Host</string>
   <string name="settings_section_port">Port</string>

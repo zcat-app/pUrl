@@ -4,7 +4,7 @@
     <string name="live_receive">Receive live</string>
     <string name="live_notice">Both peers must stay active. Anyone with the private code can access the transfer. The code does not prove identity. No automatic retry.</string>
     <string name="live_server_notice">The mailbox uses system-trusted TLS. The file relay uses the encrypted Wormhole file protocol without an outer TLS certificate. Custom peers must independently use the same servers.</string>
-    <string name="live_servers">Mailbox:\n%1$s\nFile relay:\n%2$s:%3$d</string>
+    <string name="live_servers">Mailbox:\n%1$s\n\nFile relay:\n%2$s:%3$d</string>
     <string name="live_tor_this_transfer">Use Tor for this transfer</string>
     <string name="live_tor">Tor</string>
     <string name="live_direct">Direct</string>

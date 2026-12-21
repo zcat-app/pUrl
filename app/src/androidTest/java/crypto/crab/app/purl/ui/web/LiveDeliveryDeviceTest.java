@@ -1016,6 +1016,11 @@ public final class LiveDeliveryDeviceTest {
                 assertEquals(prefix+enter,guide.getText().toString());
                 guide.performClick();
                 assertTrue((exploring?code.isAccessibilityFocused():code.hasFocus()));
+                code.setText("27"+words+"x");
+                assertTrue(containsText(rows,a.getString(R.string.live_code_words)));
+                assertFalse(consent.isEnabled() || review.isEnabled());
+                code.append("y");
+                assertTrue(containsText(rows,a.getString(R.string.live_code_format)));
                 code.setText("27-adroitness-aardvark");
                 assertEquals(prefix+enter,guide.getText().toString());
                 code.setText("27"+words);

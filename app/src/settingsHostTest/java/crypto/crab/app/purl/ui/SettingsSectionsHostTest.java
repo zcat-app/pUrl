@@ -92,10 +92,10 @@ public class SettingsSectionsHostTest {
             }finally{controller.pause().stop().destroy();}
         }
     }
-    @Test public void existingWideClearNavigationRemainsReachable()throws Exception{
+    @Test public void wideClearNavigationReturnsToLandingWithoutEditor()throws Exception{
         configure("cs",Appearance.Skin.CLEAR,Appearance.Mode.LIGHT,2);RuntimeEnvironment.setQualifiers("cs-w800dp-h900dp-port-notnight-xhdpi");
         for(Class<? extends AppearanceActivity> type:List.of(SettingsActivity.class,SharingServersActivity.class)){
-            var controller=Robolectric.buildActivity(type).setup();try{var a=controller.get();View rail=a.findViewById(R.id.nav_clean);assertNotNull(rail);assertTrue(rail.isShown());rail.performClick();assertEquals(PurlActivity.class.getName(),Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());}finally{controller.pause().stop().destroy();}
+            var controller=Robolectric.buildActivity(type).setup();try{var a=controller.get();View rail=a.findViewById(R.id.nav_clean);assertNotNull(rail);assertTrue(rail.isShown());rail.performClick();assertEquals(MainActivity.class.getName(),Shadows.shadowOf(a).getNextStartedActivity().getComponent().getClassName());}finally{controller.pause().stop().destroy();}
         }
     }
     static String visibleText(View view){if(!view.isShown())return "";StringBuilder out=new StringBuilder();if(view instanceof TextView t)out.append(t.getText()).append(' ');if(view instanceof ViewGroup g)for(int i=0;i<g.getChildCount();i++)out.append(visibleText(g.getChildAt(i)));return out.toString();}

@@ -9,15 +9,23 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ('docs/USER_GUIDE.md', 'docs/guide/library-and-wormhole.md')
 
 
-def labels():
-    values = ROOT / 'app/src/main/res/values'
+def labels(locale=''):
+    values = ROOT / ('app/src/main/res/values' + locale)
     return {node.attrib['name']: node.text for path in values.glob('*.xml')
             for node in ET.parse(path).findall('string')}
 
 
+def check_recovery(strings):
+    for message in ('live_file_limit_error', 'size_send_repair'):
+        if strings['live_limit_title'] not in strings[message]:
+            raise ValueError(f'{message} must name the file transfer limit control')
+    if strings['live_transfer_settings'] not in strings['size_send_repair']:
+        raise ValueError('Missing transfer settings destination')
+
+
 def check_flow(summary, detail, strings):
     for text in (summary, detail):
-        for stale in ('07-library-clear.png', 'Receive live', 'Library → Send live', 'Transport acknowledged'):
+        for stale in ('07-library-clear.png', 'Receive live', 'Library → Send live', 'Transport acknowledged', '**File limit**', 'Transfer servers'):
             if stale in text:
                 raise ValueError(f'Obsolete guide reference: {stale}')
         for key in ('live_entry_send', 'live_entry_receive', 'live_create_reviewed_code',
@@ -32,6 +40,9 @@ def check_flow(summary, detail, strings):
                 raise ValueError(f'Missing or out of order: {label}')
     send = detail.split('## Part 2 —', 1)[-1].split('## Part 3 —', 1)[0]
     receive = detail.split('## Part 3 —', 1)[-1].split('### How long', 1)[0]
+    for section in (send, receive):
+        if strings['live_tor_this_transfer'] not in section:
+            raise ValueError('Missing transfer route label')
     ordered(send, 'live_entry_send live_choose_file live_send live_review_send live_create_reviewed_code live_ack_title')
     ordered(receive, 'live_entry_receive live_how_receive live_mode_preview_short live_mode_file_short '
                      'live_review_connection live_receive_review_connect live_save live_save')
@@ -70,6 +81,8 @@ def check_links(path):
 
 
 if __name__ == '__main__':
+    for locale in ('', '-cs', '-es', '-ru'):
+        check_recovery(labels(locale))
     files = [ROOT / guide for guide in GUIDES]
     for path in files:
         check_links(path)

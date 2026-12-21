@@ -9,6 +9,10 @@ final class ReceiveCode {
 
     private ReceiveCode() {}
 
+    static boolean completeInsertion(String value, int inserted) {
+        return inserted == value.length() && wordsMissing(value) <= 0;
+    }
+
     // Display only. Empty slots are not words and never repair an invalid code.
     static int wordsMissing(String code) {
         final String[] parts = code.split("-", -1);

@@ -30,6 +30,6 @@
     <string name="size_stage_full">Temporary archive storage is full. Close other snapshots or wait for archive work to finish, then try again.</string>
     <string name="size_space_low">Not enough free space. Free up space on this device and try again.</string>
     <string name="size_stage_unavailable">Private archive storage is unavailable. Check device storage and restart the app.</string>
-    <string name="size_send_repair">Couldn’t read the file limit. Open Transfer settings → File limit and save a new value before sending.</string>
+    <string name="size_send_repair">Couldn’t read the file limit. Open Transfer settings → File transfer limit and save a new value before sending.</string>
     <string name="size_archive_changed">The web archive limit changed. Check it in Settings → Size limits, then try again.</string>
 </resources>

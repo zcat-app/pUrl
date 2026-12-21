@@ -9,7 +9,7 @@
   <string name="settings_section_home_prompt">¿Qué quieres cambiar?</string>
   <string name="settings_section_nym_summary">Entrada y salida</string>
   <string name="settings_section_addresses">Direcciones I2P</string>
-  <string name="settings_section_servers">Servidores de transferencia</string>
+  <string name="settings_section_servers">Servidores para compartir</string>
   <string name="settings_section_protection">Protección de pantalla</string>
   <string name="settings_section_enabled">Activada</string>
   <string name="settings_section_disabled">Desactivada</string>

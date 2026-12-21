@@ -98,10 +98,10 @@ On Home, open **Menu → Library** in either skin. Clear also has a **Library** 
 
 ## 6. Settings at a Glance
 
-- **Connection**: **Browsing** (**Tor** default-route switch — off by default, **JavaScript** for Direct viewers, and **Site checks** / Safe Browsing — enabled by default with unverified lookup routing), **Nym Mixnet** (Entry & Exit defaults), **I2P addresses**, and **Transfer servers** (Official or Custom Magic Wormhole servers).
+- **Connection**: **Browsing** (**Tor** default-route switch — off by default, **JavaScript** for Direct viewers, and **Site checks** / Safe Browsing — enabled by default with unverified lookup routing), **Nym Mixnet** (Entry & Exit defaults), **I2P addresses**, and **Sharing servers** (Official or Custom Magic Wormhole servers).
 - **Size limits** has two independent settings.
   - **Web archive limit** starts at **64 MiB**. Choose **128 MiB** for larger new archives. Lowering it later leaves kept pages available.
-  - **File transfer limit** sets the largest file you can send or receive through Magic Wormhole. The **File limit** shortcut in Library changes the same setting.
+  - **File transfer limit** sets the largest file you can send or receive through Magic Wormhole. The **File transfer limit** shortcut in Library changes the same setting.
 - **App**: **Appearance** (**Clear cards** or **Zorro**, each remembering its own light/dark/system mode), **Language** (`English`, `Čeština`, `Español`, `Русский`), and **Screen protection** (**Protect screen content**, enabled by default to help block screenshots and app previews — *turned off only while capturing these screenshots*).
 
 ---

@@ -507,6 +507,16 @@ public abstract class AppearanceActivity extends AppCompatActivity {
         ViewCompat.requestApplyInsets(outer);
         refreshAppearanceNotice();
     }
+    private Class<?> cleanDestination() {
+        // Resume an existing editor draft in this task. Only explicit entry from
+        // the landing screen should create a new editor.
+        for (var window : WINDOWS) {
+            if (window instanceof PurlActivity && liveWindow(window) && window.getTaskId() == getTaskId())
+                return PurlActivity.class;
+        }
+        return MainActivity.class;
+    }
+
     private void bindCommands(View node) {
         Class<?> destination = node.getId() == R.id.nav_clean ? PurlActivity.class
                 : node.getId() == R.id.nav_saved ? crypto.crab.app.purl.ui.addressbook.AddressBookActivity.class
@@ -521,7 +531,10 @@ public abstract class AppearanceActivity extends AppCompatActivity {
             node.setSaveEnabled(false); // a restored button state must never override the selection the Activity binds
             node.setOnClickListener(view -> {
                 holdNavigationSelection(navigation);
-                if (!selected) startActivity(new Intent(this, target).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                if (!selected) {
+                    var screen = target == PurlActivity.class ? cleanDestination() : target;
+                    startActivity(new Intent(this, screen).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                }
             });
         }
         if (node.getId() == R.id.nav_settings) {

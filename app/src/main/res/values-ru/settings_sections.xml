@@ -9,7 +9,7 @@
   <string name="settings_section_home_prompt">Что хочешь изменить?</string>
   <string name="settings_section_nym_summary">Вход и выход</string>
   <string name="settings_section_addresses">Адреса I2P</string>
-  <string name="settings_section_servers">Серверы передачи</string>
+  <string name="settings_section_servers">Серверы обмена</string>
   <string name="settings_section_protection">Защита экрана</string>
   <string name="settings_section_enabled">Включена</string>
   <string name="settings_section_disabled">Выключена</string>

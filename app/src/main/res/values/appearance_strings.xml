@@ -5,7 +5,7 @@
   <string name="appearance_system">Follow system</string>
   <string name="appearance_light">Fixed light</string>
   <string name="appearance_dark">Fixed dark</string>
-  <string name="appearance_deferred">Saved. Close all pURL screens normally. The new look applies next time. Open screens keep their look.</string>
+  <string name="appearance_deferred">Saved. Finish your work, then choose Settings → Menu → Exit. Reopen pURL to see the new look.</string>
   <string name="appearance_failed">Appearance could not be saved. The previous choice is kept.</string>
   <string name="appearance_saving">Saving appearance…</string>
   <string name="appearance_clean">Clean</string>

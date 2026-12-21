@@ -33,7 +33,7 @@ You can start from either a loaded page or a saved file.
 1. Choose what to send.
    - **File on your phone** — Open **Library → Send a file → Choose a file** and pick one file.
    - **Kept item** — Open **Library → Send a file**, select the kept item and review it. For a Raw page, wait for the full page to display. If needed, tap **Display retained local page**. Tap **Send live** in the preview.
-2. Check the item and its size. In **Transfer settings**, leave **Tor** unchecked for Direct, or check **Tor** and tap **Start Tor** if prompted. Check **File limit** and **Sharing servers**.
+2. Check the item and its size. In **Transfer settings**, leave **Use Tor for this transfer** unchecked for Direct, or check **Use Tor for this transfer** and tap **Start Tor** if prompted. Check **File transfer limit** and **Sharing servers**.
 3. Check **I will share this fresh code privately with the intended friend.** Tap **Review transfer**, verify the details and tap **Create code**.
 4. Tap **Copy code**. Share the number and six words, including all hyphens, privately with the intended recipient. The code is for one attempt. Stay on screen until the transfer finishes. If you retry, create a fresh code.
 
@@ -47,7 +47,7 @@ You can start from either a loaded page or a saved file.
 2. Under **How to receive**, choose a mode before connecting.
    - **Preview** lets you review supported Raw saved pages and Selected posts. Pages must fit both the Web archive limit and the File transfer limit. Posts must fit both 16 MiB and the File transfer limit.
    - **File only** accepts files up to your File transfer limit without preview or Library storage. Use it for ordinary files or pages above the preview limit.
-3. In **Transfer settings**, check the servers and route. Leave **Tor** unchecked for Direct, or check it and tap **Start Tor** if prompted.
+3. In **Transfer settings**, check the servers and route. Leave **Use Tor for this transfer** unchecked for Direct, or check it and tap **Start Tor** if prompted.
 4. Check **I received this code privately from the intended sender.** Tap **Review connection**, verify the details and tap **Connect**.
 5. Check the **Unverified filename** and **Declared size**. Choose **Receive** or **Decline** before the countdown ends (at most 60 seconds). If the offer exceeds your limit, decline it. Adjust the limit or choose **File only** if appropriate and ask the sender for a fresh code.
 6. Review a previewed page or post and choose **Keep** or **Discard**. For a file without preview, tap **Save a copy…**, read the warning, tap **Save a copy…** again and choose a folder. A failed or cancelled save can leave a partial copy.
@@ -68,9 +68,9 @@ For example, with a 64 MiB archive limit and a 128 MiB file limit, you can recei
 
 In **File transfer limit**, choose **1–2047 MiB**.
 The recommended default is **128 MiB**. Changes apply to the next transfer.
-The **File limit** shortcut in Library’s **Transfer settings** edits the same value.
+The **File transfer limit** shortcut in Library’s **Transfer settings** edits the same value.
 
-To change servers, open **Settings → Transfer servers** or **Transfer settings → Sharing servers** during live setup. If you change servers during setup, close and reopen setup to use the new pair.
+To change servers, open **Settings → Sharing servers** or **Transfer settings → Sharing servers** during live setup. If you change servers during setup, close and reopen setup to use the new pair.
 
 - **Servers (Official / Custom)**
   - **Official** uses the public Magic Wormhole servers (`wss://relay.magic-wormhole.io:443/v1` and `transit.magic-wormhole.io:4001`).

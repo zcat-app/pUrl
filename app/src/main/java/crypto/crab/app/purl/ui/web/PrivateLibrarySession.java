@@ -99,6 +99,7 @@ final class PrivateLibrarySession {
     RawSavedPage raw;
     boolean rawReady,rawDisplayRequested;
     volatile boolean rawTor;
+    boolean receiveFromHome;
     boolean liveReceive,liveTor,liveRunning,liveDone,liveAcknowledged,liveConsent,liveServersChanged;
     LiveOpening liveOpening=LiveOpening.NONE;
     private long localFileId,savedFileId;
@@ -451,7 +452,7 @@ final class PrivateLibrarySession {
     long receiveRevision(){return receiveRevision;}
     ReceiveCode.Status receiveCodeStatus(){return ReceiveCode.check(liveCode);}
 
-    private boolean editingReceive(){
+    boolean editingReceive(){
         return state==State.LIVE && liveReceive && !busy && !closing && !liveRunning && !liveDone;
     }
 

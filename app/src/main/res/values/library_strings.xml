@@ -3,6 +3,7 @@
     <string name="library_title">Private library</string>
     <string name="library_back">Back</string>
     <string name="library_import">Import saved HTML/MHT</string>
+    <string name="library_refresh_list">Refresh</string>
     <string name="library_refresh">Refresh / retry cleanup</string>
     <string name="library_send_kept">Send a kept item</string>
     <string name="library_send_kept_hint">Choose a kept item to review it. Send is offered only after that exact item is reviewed; nothing is sent from this list.</string>
@@ -13,7 +14,6 @@
     <string name="library_raw_page">Raw saved page</string>
     <string name="library_intro">Import a saved file to select post content or review the whole raw page. Existing exports and bookmarks stay where they are.</string>
     <string name="library_not_scanned">Not scanned. Malicious content may remain undetected. Validation and image conversion do not make content safe.</string>
-    <string name="library_select_notice">Select text ranges and saved images yourself. Nothing is preselected. Saved CSS can hide offered text; extraction can change spacing. Attribution is unverified, and text or pixels can reveal sensitive details.</string>
     <string name="library_final_notice">Complete, fixed preview. Review every item and all optional metadata. Attribution is unverified. Visible text and images may reveal sensitive details.</string>
     <string name="library_raw_notice">Raw saved page: the whole archive is retained, including hidden or sensitive data. This is not a sanitized Selected post. Scripts and online resources are blocked; missing content stays missing.</string>
     <string name="library_private_notice">Private library content is excluded from automatic backup and transfer. This is not encryption or secure erasure.</string>
@@ -59,7 +59,7 @@
     <string name="library_fit">Fit complete image</string>
     <string name="library_conversion">Images are encoded as new PNGs. Color or orientation may change. Re-edit to remove an unwanted image. Removing metadata cannot hide details visible in the image.</string>
     <string name="library_delete_question">Delete this kept item? It disappears immediately. Its bytes count toward the limit until cleanup finishes. Delivered or exported copies cannot be recalled.</string>
-    <string name="library_abandon_question">Delete this pending content and return to the library? The original document is not changed.</string>
+    <string name="library_abandon_question">Discard this draft and return to the library? The original document stays unchanged.</string>
     <string name="library_item">%1$s · #%2$d · %3$d bytes</string>
     <string name="library_live_unavailable">Direct selection from a live page is unavailable: this viewer does not yet have a bounded capture for selection. Import a saved HTML/MHT file in the private library.</string>
     <string name="library_display_raw">Display retained local page</string>

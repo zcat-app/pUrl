@@ -1,15 +1,13 @@
 <resources>
   <string name="library_limits">Ограничения</string>
-  <string name="library_decide">Решите: сохранить или удалить</string>
   <string name="library_kept_items">Сохранённые элементы</string>
   <string name="library_pinned_decide">Решите, что делать с ожидающим содержимым</string>
   <string name="live_offer_title">Принять этот файл?</string>
   <string name="live_pinned_offer">Решите по предложенному файлу</string>
   <string name="library_item_title">%1$s № %2$d</string>
-  <string name="library_pending_item">Ожидающее содержимое</string>
     <string name="library_choice_title">Что сохранить в pURL?</string>
     <string name="library_choose_post_desc">Выберите текст и изображения. pURL создаст из них чистую публикацию.</string>
-    <string name="library_choose_raw_desc">Сохраняет весь архив, включая скрытые или чувствительные данные.</string>
+    <string name="library_choose_raw_desc">Перед сохранением проверьте весь архив. Он может содержать скрытые или конфиденциальные данные.</string>
     <string name="library_title_imported">Импортированный файл</string>
     <string name="library_sub_pending">Ожидает · %1$s</string>
     <string name="library_sub_choose">выберите, что сохранить</string>
@@ -50,5 +48,5 @@
     <string name="library_working_import_waits">Импорт включится, когда текущая работа завершится или будет отменена.</string>
     <string name="library_meter_bytes">Сохранено байт: %1$,d из 256 МиБ</string>
     <string name="library_meter_items">Сохранено элементов: %1$d из 128</string>
-    <string name="library_pending_bytes">Зарезервировано: %1$,d байт</string>
+    <string name="library_pending_bytes">Для обработки зарезервировано %1$,d байт</string>
 </resources>

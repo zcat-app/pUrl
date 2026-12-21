@@ -69,6 +69,14 @@ class PlanTest(unittest.TestCase):
         self.assertEqual('before', guide.prose('before\n~~~\n```\n# Hidden'))
         self.assertEqual('after', guide.prose('```\n``` text\n# Hidden\n```\nafter'))
 
+    def test_recovery_names_match_each_locale(self):
+        for locale in ('', '-cs', '-es', '-ru'):
+            strings = guide.labels(locale)
+            guide.check_recovery(strings)
+            for key in ('live_file_limit_error', 'size_send_repair'):
+                with self.subTest(locale=locale, key=key), self.assertRaises(ValueError):
+                    guide.check_recovery({**strings, key: 'Obsolete name'})
+
     def test_real_guide_and_bad_variants(self):
         summary, detail = [(guide.ROOT / path).read_text() for path in guide.GUIDES]
         strings = guide.labels()

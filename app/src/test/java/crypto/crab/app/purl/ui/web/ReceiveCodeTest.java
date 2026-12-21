@@ -11,6 +11,15 @@ import static crypto.crab.app.purl.ui.web.ReceiveCode.Status.*;
 import static org.junit.Assert.assertEquals;
 
 public class ReceiveCodeTest {
+    @Test public void onlyWholeCodeInsertionTriggersEarlyFeedback() {
+        String invalid = "7" + WORDS + "x";
+        assertEquals(WORD, ReceiveCode.check(invalid));
+        assertEquals(true, ReceiveCode.completeInsertion(invalid, invalid.length()));
+        assertEquals(false, ReceiveCode.completeInsertion(invalid, 1));
+        assertEquals(false, ReceiveCode.completeInsertion(invalid, 7));
+        assertEquals(false, ReceiveCode.completeInsertion("7-one-two", 9));
+    }
+
     private static final String WORDS = "-adroitness-aardvark-adviser-absurd-aftermath-accrue";
 
     @Test public void acceptsOnlyCanonicalPositiveUint32() {

@@ -200,7 +200,13 @@ final class SettingsSurfaces {
         message.addView(image,new LinearLayout.LayoutParams(dp(compact?56:72),dp(compact?56:72)));
         var bubble=row();bubble.setPadding(dp(16),dp(16),dp(16),dp(20));
         var t=text(value,16,false,neutral?color(R.color.e_speech_neutral_ink):ink);t.setTag("settings.speech.text");bubble.addView(t,new LinearLayout.LayoutParams(0,-2,1));
-        if(info!=null){var help=icon(R.drawable.settings_help_glyph,View.generateViewId(),R.string.settings_section_info,true);help.setOnClickListener(v->info.run());bubble.addView(help,new LinearLayout.LayoutParams(dp(48),dp(48)));}
+        if(info!=null){var help=icon(R.drawable.settings_help_glyph,View.generateViewId(),R.string.settings_section_info,true);
+            if(neutral){
+                var face=shape(color(R.color.e_speech_neutral_fill),color(R.color.e_speech_neutral_outline),5);
+                help.setBackground(new android.graphics.drawable.InsetDrawable(face,dp(10)));
+                help.setImageTintList(ColorStateList.valueOf(color(R.color.e_speech_neutral_ink)));
+            }
+            help.setOnClickListener(v->info.run());bubble.addView(help,new LinearLayout.LayoutParams(dp(48),dp(48)));}
         message.addView(bubble,new LinearLayout.LayoutParams(0,-2,1));message.setPadding(0,0,0,dp(18));return message;
     }
     private final class SpeechRow extends LinearLayout {

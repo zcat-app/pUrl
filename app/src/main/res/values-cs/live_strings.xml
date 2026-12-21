@@ -4,7 +4,8 @@
     <string name="live_receive">Přijmout živě</string>
     <string name="live_notice">Oba účastníci musí zůstat aktivní. K přenosu má přístup každý, kdo zná soukromý kód. Kód nepotvrzuje totožnost. Bez automatického opakování.</string>
     <string name="live_server_notice">Schránka používá TLS se systémovou důvěrou. Souborové relé používá šifrovaný protokol Wormhole bez vnějšího certifikátu TLS. Oba účastníci musí samostatně nastavit stejné vlastní servery.</string>
-    <string name="live_servers">Schránka: %1$s\nSouborové relé: %2$s:%3$d</string>
+    <string name="live_servers">Schránka:\n%1$s\nSouborové relé:\n%2$s:%3$d</string>
+    <string name="live_tor_this_transfer">Použít Tor pro tento přenos</string>
     <string name="live_tor">Tor</string>
     <string name="live_direct">Přímo</string>
     <string name="live_tor_unavailable">Potvrzená trasa Tor není dostupná. Počkejte na připravenost a znovu potvrďte; přímé spojení ji nenahradí.</string>
@@ -20,8 +21,8 @@
     <string name="live_origin">Tento kód jsem soukromě obdržel od zamýšleného odesílatele.</string>
     <string name="live_create">Potvrdit a vytvořit kód</string>
     <string name="live_connect">Potvrdit a připojit</string>
-    <string name="live_later">Přijmout později</string>
-    <string name="live_later_notice">Pozdější příjem není dostupný. Oba účastníci musí být aktivní.</string>
+    <string name="live_later">Přijmout později · Nedostupné</string>
+    <string name="live_later_notice">Oba účastníci musí být online současně.</string>
     <string name="live_offer">Neověřený název: %1$s\nOhlášená velikost: %2$d bajtů</string>
     <string name="live_accept">Přijmout</string>
     <string name="live_decline">Odmítnout</string>

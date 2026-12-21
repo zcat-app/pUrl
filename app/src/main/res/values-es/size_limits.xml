@@ -30,6 +30,6 @@
     <string name="size_stage_full">El almacenamiento temporal de archivos web está lleno. Cierra otras instantáneas o espera a que finalicen las tareas de archivo y vuelve a intentarlo.</string>
     <string name="size_space_low">No hay suficiente espacio libre. Libera espacio en el dispositivo y vuelve a intentarlo.</string>
     <string name="size_stage_unavailable">El almacenamiento privado de archivos web no está disponible. Comprueba el almacenamiento del dispositivo y reinicia la aplicación.</string>
-    <string name="size_send_repair">No se pudo leer el límite de archivo. Abre Ajustes de transferencia → Límite de archivo y guarda un nuevo valor antes de enviar.</string>
+    <string name="size_send_repair">No se pudo leer el límite de archivo. Abre Ajustes de transferencia → Límite de transferencia y guarda un nuevo valor antes de enviar.</string>
     <string name="size_archive_changed">El límite de archivo web ha cambiado. Revísalo en Ajustes → Límites de tamaño y vuelve a intentarlo.</string>
 </resources>

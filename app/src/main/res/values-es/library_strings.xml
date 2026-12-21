@@ -3,6 +3,7 @@
     <string name="library_title">Biblioteca privada</string>
     <string name="library_back">Atrás</string>
     <string name="library_import">Importar HTML/MHT guardado</string>
+    <string name="library_refresh_list">Actualizar</string>
     <string name="library_refresh">Actualizar / reintentar limpieza</string>
     <string name="library_send_kept">Enviar un elemento guardado</string>
     <string name="library_send_kept_hint">Elija un elemento guardado para revisarlo. El envío solo se ofrece tras revisar ese elemento exacto; desde esta lista no se envía nada.</string>
@@ -13,7 +14,6 @@
     <string name="library_raw_page">Página guardada sin depurar</string>
     <string name="library_intro">Importa un archivo guardado para seleccionar contenido o revisar la página completa. Las exportaciones y los marcadores existentes conservan su ubicación.</string>
     <string name="library_not_scanned">Sin analizar. El contenido malicioso puede pasar inadvertido. La validación y la conversión de imágenes no garantizan seguridad.</string>
-    <string name="library_select_notice">Selecciona los fragmentos de texto y las imágenes guardadas. No hay nada preseleccionado. El CSS guardado puede ocultar texto y la extracción puede cambiar los espacios. La autoría no está verificada; el texto y las imágenes pueden revelar datos sensibles.</string>
     <string name="library_final_notice">Vista previa completa y fija. Revisa todos los elementos y los metadatos opcionales. La autoría no está verificada. El texto y las imágenes pueden revelar datos sensibles.</string>
     <string name="library_raw_notice">Página guardada sin depurar: conserva todo el archivo, incluidos datos ocultos o sensibles. No es una publicación seleccionada depurada. Los scripts y los recursos en línea están bloqueados; el contenido ausente no se descarga.</string>
     <string name="library_private_notice">El contenido de la biblioteca privada se excluye de las copias de seguridad y transferencias automáticas. Esto no supone cifrado ni borrado seguro.</string>
@@ -59,7 +59,7 @@
     <string name="library_fit">Ajustar imagen completa</string>
     <string name="library_conversion">Las imágenes se codifican como PNG nuevos. El color o la orientación pueden cambiar. Vuelve a editar para quitar imágenes no deseadas. Eliminar metadatos no oculta los detalles visibles en la imagen.</string>
     <string name="library_delete_question">¿Eliminar este elemento conservado? Desaparece de inmediato. Sus datos cuentan para el límite hasta terminar la limpieza. Las copias entregadas o exportadas no se pueden retirar.</string>
-    <string name="library_abandon_question">¿Eliminar este contenido pendiente y volver a la biblioteca? El documento original no se modifica.</string>
+    <string name="library_abandon_question">¿Descartar el borrador y volver a la biblioteca? El documento original no se modificará.</string>
     <string name="library_item">%1$s · n.º %2$d · %3$d bytes</string>
     <string name="library_live_unavailable">La selección directa de una página en vivo no está disponible: este visor aún no tiene una captura acotada para ello. Importa un archivo HTML/MHT guardado en la biblioteca privada.</string>
     <string name="library_display_raw">Mostrar la página local conservada</string>

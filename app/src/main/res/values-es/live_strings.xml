@@ -4,7 +4,8 @@
     <string name="live_receive">Recibir en vivo</string>
     <string name="live_notice">Ambos participantes deben seguir activos. Cualquiera con el código privado puede acceder a la transferencia. El código no demuestra la identidad. Sin reintentos automáticos.</string>
     <string name="live_server_notice">El buzón usa TLS de confianza del sistema. El relé de archivos usa el protocolo cifrado Wormhole sin certificado TLS exterior. Los participantes deben configurar por separado los mismos servidores personalizados.</string>
-    <string name="live_servers">Buzón: %1$s\nRelé de archivos: %2$s:%3$d</string>
+    <string name="live_servers">Buzón:\n%1$s\nRelé de archivos:\n%2$s:%3$d</string>
+    <string name="live_tor_this_transfer">Usar Tor para esta transferencia</string>
     <string name="live_tor">Tor</string>
     <string name="live_direct">Directo</string>
     <string name="live_tor_unavailable">La ruta Tor confirmada no está disponible. Espere y confirme de nuevo; no se usará una conexión directa.</string>
@@ -20,8 +21,8 @@
     <string name="live_origin">Recibí este código en privado del remitente previsto.</string>
     <string name="live_create">Confirmar y crear código</string>
     <string name="live_connect">Confirmar y conectar</string>
-    <string name="live_later">Recibir más tarde</string>
-    <string name="live_later_notice">La recepción posterior no está disponible. Ambos participantes deben estar activos.</string>
+    <string name="live_later">Recibir más tarde · No disponible</string>
+    <string name="live_later_notice">Ambas personas deben estar conectadas a la vez.</string>
     <string name="live_offer">Nombre sin verificar: %1$s\nTamaño declarado: %2$d bytes</string>
     <string name="live_accept">Recibir</string>
     <string name="live_decline">Rechazar</string>

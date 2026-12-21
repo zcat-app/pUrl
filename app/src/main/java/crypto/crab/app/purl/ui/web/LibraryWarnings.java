@@ -111,6 +111,10 @@ final class LibraryWarnings extends RecyclerView {
             cardHeight=0;
             final boolean large=getResources().getConfiguration().fontScale>=1.5f;
             cardWidth=single?width:Math.min(Math.round(width*(large?.84f:.78f)),large?width:LibraryViews.dp(getContext(),288));
+            // Show both Library alerts in full where two readable columns fit.
+            if(!large && !LibraryViews.zorro(getContext()) && cards.items.size()==2
+                    && width>=dp(352) && getTag()==PrivateLibrarySession.WarningScope.LIBRARY)
+                cardWidth=(width-2*dp(8))/2;
             final int exact=MeasureSpec.makeMeasureSpec(cardWidth,MeasureSpec.EXACTLY);
             for(final Card data:cards.items){
                 final var probe=card(data);

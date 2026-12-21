@@ -64,7 +64,7 @@ final class SettingsPresentation {
     }
 
     private void home(LinearLayout body){
-        if(ui.zorro)ui.add(body,ui.message(ui.str(R.string.settings_section_home_prompt),R.drawable.settings_zorro_settings,null));
+        if(ui.zorro)ui.add(body,ui.message(ui.str(R.string.settings_section_home_prompt),R.drawable.settings_zorro_settings,null,false,true));
         var connection=ui.group(body,R.string.settings_section_connection,false);
         nav(connection,R.id.settings_browsing_open,R.string.settings_section_browsing,R.string.settings_section_browsing_summary,R.drawable.b_ic_shield,()->show(Page.BROWSING));
         var dns = nav(connection,R.id.web_dns_open,R.string.web_dns_title,0,R.drawable.b_ic_dns,

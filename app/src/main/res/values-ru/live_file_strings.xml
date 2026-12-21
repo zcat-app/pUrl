@@ -2,15 +2,15 @@
 <resources>
     <string name="live_file">Файл</string>
     <string name="live_choose_file">Выбрать файл</string>
-    <string name="live_choose_source">Выберите любой файл для отправки или просмотрите сохранённый элемент pURL ниже.</string>
+    <string name="live_choose_source">Выберите файл на устройстве. Перед отправкой его можно проверить.</string>
     <string name="live_file_only">Принять как файл без предпросмотра</string>
     <string name="live_file_limit">Предел файла: %1$d МиБ. Для предпросмотра веб-архивов сохраняется предел 16 МиБ.</string>
-    <string name="live_limit_title">Предел файла</string>
-    <string name="live_limit_action">Предел: %1$d МиБ</string>
+    <string name="live_limit_title">Лимит передачи файлов</string>
+    <string name="live_limit_action">Лимит передачи файлов: %1$d МиБ</string>
     <string name="live_limit_invalid">Введите целое число от 1 до 2047.</string>
     <string name="live_limit_read_error">Не удалось прочитать предел. Сохраните новое значение.</string>
     <string name="live_offer_over_limit">Предложение превышает текущий лимит приёма %1$d МиБ. Отклоните его и подключитесь снова после изменения лимита файла или режима приёма.</string>
-    <string name="live_file_limit_error">Файл превышает лимит %1$d МиБ. Увеличьте Лимит файла, прежде чем выбрать или отправить его снова.</string>
+    <string name="live_file_limit_error">Файл превышает лимит %1$d МиБ. Увеличьте «Лимит передачи файлов», прежде чем выбрать или отправить его снова.</string>
     <string name="live_local_file_ready">Файл готов к отправке</string>
     <string name="live_local_file_notice">Вы выбрали этот файл для отправки. Он не проверен.</string>
     <string name="live_limit_value_text">%1$d МиБ</string>

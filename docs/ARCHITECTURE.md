@@ -262,14 +262,14 @@ and may be absent in a fresh clone. The product-background links illustrate the 
 | "Add Address" / edit: Name*, Topic, URL*, Description, SAVE (+ visit / clipboard / remove when editing) | `AddressBookDetailActivity` |
 | "Bookmark transfer": Import / Export all, counts, selected new rows and Apply | `BookmarkTransferActivity` |
 | "Private library": import/selection/review, Keep/Delete, explicit Send live/Receive live, code/offer/Cancel and opaque warned Save | `PrivateLibraryActivity` |
-| "Transfer servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
+| "Sharing servers": Official Magic Wormhole servers / Custom servers, mailbox WSS URL, file-relay host/port, canonical pair, Save / Restore | `SharingServersActivity` |
 | "I2P trusted names": local names, Add / Replace / Delete / Clear address list and exact confirmations | `I2pNamesActivity` |
 | "Mixnet Settings": saved Entry and Exit choices | `NymMixnetSettingsActivity` |
 | Nym viewer: eligible Connect and open or separate Start and Load, Preview and Debug Info, Tools and Network | `NymVisitActivity` |
-| "Settings": Connection, Size limits and App groups, Web archive limit and File transfer limit editors, focused Browsing, Appearance and Screen protection pages, Language and Help menu sheets, Transfer servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation`, `SizeLimitSettings` |
+| "Settings": Connection, Size limits and App groups, Web archive limit and File transfer limit editors, focused Browsing, Appearance and Screen protection pages, Language and Help menu sheets, Sharing servers / I2P addresses / Mixnet Settings destinations | `SettingsActivity`, `SettingsPresentation`, `SizeLimitSettings` |
 
 The Home Menu’s offline-page command opens `WebActivity` in import mode, showing an
-upload drop-zone. Archive export goes through the system file picker (Download
+offline file chooser. Archive export goes through the system file picker (Download
 by default) with the auto-generated name
 `website-<host>-v_<dd-MM-yyyy_HH-mm-ss>.mht`, and the success dialog reports the app-private copy
 under `Android/data/crypto.crab.app.purl/files/SavedWebArchives/`. A dropped or failed adapter request returns a localized plain-text error with
@@ -1736,7 +1736,7 @@ No peer hint authorizes a destination, fallback, protocol mode or retry.
 P-060 appends GENERIC_FILE without changing existing kind IDs and stages arbitrary
 provider bytes once into a sealed snapshot. The private sender streams the original
 source through one32 KiB buffer, verifying exact EOF/digest/close before ACK success.
-A persistent local File limit selects1–2047 MiB (recommended128 MiB); preparation
+The saved File transfer limit is 1–2047 MiB (recommended 128 MiB). Preparation
 and confirmation capture it. Storage admission enforces that captured value and
 available space before payload production. The2 GiB−1 native guard preserves
 32-bit dependency fields; it is not a Wormhole protocol maximum.
@@ -1821,7 +1821,7 @@ expiry cannot invalidate its already-retired local receipt.
 ### Size limits and admission feedback (S6)
 
 Settings owns both editors. The Library shortcut shares `FileLimitEditor`
-and `LiveFileSettings` with Settings. Transfer servers edits only the saved
+and `LiveFileSettings` with Settings. The Sharing servers screen edits only the saved
 server pair. Settings loads limits and serializes writes off the main thread.
 Back or Cancel discards a draft. Recreation restores an unsaved draft or
 checks the result of an already submitted write without replaying it.
@@ -1854,7 +1854,7 @@ uses the Web archive limit selected under S6 together with the independent
 File transfer limit. File only uses the File transfer limit alone.
 
 At Start or Connect, `PrivateLibrarySession` freezes an `ArchiveLimits.Transfer`
-from the reviewed File limit, receive mode and archive allowance.
+from the reviewed File transfer limit, receive mode and archive allowance.
 `OwnedLibraryClient` checks requests against that snapshot and sends the File
 limit in bytes. For v13 preview receive only, the private
 `LIVE_RESERVE` request includes a second long, the reviewed effective receive
@@ -1866,17 +1866,17 @@ and use the store's `admissionLimits()`.
 `OwnedTransferService` checks the receiver deadline against the general
 two-hour maximum without receiving the profile object.
 
-Before reservation and code creation, sends must fit the File limit.
+Before reservation and code creation, sends must fit the File transfer limit.
 Reviewed Raw pages must also fit the profile's stored format ceiling
 (16 MiB in v12, 128 MiB in v13), so lowering intake alone does not exclude
 larger kept pages. Selected-post v1 packages remain limited to 16 MiB.
-`matchesSendStart` compares the persisted File limit and supported ceiling.
+`matchesSendStart` compares the persisted File transfer limit and supported ceiling.
 For receives, `matchesStart` also compares effective capacity. A changed
-File limit or effective preview limit blocks the pending start. On refusal the
+File transfer limit or effective preview limit blocks the pending start. On refusal the
 worker supplies the latest readings to the same setup screen, clears consent
 and the deadline, and invalidates the old review. The user must confirm again.
 Unreadable archive settings disable preview review while File only remains
-available with a readable File limit. Nothing reconnects automatically.
+available with a readable File transfer limit. Nothing reconnects automatically.
 
 Preview capacity is `min(fileBytes, inputBytes)`. File-only receive uses
 `fileBytes` without parsing, preview or Keep. The UI (`decideLive`) and

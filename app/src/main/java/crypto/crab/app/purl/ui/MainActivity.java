@@ -77,7 +77,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         });
         click(R.id.live_receive, v -> showMenu(true));
         click(R.id.home_overflow, v -> showOverflow());
-        click(R.id.private_library, v->startActivity(new Intent(this,PrivateLibraryActivity.class)));
+        click(R.id.private_library, v->startActivity(libraryIntent()));
 
         click(R.id.settings, v->{
             final var intent = new Intent(this, SettingsActivity.class);
@@ -98,8 +98,13 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private static final String TIPS_HIDDEN = "home.tipsHidden";
     private android.app.Dialog choice;
 
+    private Intent libraryIntent() {
+        // The Clean tab can leave Library stopped below Home in this task.
+        return new Intent(this, PrivateLibraryActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+    }
+
     private void openTransfer(String direction) {
-        startActivity(new Intent(this, PrivateLibraryActivity.class).putExtra(direction, true));
+        startActivity(libraryIntent().putExtra(direction, true));
     }
 
     /** Both Home menu controls expose the same original destinations, through distinct skin layouts. */
@@ -124,7 +129,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 () -> openTransfer(PrivateLibraryActivity.RECEIVE_LIVE)} : new Runnable[]{
                 () -> startActivity(new Intent(this, AddressBookActivity.class)),
                 () -> startActivity(new Intent(this, WebActivity.class)),
-                () -> startActivity(new Intent(this, PrivateLibraryActivity.class)),
+                () -> startActivity(libraryIntent()),
                 () -> showMenu(true),
                 () -> startActivity(new Intent(this, UserGuideActivity.class)),
                 () -> startActivity(new Intent(this, AboutActivity.class)),

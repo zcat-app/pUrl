@@ -9,7 +9,7 @@
   <string name="settings_section_home_prompt">Co chceš změnit?</string>
   <string name="settings_section_nym_summary">Vstup a výstup</string>
   <string name="settings_section_addresses">I2P adresy</string>
-  <string name="settings_section_servers">Servery přenosu</string>
+  <string name="settings_section_servers">Servery pro sdílení</string>
   <string name="settings_section_protection">Ochrana obrazovky</string>
   <string name="settings_section_enabled">Zapnuto</string>
   <string name="settings_section_disabled">Vypnuto</string>

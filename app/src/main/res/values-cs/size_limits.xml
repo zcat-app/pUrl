@@ -30,6 +30,6 @@
     <string name="size_stage_full">Dočasné úložiště archivů je plné. Zavřete ostatní snímky nebo počkejte na dokončení práce s archivy a zkuste to znovu.</string>
     <string name="size_space_low">Nedostatek volného místa. Uvolněte místo v zařízení a zkuste to znovu.</string>
     <string name="size_stage_unavailable">Soukromé úložiště archivů není k dispozici. Zkontrolujte úložiště zařízení a restartujte aplikaci.</string>
-    <string name="size_send_repair">Limit souboru se nepodařilo načíst. Před odesláním uložte novou hodnotu v části Nastavení přenosu → Limit souboru.</string>
+    <string name="size_send_repair">Limit souboru se nepodařilo načíst. Před odesláním uložte novou hodnotu v části Nastavení přenosu → Limit přenosu souborů.</string>
     <string name="size_archive_changed">Limit webového archivu se změnil. Zkontrolujte ho v části Nastavení → Limity velikosti a zkuste to znovu.</string>
 </resources>

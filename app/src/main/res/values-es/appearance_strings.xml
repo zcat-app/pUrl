@@ -5,7 +5,7 @@
   <string name="appearance_system">Seguir el sistema</string>
   <string name="appearance_light">Siempre claro</string>
   <string name="appearance_dark">Siempre oscuro</string>
-  <string name="appearance_deferred">Guardado. Cierra normalmente todas las pantallas de pURL. El nuevo aspecto se aplica al volver a abrir. Las pantallas abiertas conservan su aspecto.</string>
+  <string name="appearance_deferred">Guardado. Termina tu trabajo y elige Ajustes → Menú → Salir. Vuelve a abrir pURL para ver el nuevo aspecto.</string>
   <string name="appearance_failed">No se pudo guardar la apariencia. Se conserva la selección anterior.</string>
   <string name="appearance_saving">Guardando apariencia…</string>
   <string name="appearance_clean">Limpiar</string>

@@ -3,6 +3,7 @@
     <string name="library_title">Soukromá knihovna</string>
     <string name="library_back">Zpět</string>
     <string name="library_import">Importovat uložené HTML/MHT</string>
+    <string name="library_refresh_list">Obnovit</string>
     <string name="library_refresh">Obnovit / zopakovat úklid</string>
     <string name="library_send_kept">Odeslat uloženou položku</string>
     <string name="library_send_kept_hint">Vyberte uloženou položku a zkontrolujte ji. Odeslání se nabídne až po kontrole právě této položky; z tohoto seznamu se nic neodesílá.</string>
@@ -13,7 +14,6 @@
     <string name="library_raw_page">Úplná uložená stránka</string>
     <string name="library_intro">Importujte uložený soubor pro výběr obsahu příspěvku nebo kontrolu celé stránky. Dosavadní exporty a záložky zůstávají na svém místě.</string>
     <string name="library_not_scanned">Nezkontrolováno antivirem. Škodlivý obsah může zůstat neodhalen. Ověření formátu ani převod obrázků nezaručují bezpečnost.</string>
-    <string name="library_select_notice">Vyberte sami úseky textu a uložené obrázky. Nic není předvybráno. Uložené CSS může nabízený text skrývat a extrakce může změnit mezery. Autorství není ověřeno; text i obrázky mohou odhalovat citlivé údaje.</string>
     <string name="library_final_notice">Úplný neměnný náhled. Zkontrolujte všechny položky i volitelné údaje. Autorství není ověřeno. Text a obrázky mohou odhalit citlivé informace.</string>
     <string name="library_raw_notice">Úplná uložená stránka: uchovává se celý archiv včetně skrytých a citlivých dat. Nejde o očištěný vybraný příspěvek. Skripty a online zdroje jsou blokovány; chybějící obsah se nedoplňuje.</string>
     <string name="library_private_notice">Obsah soukromé knihovny je vyloučen z automatických záloh a přenosů. Nejde o šifrování ani bezpečné mazání.</string>
@@ -59,7 +59,7 @@
     <string name="library_fit">Zobrazit celý obrázek</string>
     <string name="library_conversion">Obrázky se nově kódují do PNG. Barvy či orientace se mohou změnit. Nechtěný obrázek odeberte úpravou výběru. Odstranění metadat neskryje údaje viditelné v obrázku.</string>
     <string name="library_delete_question">Odstranit tuto uchovanou položku? Ihned zmizí. Data se započítávají do limitu až do dokončení úklidu. Doručené ani exportované kopie nelze odvolat.</string>
-    <string name="library_abandon_question">Odstranit tento čekající obsah a vrátit se do knihovny? Původní dokument se nemění.</string>
+    <string name="library_abandon_question">Zahodit koncept a vrátit se do knihovny? Původní dokument se nezmění.</string>
     <string name="library_item">%1$s · č. %2$d · %3$d bajtů</string>
     <string name="library_live_unavailable">Přímý výběr ze živé stránky není dostupný: pro tento výběr zatím neexistuje zachycení s vynuceným limitem. Importujte uložené HTML/MHT v soukromé knihovně.</string>
     <string name="library_display_raw">Zobrazit uchovanou místní stránku</string>

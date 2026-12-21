@@ -378,7 +378,7 @@ sear
     <string name="purl_intro">
         Возьмите просмотр интернет-страниц под свой контроль
     </string>
-    <string name="import_mht_intro">Откройте снимок MHT/MHTML или отдельный HTML-файл. Скрипты выключены, отсутствующие ресурсы не загружаются.</string>
+    <string name="import_mht_intro">Откройте сохранённый на устройстве файл MHT, MHTML или отдельный файл HTML.</string>
     <string name="dialog_add_info">Выберите действие.</string>
 
     <string name="safe_browsing">

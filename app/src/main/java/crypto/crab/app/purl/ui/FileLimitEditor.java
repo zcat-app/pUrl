@@ -1,10 +1,12 @@
 package crypto.crab.app.purl.ui;
 
 import android.content.DialogInterface;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -19,6 +21,7 @@ public final class FileLimitEditor {
     private final AlertDialog dialog;
     private final EditText input;
     private final TextView feedback;
+    private final TextView validation;
 
     public FileLimitEditor(AppearanceActivity activity, AlertDialog.Builder builder, String text) {
         final var ui=new SettingsSurfaces(activity);
@@ -52,6 +55,19 @@ public final class FileLimitEditor {
         unit.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         inputLine.addView(unit,new LinearLayout.LayoutParams(-2,-2));
         ui.add(body,inputLine);
+        // Keep validation separate from read/save failures reported by the owner.
+        validation=ui.text(ui.str(ui.zorro?R.string.size_file_invalid:R.string.live_limit_invalid),15,false,
+                AppearanceResources.color(activity,R.attr.purlDanger));
+        validation.setVisibility(View.GONE);
+        validation.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        ui.add(body,validation);
+        input.addTextChangedListener(new android.text.TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count){
+                validation.setVisibility(View.GONE);
+            }
+            @Override public void afterTextChanged(android.text.Editable s){}
+        });
         ui.add(body,feedback);
         for(int id:new int[]{R.string.size_file_range,R.string.size_file_scope,R.string.size_file_time}){
             final var paragraph=ui.paragraph(ui.str(id),true);
@@ -60,9 +76,32 @@ public final class FileLimitEditor {
         }
         final var scroll=new ScrollView(activity);
         scroll.addView(body,new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT,ScrollView.LayoutParams.WRAP_CONTENT));
-        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setVerticalScrollBarEnabled(ui.zorro);
+        if(ui.zorro){
+            scroll.setScrollbarFadingEnabled(false);
+            scroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
+            scroll.setVerticalFadingEdgeEnabled(true);
+            body.setPaddingRelative(0,ui.dp(4),ui.dp(6),ui.dp(4));
+        }
         dialog=builder.setTitle(R.string.size_file_title).setView(scroll)
                 .setPositiveButton(R.string.save,null).setNegativeButton(android.R.string.cancel,null).create();
+        final var window=dialog.getWindow();
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        // A floating wrap-content window can measure past its IME-clipped frame.
+        // Bound it only while needed so the pinned actions stay above the keyboard.
+        final var frame=new Rect();
+        scroll.getViewTreeObserver().addOnPreDrawListener(()->{
+            scroll.getWindowVisibleDisplayFrame(frame);
+            final int height=frame.height();
+            if(height<=0)return true;
+            final var params=window.getAttributes();
+            final View panel=dialog.findViewById(androidx.appcompat.R.id.parentPanel);
+            if(panel!=null && panel.getHeight()>height && params.height!=height)
+                window.setLayout(params.width,height);
+            else if(params.height>0 && height>params.height)
+                window.setLayout(params.width,WindowManager.LayoutParams.WRAP_CONTENT);
+            return true;
+        });
     }
 
     public AlertDialog dialog(){return dialog;}
@@ -98,7 +137,12 @@ public final class FileLimitEditor {
             LiveFilePolicy.configuredBytes(mib);
             return mib;
         }catch(IllegalArgumentException invalid){
-            input.setError(input.getContext().getString(R.string.live_limit_invalid));
+            validation.setVisibility(View.VISIBLE);
+            input.requestFocus();
+            input.getContext().getSystemService(android.view.inputmethod.InputMethodManager.class)
+                    .hideSoftInputFromWindow(input.getWindowToken(),0);
+            validation.post(()->validation.requestRectangleOnScreen(
+                    new Rect(0,0,validation.getWidth(),validation.getHeight()),true));
             return null;
         }
     }

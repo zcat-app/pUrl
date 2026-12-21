@@ -382,7 +382,7 @@
     <string name="purl_intro">
         Get your browsing under control.
     </string>
-    <string name="import_mht_intro">Open an MHT/MHTML or standalone HTML snapshot. Scripts stay off and missing resources are not fetched.</string>
+    <string name="import_mht_intro">Open an MHT, MHTML or standalone HTML file saved on this device.</string>
     <string name="dialog_add_info">Choose an action.</string>
 
     <string name="safe_browsing">

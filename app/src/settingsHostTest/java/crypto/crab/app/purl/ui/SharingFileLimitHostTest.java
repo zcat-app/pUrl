@@ -63,6 +63,8 @@ public final class SharingFileLimitHostTest {
             assertTrue(limits.get().findViewById(R.id.settings_file_limit).performClick());
             final var editor=editor(limits.get());
             final EditText input=editor.dialog().findViewById(R.id.live_limit_value);
+            final TextView validation=ReflectionHelpers.getField(editor,"validation");
+            final int error=AppearanceActivity.isZorro(limits.get())?R.string.size_file_invalid:R.string.live_limit_invalid;
             for(int valid:new int[]{1,2047}){
                 input.setText(Integer.toString(valid));
                 assertEquals(Integer.valueOf(valid),editor.requestedLimit());
@@ -76,8 +78,12 @@ public final class SharingFileLimitHostTest {
             for(String invalid:new String[]{"","0","2048","1x2","+1","00001","10000"}){
                 input.getText().replace(0,input.length(),invalid);
                 assertEquals(invalid,editor.draft());
+                assertEquals(View.GONE,validation.getVisibility());
                 assertTrue(editor.dialog().getButton(DialogInterface.BUTTON_POSITIVE).performClick());
-                assertNotNull(input.getError());
+                assertNull(input.getError());
+                assertTrue(validation.isShown());
+                assertEquals(limits.get().getString(error),validation.getText().toString());
+                assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE,validation.getAccessibilityLiveRegion());
                 assertTrue(editor.dialog().isShowing());
                 assertEquals(128,LiveFileSettings.read(app));
             }

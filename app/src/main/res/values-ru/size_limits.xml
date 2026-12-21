@@ -7,6 +7,7 @@
     <string name="size_archive_summary">%1$d МиБ · Страницы для сохранения и импорта</string>
     <string name="size_file_input">Лимит передачи файлов в МиБ</string>
     <string name="size_mib">МиБ</string>
+    <string name="size_file_invalid">Введите целое число в указанном диапазоне.</string>
     <string name="size_file_range">Выберите от 1 до 2047 МиБ. Рекомендуем 128 МиБ.</string>
     <string name="size_file_scope">Лимит действует со следующей отправки или получения файла. Размер может ограничить свободное место.</string>
     <string name="size_file_time">Передача больших файлов может длиться до 2 часов. Если за 60 секунд нет прогресса, передача прекращается.</string>

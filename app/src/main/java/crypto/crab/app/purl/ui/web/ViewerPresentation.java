@@ -1389,6 +1389,10 @@ public final class ViewerPresentation {
      * its masthead band (offline, scripts off, no network resources: SPEC B-4); Clear has no status band for a local snapshot.
      */
     public static void showImportMode(View root) {
+        // Renderer setup can finish after the first frame. Hide online controls immediately.
+        setVisible(root.findViewById(R.id.tor_javascript_panel), false);
+        setVisible(root.findViewById(R.id.native_forms_notice), false);
+        setVisible(root.findViewById(R.id.action_reload), false);
         final View page = root.findViewById(R.id.activity_web_view);
         snapshotControls(root, shown(root, R.id.archive_form_recovery)
                 || page != null && page.getVisibility() == View.VISIBLE);

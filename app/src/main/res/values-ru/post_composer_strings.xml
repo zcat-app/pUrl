@@ -1,9 +1,10 @@
 <resources>
+    <string name="composer_notice">Ничего не выбрано заранее. Стили страницы могут скрывать показанный здесь текст. Пробелы могут измениться. Авторство не проверено. Текст и изображения могут раскрыть личные данные.</string>
     <string name="composer_info">Сведения о публикации</string>
     <string name="composer_selection">Ваш выбор</string>
     <string name="composer_available">Доступные материалы</string>
-    <string name="composer_empty">Добавьте материалы из списка ниже. Здесь можно изменить текст и порядок элементов.</string>
-    <string name="composer_hint">Перед добавлением выделите фрагмент текста. Также можно добавить сохранённые изображения.</string>
+    <string name="composer_empty">Добавьте текст или изображение ниже для предпросмотра.</string>
+    <string name="composer_hint">Нажмите и удерживайте слово, затем перетащите маркеры, чтобы выделить отрывок.</string>
     <string name="composer_text">Выбранный текст %1$d</string>
     <string name="composer_image">Выбранное изображение %1$d</string>
     <string name="composer_action">%1$s, элемент %2$d</string>

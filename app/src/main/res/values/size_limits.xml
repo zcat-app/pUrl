@@ -7,6 +7,7 @@
     <string name="size_archive_summary">%1$d MiB · Pages you save or import</string>
     <string name="size_file_input">File transfer limit in MiB</string>
     <string name="size_mib">MiB</string>
+    <string name="size_file_invalid">Enter a whole number within the range below.</string>
     <string name="size_file_range">Choose 1–2047 MiB. We recommend 128 MiB.</string>
     <string name="size_file_scope">Applies to the next file you send or receive. Available space may limit transfers.</string>
     <string name="size_file_time">Large transfers can last up to 2 hours. They stop after 60 seconds without progress.</string>

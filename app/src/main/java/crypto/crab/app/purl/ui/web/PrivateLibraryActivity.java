@@ -452,16 +452,19 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         // comparisons, but a local refusal returns to the editable draft without a resume.
         final boolean wasWorking=adapter!=null
             && (adapter.mode==PrivateLibrarySession.State.WORKING || adapter.live!=null);
-        // Candidate positions shift when the selection grows. Keep the same saved
-        // content under the user's finger, but expose a refusal at the top.
+        // Reveal newly appended content. Preserve the reading position for other
+        // edits, but expose a refusal at the top.
         final var layout=(LinearLayoutManager)rows.getLayoutManager();
         int anchor=RecyclerView.NO_POSITION, offset=0;
         if(adapter!=null && adapter.mode==PrivateLibrarySession.State.SELECT && !session.busy
                 && session.state==adapter.mode && session.draft==adapter.draft && session.notice==PrivateLibrarySession.Notice.NONE){
             final int first=layout.findFirstVisibleItemPosition();
             final View visible=layout.findViewByPosition(first);
-            if(visible!=null && first>=0){
-                final int count=session.draft.count();
+            final int count=session.draft.count();
+            if(count>adapter.selected){
+                anchor=count; // Leave room for the selection heading above the new item.
+                offset=rows.getHeight()/4;
+            }else if(visible!=null && first>=0){
                 anchor=first>adapter.selected?first+count-adapter.selected:Math.min(first,count+1);
                 offset=layout.getDecoratedTop(visible)-rows.getPaddingTop()
                         -((RecyclerView.LayoutParams)visible.getLayoutParams()).topMargin;
@@ -760,7 +763,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final SelectedPostDraft draft=mode==PrivateLibrarySession.State.SELECT?session.draft:null;
         final PostComposerViews composer=draft==null?null:new PostComposerViews(PrivateLibraryActivity.this);
         final int selected=mode==PrivateLibrarySession.State.SELECT?session.draft.count():0;
-        final int candidates=mode==PrivateLibrarySession.State.SELECT?session.draft.candidates().size():0;
+        final int candidates=draft==null?0:draft.candidates().size();
+        final long availableItems=draft==null?0:draft.candidates().stream()
+                .filter(v->v.text()!=null || v.image()).count();
         /** Short screens carry decisions in the scrolling content. A measured fallback below also handles large text. */
         boolean inline=mode!=PrivateLibrarySession.State.SELECT && getResources().getConfiguration().screenHeightDp<560 && !offerCurrent();
         final List<View> inlineViews=new ArrayList<>();
@@ -773,7 +778,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 && getResources().getConfiguration().fontScale>=1.5f;
         }
         private int baseCount(){return switch(mode){
-            case SELECT->2+selected+candidates;default->1;
+            case SELECT->3+selected+candidates;default->1;
         };}
         private boolean current(){
             return adapter==this && sameOperation() && (mode==PrivateLibrarySession.State.UNAVAILABLE || !session.selectionLost())
@@ -867,11 +872,22 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 switch(mode){
                     case SELECT->{if(position<=selected)selection(h,position-1);else if(position==selected+1){
                         h.body.setBackground(null);h.body.setPadding(0,0,0,0);
-                        final var available=composer.chapter(3,R.string.composer_available);
-                        if(draft.candidates().stream().noneMatch(v->v.text()!=null || v.image()))
+                        final var available=composer.chapter(R.string.composer_available);
+                        if(availableItems==0)
                             available.addView(text(getString(R.string.library_no_candidates)));
-                        else available.addView(proseLine(getString(R.string.composer_hint),15,true));
+                        else if(draft.candidates().stream().anyMatch(v->v.text()!=null))
+                            available.addView(proseLine(getString(R.string.composer_hint),15,true));
                         h.add(available);
+                    }else if(position==baseCount()-1){
+                        h.body.setBackground(null);h.body.setPadding(0,0,0,0);
+                        final var info=composer.chapter(R.string.composer_info);
+                        info.addView(label(getString(R.string.library_source)));
+                        info.addView(fieldRoot(edit(R.id.library_source,R.string.library_source,session.source,2048,v->session.metadataChanged(0,v))));
+                        info.addView(label(getString(R.string.library_author)));
+                        info.addView(fieldRoot(edit(R.id.library_author,R.string.library_author,session.author,1024,v->session.metadataChanged(1,v))));
+                        info.addView(label(getString(R.string.library_date)));
+                        info.addView(fieldRoot(edit(R.id.library_date,R.string.library_date,session.date,128,v->session.metadataChanged(2,v))));
+                        h.add(info);
                     }else candidate(h,position-selected-2);}
                     default->{}
                 }
@@ -895,11 +911,13 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         }
         private View composerActions(){
             final var preview=PrivateLibraryActivity.this.button(R.id.library_prepare,R.string.library_prepare,
-                    ()->{if(current())session.previewSelected();},
+                    ()->{if(current() && selected>0)session.previewSelected();},
                     zorro()?R.style.E_ThemeOverlay_Btn_Primary:R.style.B_ThemeOverlay_BtnFilled);
             final var discard=button(R.id.library_delete,R.string.library_delete_pending,session::delete);
             if(!zorro())paintClearOutlinedDiscard(discard);
-            return composer.decisions(preview,discard);
+            final var dock=composer.decisions(preview,discard);
+            if(selected==0)setActionEnabled(preview,false,DisabledActionStyle.Kind.LATER);
+            return dock;
         }
         private LinearLayout localFileActions(){
             final var column=LibraryViews.localActions(PrivateLibraryActivity.this);
@@ -1109,17 +1127,9 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                         choice(h,R.id.library_choose_raw,R.string.library_choose_raw,R.string.library_choose_raw_desc,icon(R.drawable.b_ic_offline,R.drawable.e_ic_offline),true,session::previewRaw);}}
                 case SELECT->{
                     h.add(composer.guidance());
-                    final var info=composer.chapter(1,R.string.composer_info);
-                    info.addView(label(getString(R.string.library_source)));
-                    info.addView(fieldRoot(edit(R.id.library_source,R.string.library_source,session.source,2048,v->session.metadataChanged(0,v))));
-                    info.addView(label(getString(R.string.library_author)));
-                    info.addView(fieldRoot(edit(R.id.library_author,R.string.library_author,session.author,1024,v->session.metadataChanged(1,v))));
-                    info.addView(label(getString(R.string.library_date)));
-                    info.addView(fieldRoot(edit(R.id.library_date,R.string.library_date,session.date,128,v->session.metadataChanged(2,v))));
-                    h.add(info);
-                    final var selection=composer.chapter(2,R.string.composer_selection);
-                    selection.addView(proseLine(getString(R.string.library_count,selected,candidates),15,true));
-                    if(selected==0 && candidates>0)selection.addView(proseLine(getString(R.string.composer_empty),15,false));
+                    final var selection=composer.chapter(R.string.composer_selection);
+                    selection.addView(proseLine(getString(R.string.library_count,selected,availableItems),15,true));
+                    if(selected==0 && availableItems>0)selection.addView(proseLine(getString(R.string.composer_empty),15,false));
                     h.add(selection);
                 }
                 case POST->postReview(h);
@@ -2172,6 +2182,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         direction.setId(R.id.live_receive_guide);
         direction.setFocusable(true);
         final class CodeFeedback {
+            boolean finished;
             String countMessage(){
                 final int missing=ReceiveCode.wordsMissing(session.liveCode);
                 if(missing==0)return getString(R.string.live_code_separator);
@@ -2190,9 +2201,11 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                             countMessage():getString(R.string.live_code_words);
                     case VALID -> getString(R.string.live_code_helper);
                 };
-                final boolean error=status!=ReceiveCode.Status.EMPTY && status!=ReceiveCode.Status.VALID;
+                final boolean error=status!=ReceiveCode.Status.EMPTY && status!=ReceiveCode.Status.VALID
+                        && (finished || status==ReceiveCode.Status.TOO_LONG);
                 helper.setTextColor(error?getColorStateList(R.color.live_receive_code_error):normal);
-                if(!message.contentEquals(helper.getText()))helper.setText(message);
+                final String hint=error || status==ReceiveCode.Status.VALID?message:getString(R.string.live_code_format);
+                if(!hint.contentEquals(helper.getText()))helper.setText(hint);
                 consent.setEnabled(status==ReceiveCode.Status.VALID);
                 consent.setChecked(session.liveConsent);
                 // Only the inline helper announces edits. The cue never moves focus on its own.
@@ -2204,6 +2217,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             }
             void changed(String value){
                 if(!consent.isAttachedToWindow() || session.liveCode.equals(value))return;
+                finished=false;
                 session.updateReceiveCode(value);
                 dismissConfirmation();
                 sync();
@@ -2224,6 +2238,8 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         code.setOnEditorActionListener((view,action,event)->{
             if(event!=null && event.getKeyCode()!=android.view.KeyEvent.KEYCODE_ENTER &&
                     event.getKeyCode()!=android.view.KeyEvent.KEYCODE_NUMPAD_ENTER)return false;
+            feedback.finished=true;
+            feedback.sync();
             getSystemService(android.view.inputmethod.InputMethodManager.class)
                     .hideSoftInputFromWindow(view.getWindowToken(),0);
             return true;

@@ -32,7 +32,7 @@ final class PostComposerViews {
     private int dp(int size) { return LibraryViews.dp(context, size); }
 
     View guidance() {
-        String message = context.getString(R.string.library_select_notice);
+        String message = context.getString(R.string.composer_notice);
         if (!comic) return LibraryViews.note(context, R.drawable.b_ic_info, message, false);
         var row = new ResponsiveIllustrationRow(context, R.drawable.e_library_neutral_bubble_top, false);
         row.setLayoutParams(LibraryViews.match(context, 12));
@@ -74,18 +74,13 @@ final class PostComposerViews {
         return badge;
     }
 
-    LinearLayout chapter(int number, int title) {
+    LinearLayout chapter(int title) {
         var panel = LibraryViews.card(context, false);
         if (comic) panel.setBackgroundResource(R.drawable.e_bg_panel);
-        var heading = new LinearLayout(context);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
-        heading.setBaselineAligned(false);
-        heading.addView(marker(number), WRAP_CONTENT, WRAP_CONTENT);
         var name = LibraryViews.section(context, context.getString(title));
         name.setTextSize(comic ? 21 : 18);
-        name.setPaddingRelative(dp(12), 0, 0, 0);
-        heading.addView(name, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-        panel.addView(heading);
+        name.setPaddingRelative(0, dp(3), 0, dp(5));
+        panel.addView(name);
         return panel;
     }
 

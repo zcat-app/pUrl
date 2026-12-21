@@ -380,7 +380,7 @@
     <string name="purl_intro">
         Získejte zpět kontrolu nad internetovým prohlížením.
     </string>
-    <string name="import_mht_intro">Otevřete snímek MHT/MHTML nebo samostatný HTML soubor. Skripty zůstanou vypnuté a chybějící zdroje se nestahují.</string>
+    <string name="import_mht_intro">Otevřete soubor MHT, MHTML nebo samostatný soubor HTML uložený v zařízení.</string>
     <string name="dialog_add_info">Vyberte akci.</string>
 
     <string name="safe_browsing">

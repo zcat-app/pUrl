@@ -173,6 +173,8 @@ public class RequestDebuggerDeviceTest {
     @Test public void archiveLinksRemainBlockedThroughDebugReloadAndDebugOff() throws Exception {
         SharedPreferencesUtils.setAppUseJavascript(context, true);
         try (final var scenario = ActivityScenario.<WebActivity>launch(new Intent(context, WebActivity.class))) {
+            await(scenario, activity -> activity.snapshotOwners() != null && activity.viewerProviderAvailable(),
+                    "Archive ownership and viewer provider ready");
             BoundedActivityAction.onActivity(scenario, activity -> {
                 try {
                     final var callback = WebViewExportActivity.class.getDeclaredMethod("handleImportArchiveFileResult",
@@ -195,7 +197,14 @@ public class RequestDebuggerDeviceTest {
                 assertEquals("Snapshot navigation never enters the debugger", 0, debugger(activity).pendingCount());
                 assertEquals("Archive link fixture", web(activity).getTitle());
             });
-            click(scenario, R.id.action_reload);
+            // Inject the hidden command just as we injected debugger state above.
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                final View reload = activity.findViewById(R.id.action_reload);
+                assertFalse("Offline snapshot offers no Reload action", reload.isShown());
+                assertTrue("Reload handler exercised", reload.performClick());
+                assertEquals(0, debugger(activity).pendingCount());
+                assertEquals("Archive link fixture", web(activity).getTitle());
+            });
             BoundedActivityAction.onActivity(scenario, activity -> debugger(activity).setPausing(false));
             SystemClock.sleep(500);
             assertEquals("Reload and debug off cannot authorize an archive visit", 0, count("/page"));

@@ -1066,7 +1066,7 @@ public class WebActivity extends WebViewExportActivity {
             if (compactDebugger != null) compactDebugger.setNoticesCollapsed(collapsed);
         }
         final boolean formsRecovery = torFormsRecovery();
-        ViewerPresentation.setVisible(actionReload, !formsRecovery);
+        ViewerPresentation.setVisible(actionReload, !isImport && !formsRecovery);
         final var size = getResources().getConfiguration();
         final boolean compactRecovery = formsRecovery && size.fontScale >= 1.3f
                 && (size.screenWidthDp <= 360 || size.screenHeightDp < 600);

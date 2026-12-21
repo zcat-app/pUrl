@@ -7,6 +7,7 @@
     <string name="size_archive_summary">%1$d MiB · Ukládané a importované stránky</string>
     <string name="size_file_input">Limit přenosu souborů v MiB</string>
     <string name="size_mib">MiB</string>
+    <string name="size_file_invalid">Zadejte celé číslo v uvedeném rozsahu.</string>
     <string name="size_file_range">Zvolte 1–2047 MiB. Doporučujeme 128 MiB.</string>
     <string name="size_file_scope">Platí pro příští odeslaný nebo přijatý soubor. Přenos může omezit volné místo.</string>
     <string name="size_file_time">Přenos velkých souborů může trvat až 2 hodiny. Po 60 sekundách bez pokroku se ukončí.</string>

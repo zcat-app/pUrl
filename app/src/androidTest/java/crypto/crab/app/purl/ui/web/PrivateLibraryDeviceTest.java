@@ -179,7 +179,8 @@ public class PrivateLibraryDeviceTest {
                 assertSame(exactOwner,read(screen,PrivateLibraryDeviceTest::owner));assertEquals("Edited Ω\ncomplete text",read(screen,a->owner(a).textEdits.get(0)));
                 assertEquals(1,provider("status").getInt("opened"));range(screen,0,0,5);
                 tap(screen,3,R.id.library_move_up,2);
-                row(screen,0,R.id.library_source,null);
+                final int metadata=read(screen,a->2+owner(a).draft.count()+owner(a).draft.candidates().size());
+                row(screen,metadata,R.id.library_source,null);
                 BoundedActivityAction.onActivity(screen,a->{((EditText)a.findViewById(R.id.library_source)).setText("https://example.invalid/unverified");((EditText)a.findViewById(R.id.library_author)).setText("Unverified author");});
                 tap(screen,0,R.id.library_prepare);state(screen,PrivateLibrarySession.State.POST);
                 assertEquals(3,(int)read(screen,a->owner(a).description.records().size()));assertEquals("Edited Ω\ncomplete text",read(screen,a->owner(a).description.records().get(0).text()));

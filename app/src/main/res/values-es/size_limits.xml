@@ -7,6 +7,7 @@
     <string name="size_archive_summary">%1$d MiB · Páginas que guardas o importas</string>
     <string name="size_file_input">Límite de transferencia en MiB</string>
     <string name="size_mib">MiB</string>
+    <string name="size_file_invalid">Introduce un número entero dentro del intervalo indicado.</string>
     <string name="size_file_range">Elige entre 1 y 2047 MiB. Recomendamos 128 MiB.</string>
     <string name="size_file_scope">Se aplica al próximo archivo que envíes o recibas. El espacio disponible puede limitar las transferencias.</string>
     <string name="size_file_time">Las transferencias grandes pueden durar hasta 2 horas. Se detienen tras 60 segundos sin avances.</string>

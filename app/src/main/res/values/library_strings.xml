@@ -39,7 +39,7 @@
     <string name="library_delete_pending">Delete pending content</string>
     <string name="library_cancel">Cancel pending work</string>
     <string name="library_edit">Re-edit selection</string>
-    <string name="library_count">Selected items: %1$d. Saved candidates: %2$d.</string>
+    <string name="library_count">Selected items: %1$d · Available items: %2$d</string>
     <string name="library_source">Source URL (optional, unverified)</string>
     <string name="library_author">Author (optional, unverified)</string>
     <string name="library_date">Date (optional, unverified)</string>
@@ -69,7 +69,7 @@
     <string name="library_provider_error">The selected document could not be read or closed. Nothing was imported.</string>
     <string name="library_no_candidates">No usable saved text or supported images were found.</string>
     <string name="library_raw_waiting">Keep and Send stay unavailable until the saved page has been displayed completely on this device.</string>
-    <string name="library_add_range_short">Add</string>
+    <string name="library_add_range_short">Add selected text</string>
     <string name="library_prepare_short">Preview</string>
     <string name="library_delete_pending_short">Discard</string>
     <string name="library_unavailable_title">Library unavailable</string>

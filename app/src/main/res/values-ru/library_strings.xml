@@ -39,7 +39,7 @@
     <string name="library_delete_pending">Удалить ожидающее содержимое</string>
     <string name="library_cancel">Отменить ожидающую операцию</string>
     <string name="library_edit">Изменить выбор</string>
-    <string name="library_count">Выбрано элементов: %1$d. Сохранённых кандидатов: %2$d.</string>
+    <string name="library_count">Выбрано элементов: %1$d · Доступно: %2$d</string>
     <string name="library_source">URL источника (необязательно, не проверено)</string>
     <string name="library_author">Автор (необязательно, не проверено)</string>
     <string name="library_date">Дата (необязательно, не проверено)</string>
@@ -69,7 +69,7 @@
     <string name="library_provider_error">Не удалось прочитать или закрыть выбранный документ. Ничего не импортировано.</string>
     <string name="library_no_candidates">Подходящий сохранённый текст и поддерживаемые изображения не найдены.</string>
     <string name="library_raw_waiting">Сохранение и отправка недоступны, пока сохранённая страница не будет полностью показана на этом устройстве.</string>
-    <string name="library_add_range_short">Добавить</string>
+    <string name="library_add_range_short">Добавить выделенный текст</string>
     <string name="library_prepare_short">Просмотр</string>
     <string name="library_delete_pending_short">Удалить</string>
     <string name="library_unavailable_title">Библиотека недоступна</string>

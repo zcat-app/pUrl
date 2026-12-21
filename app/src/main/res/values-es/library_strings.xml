@@ -39,7 +39,7 @@
     <string name="library_delete_pending">Eliminar contenido pendiente</string>
     <string name="library_cancel">Cancelar operación pendiente</string>
     <string name="library_edit">Volver a editar la selección</string>
-    <string name="library_count">Elementos seleccionados: %1$d. Candidatos guardados: %2$d.</string>
+    <string name="library_count">Elementos seleccionados: %1$d · Disponibles: %2$d</string>
     <string name="library_source">URL de origen (opcional, sin verificar)</string>
     <string name="library_author">Autoría (opcional, sin verificar)</string>
     <string name="library_date">Fecha (opcional, sin verificar)</string>
@@ -69,7 +69,7 @@
     <string name="library_provider_error">No se pudo leer o cerrar el documento seleccionado. No se importó nada.</string>
     <string name="library_no_candidates">No se encontró texto guardado utilizable ni imágenes compatibles.</string>
     <string name="library_raw_waiting">Conservar y Enviar siguen sin estar disponibles hasta que la página guardada se muestre por completo en este dispositivo.</string>
-    <string name="library_add_range_short">Añadir</string>
+    <string name="library_add_range_short">Añadir texto seleccionado</string>
     <string name="library_prepare_short">Previsualizar</string>
     <string name="library_delete_pending_short">Descartar</string>
     <string name="library_unavailable_title">Biblioteca no disponible</string>

@@ -273,6 +273,8 @@ public class ArchiveSnapshotDeviceTest {
                 .putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, fixture.url("/image-page")));
              var finish = BoundedActivityAction.finishBeforeClose(source)) {
             try {
+                // The initial blank WebView can also report 100% before the fixture loads.
+                await(() -> "IMAGE".equals(read(source, ArchiveSnapshotDeviceTest::currentTitle)), "Source document loaded");
                 settled(source);
                 await(() -> "IMAGE".equals(read(source, ArchiveSnapshotDeviceTest::currentTitle)) && pixels(17, 203, 119) > 100, "Visible source image positive");
             } catch (AssertionError failure) {

@@ -1,9 +1,10 @@
 <resources>
+    <string name="composer_notice">No hay nada preseleccionado. Los estilos de la página pueden ocultar texto que aquí se ve. Los espacios pueden cambiar. La autoría no está verificada. El texto y las imágenes pueden revelar datos sensibles.</string>
     <string name="composer_info">Datos de la publicación</string>
     <string name="composer_selection">Tu selección</string>
     <string name="composer_available">Contenido disponible</string>
-    <string name="composer_empty">Añade contenido más abajo. Aquí puedes editar el texto y cambiar el orden.</string>
-    <string name="composer_hint">Selecciona un fragmento de texto antes de añadirlo. También puedes añadir imágenes guardadas.</string>
+    <string name="composer_empty">Añade texto o una imagen a continuación para ver la vista previa.</string>
+    <string name="composer_hint">Mantén pulsada una palabra y arrastra los extremos de la selección para elegir un fragmento.</string>
     <string name="composer_text">Texto seleccionado %1$d</string>
     <string name="composer_image">Imagen seleccionada %1$d</string>
     <string name="composer_action">%1$s, elemento %2$d</string>

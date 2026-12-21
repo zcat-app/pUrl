@@ -377,7 +377,7 @@
     <string name="purl_intro">
         Ten tu navegación bajo control.
     </string>
-    <string name="import_mht_intro">Abre una copia MHT/MHTML o un archivo HTML independiente. Los scripts siguen desactivados y no se descargan recursos ausentes.</string>
+    <string name="import_mht_intro">Abre un archivo MHT, MHTML o HTML independiente guardado en este dispositivo.</string>
     <string name="dialog_add_info">Elige una acción.</string>
 
     <string name="safe_browsing">

@@ -13,6 +13,26 @@ final class ViewerPageState {
     private Outcome outcome = Outcome.NOT_LOADED;
     private int failureMessage, httpStatus;
     private boolean terminalRefusal;
+    private boolean localErrorDocument;
+
+    // A broker refusal or a visit-wide DNS notice cannot identify this request's failure.
+    enum LookupRecovery { NONE, CHECK_CONNECTION, DNS_SETTINGS }
+
+    static LookupRecovery lookupRecovery(boolean directAndroidDns, boolean mainFrame, Exception failure,
+                                         VpnObservation.Result observation) {
+        if (!directAndroidDns || !mainFrame || !(failure instanceof java.net.UnknownHostException))
+            return LookupRecovery.NONE;
+        return observation == VpnObservation.Result.NO_DEFAULT_NETWORK
+                ? LookupRecovery.CHECK_CONNECTION : LookupRecovery.DNS_SETTINGS;
+    }
+
+    synchronized void localFailure(RedirectCookieNoticeState.Token current, int message) {
+        if (terminalRefusal || !RedirectCookieNoticeState.samePage(token, current)) return;
+        fail(current, message);
+        localErrorDocument = !responseObserved;
+    }
+
+    synchronized boolean localErrorDocument() { return localErrorDocument; }
     private RefusalNavigation refusalNavigation;
     private static final class RefusalNavigation {
         final RedirectCookieNoticeState.Token token;
@@ -61,7 +81,7 @@ final class ViewerPageState {
         final String host = parsed.host();
         return host.length() <= 26 && host.matches("[a-z0-9.-]+") ? host : "";
     }
-    synchronized void reset() { committedRequest = null; historyAddress = null; navigating = false; waitStarted = -1; cancelled = false; terminalRefusal = false; refusalNavigation = null; token = null; address = null; getOrigin = false; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
+    synchronized void reset() { localErrorDocument = false; committedRequest = null; historyAddress = null; navigating = false; waitStarted = -1; cancelled = false; terminalRefusal = false; refusalNavigation = null; token = null; address = null; getOrigin = false; outcome = Outcome.NOT_LOADED; failureMessage = httpStatus = 0; responseObserved = nativeForwarded = finishObserved = adapterFailure = adapterHttpFailure = false; }
     synchronized void request(RedirectCookieNoticeState.Token current, String url) {
         request(current, url, null);
     }
@@ -70,6 +90,7 @@ final class ViewerPageState {
         final String nextAddress = normalize(url);
         if (!RedirectCookieNoticeState.samePage(token, current)) {
             if (token != null || outcome != Outcome.LOADING) waitStarted = -1;
+            localErrorDocument = false;
             cancelled = false;
             getOrigin = "GET".equals(method);
             terminalRefusal = false; refusalNavigation = null;
@@ -85,6 +106,7 @@ final class ViewerPageState {
     }
     synchronized void response(RedirectCookieNoticeState.Token current, int status) {
         if (terminalRefusal || !RedirectCookieNoticeState.samePage(token, current)) return;
+        localErrorDocument = false;
         responseObserved = true;
         if (status >= 400) { outcome = Outcome.FAILED; httpStatus = status; adapterHttpFailure = true; }
         else completeIfObserved();

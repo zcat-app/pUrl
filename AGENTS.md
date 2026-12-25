@@ -11,16 +11,27 @@ Read and follow the [pURL interface design rules](docs/design/ui-design-rules.md
 
 For authorized UI work, run the usual advisory design loop automatically unless
 the user specifies a different scope. Use one fresh Astra 6.3 High designer per
-round. Supply the actual rendered screens and theme references. Rate each
+round. Use the [designer brief](docs/process/design-reviewer.md) and follow
+[design calibration](docs/process/design-calibration.md) before
+scoring. Supply actual matched renders and approved theme references. Rate each
 screen and skin separately from 1 to 10 on clarity without a guide, consistency
 with its theme and visual appeal. Record the three scores, concrete evidence
-and suggested fixes. The unrounded equal-weight mean must reach **9.3** for
-each screen. Never average across screens to clear the threshold.
+and the [correction handoff](docs/process/design-calibration.md#correction-handoff)
+for each failed state. Before design submission, [verify related fixes together](docs/process/design-calibration.md#combined-verification-before-design-review)
+on the same candidate. Include shared controls, state transitions and
+newly exposed content even if its own code did not change. Batch focused
+checks in the existing verification register.
+Report numerical results and evidence coverage separately. Each dimension
+must reach **9.3** for every screen.
+Keep the mean for reporting only. A failed check or evidence gap blocks a
+pass regardless of scores. Run the calibration checker and personally
+inspect the complete gallery before reporting a pass.
 
-Keep passing screens unchanged. Apply in-scope improvements to those below
-threshold, regenerate their previews and rescore only affected screens. Include
-previously passing screens if a shared change affects them. Do not pause for
-intermediate sign-off. Stop when every screen passes or after **three rounds
+Keep unrelated passing screens unchanged. Address proven in-scope failures
+even when the individual scores meet the threshold. Gather missing evidence
+without redesigning a screen solely for a gap. Regenerate changed previews
+and rescore only affected screens, including previously passing siblings.
+Do not pause for intermediate sign-off. Stop when every screen passes or after **three rounds
 total**, including the initial rating. Preserve the count across sessions.
 Report unmet scores honestly at the cap and leave further iteration to the
 user. If rating is unavailable, report the gap. A request for feedback alone
@@ -83,6 +94,15 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
 Cleaning and address-book operations are local; browsing uses the network. The
 product has no application backend. Keep that design unless a requested feature
 explicitly changes it.
+
+## Implementation assignment
+
+Use Google Antigravity Neon High (`gemini-4-neon-high`, high effort) as
+the default pURL implementer for subsequent work, including corrections.
+Keep the orchestrator responsible for scope, verification and handoff.
+If Neon is unavailable, report the blocker before substituting a model.
+This assignment leaves the independent design and engineering reviewers
+unchanged.
 
 ## Review scope
 

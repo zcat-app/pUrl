@@ -28,10 +28,13 @@
   <string name="clean_i2p_required">Ссылкам I2P нужен I2P.</string>
     <string name="feedback_source_invalid">Исходный текст не является поддерживаемым адресом HTTP(S). Выбор параметров описывает только исходный текст.</string>
     <string name="feedback_output_invalid">Результат не является поддерживаемым адресом HTTP(S). Копирование и отправка используют именно этот текст.</string>
+    <string name="cleaning_unchanged_text">Текст без изменений</string>
     <string name="feedback_output_label">Выходной текст</string>
     <string name="feedback_no_parameters">В исходном адресе параметры не найдены.</string>
     <string name="feedback_output_empty">Результат пуст. Введите текст или измените исходный адрес.</string>
     <string name="feedback_source_unsupported_short">Исходный адрес не поддерживается</string>
     <string name="feedback_output_unsupported_short">Результат не поддерживается</string>
+    <string name="cleaning_empty_output_hint">Изменить текст</string>
     <string name="feedback_edit_output">Изменить выходной текст</string>
+    <string name="cleaning_empty_edit_warning">Правки могут не совпадать с выбором параметров.</string>
 </resources>

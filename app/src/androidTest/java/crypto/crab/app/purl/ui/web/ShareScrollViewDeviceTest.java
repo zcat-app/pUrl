@@ -252,6 +252,66 @@ public final class ShareScrollViewDeviceTest {
         return view;
     }
 
+    @Test public void consentKeepsCompleteRiskAndBlockedPreviewKeepsFullAnnouncement() {
+        var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        try (var scenario = ActivityScenario.<VisitActivity>launch(new Intent(context, VisitActivity.class))) {
+            scenario.onActivity(activity -> {
+                for (boolean zorro : new boolean[]{false, true}) {
+                    final var onion = ViewerPresentation.onionBody(activity, zorro, "https://example.onion/");
+                    final LinearLayout banner = onion.findViewById(R.id.consent_warning);
+                    final TextView note = onion.findViewById(R.id.onion_note);
+                    assertEquals(!zorro, banner != null);
+                    final String prefix = zorro ? "" : ((TextView) banner.getChildAt(1)).getText() + " ";
+                    assertEquals(activity.getString(R.string.tor_network_privacy_limits), prefix + note.getText());
+                    final LinearLayout body = onion.findViewById(R.id.consent_body);
+                    assertEquals(body.indexOfChild(body.findViewById(R.id.onion_question)) + 1, body.indexOfChild(note));
+                    final String advice = activity.getString(R.string.js_compact_recommend);
+                    final String risk = activity.getString(R.string.js_compact_native_tor);
+                    final var script = ViewerPresentation.scriptBody(activity, zorro, advice, risk);
+                    assertEquals(zorro ? risk + " " + advice : advice, ((TextView) script.getChildAt(0)).getText().toString());
+                    assertEquals(R.id.consent_details, script.getChildAt(1).getId());
+                    final LinearLayout warning = script.findViewById(R.id.consent_warning);
+                    assertEquals(!zorro, warning != null);
+                    if (!zorro) assertEquals(risk, ((TextView) warning.getChildAt(1)).getText().toString());
+
+                    final View source = activity.getLayoutInflater().inflate(zorro ? R.layout.e_info_layout : R.layout.info_layout, null);
+                    source.setId(R.id.request_body_failure_notice);
+                    final TextView message = source.findViewById(R.id.info_view);
+                    final int importance = source.getImportantForAccessibility();
+                    final var preview = new ViewerNoticePreview(source, message, zorro, R.string.viewer_request_inspection, false, new int[0]);
+                    final String full = activity.getString(R.string.web_request_body_unavailable);
+                    message.setText(LoadedViewerNotices.failureText(activity.presentationPalette(), zorro, full));
+                    preview.measure(View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY), 0);
+                    assertEquals(full.substring(0, full.indexOf('\n')), preview.getText().toString());
+                    assertEquals(full, preview.getContentDescription().toString());
+                    assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, preview.getAccessibilityLiveRegion());
+                    assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, source.getImportantForAccessibility());
+                    assertTrue(preview.getCompoundDrawablesRelative()[0] != null);
+                    preview.dispose();
+                    assertEquals(importance, source.getImportantForAccessibility());
+                }
+            });
+        }
+    }
+
+    @Test public void offlineRecoveryKeepsTheLoadReferenceTogetherInEveryLanguage() {
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        for (String language : new String[]{"en", "cs", "es", "ru"}) {
+            final var config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(java.util.Locale.forLanguageTag(language));
+            final var localized = context.createConfigurationContext(config);
+            final String copy = localized.getString(R.string.web_dns_offline);
+            final int join = copy.lastIndexOf('\u00a0');
+            assertTrue(language, join > copy.lastIndexOf('\n'));
+            final int start = copy.lastIndexOf(' ', join) + 1;
+            final var paint = new android.text.TextPaint();
+            paint.setTextSize(48);
+            final int width = (int) Math.ceil(paint.measureText(copy.substring(start))) + 4;
+            final var layout = android.text.StaticLayout.Builder.obtain(copy, 0, copy.length(), paint, width).build();
+            assertEquals(language, layout.getLineForOffset(start), layout.getLineForOffset(copy.length() - 1));
+        }
+    }
+
     @Test public void lookupFailureKeepsOneCorrectionActionAndRetiresWithItsVisit() {
         var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         try (var scenario = ActivityScenario.<VisitActivity>launch(new Intent(context, VisitActivity.class))) {
@@ -265,9 +325,41 @@ public final class ShareScrollViewDeviceTest {
                 action.setText(R.string.web_dns_change);
                 action.setOnClickListener(v -> actions.incrementAndGet());
                 notices.showLookupFailure(action, R.string.web_dns_lookup_failed);
+                final ViewerWordButton load = root.findViewById(R.id.tor_load_page);
+                final var normalFill = load.getBackgroundTintList();
+                final var normalInk = load.getTextColors();
+                final var normalIcon = load.getIconTint();
+                final var normalStroke = load.getStrokeWidth();
+                final int normalFlags = action.getPaintFlags();
+                final var normalBackground = action.getBackground();
+                final View details = root.findViewById(R.id.viewer_state_details);
+                final var normalDetails = details.getBackground();
+                final TextView notice = root.findViewById(R.id.web_dns_failure_message);
+                final int breaks = notice.getBreakStrategy(), hyphenation = notice.getHyphenationFrequency();
+                notices.showLookupFailure(action, R.string.web_dns_offline);
+                final boolean zorro = ViewerPresentation.zorro(root);
+                final var config = activity.getResources().getConfiguration();
+                final boolean balance = zorro && (config.screenWidthDp >= 600 || config.fontScale >= ViewerPresentation.LARGEST_TEXT);
+                assertEquals(balance ? android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED : breaks, notice.getBreakStrategy());
+                assertEquals(balance ? android.text.Layout.HYPHENATION_FREQUENCY_NONE : hyphenation, notice.getHyphenationFrequency());
+                assertEquals(activity.getString(R.string.web_dns_offline), notice.getText().toString());
+                assertTrue(details.getBackground() != normalDetails);
+                assertEquals(activity.presentationPalette().getColor(zorro ? R.color.e_primary : R.color.b_primary),
+                        load.getBackgroundTintList().getDefaultColor());
+                assertTrue((action.getPaintFlags() & android.graphics.Paint.UNDERLINE_TEXT_FLAG) != 0);
+                assertEquals(action, root.findViewById(R.id.web_dns_failure_action));
                 notices.update(true, false, false);
                 for (int reason : new int[]{R.string.web_dns_proxy_destination, R.string.web_dns_proxy_resolver}) {
                     notices.showLookupFailure(action, reason);
+                    assertEquals(normalFill, load.getBackgroundTintList());
+                    assertEquals(normalInk, load.getTextColors());
+                    assertEquals(normalIcon, load.getIconTint());
+                    assertEquals(normalStroke, load.getStrokeWidth());
+                    assertEquals(normalFlags, action.getPaintFlags());
+                    assertEquals(normalBackground, action.getBackground());
+                    assertEquals(normalDetails, details.getBackground());
+                    assertEquals(breaks, notice.getBreakStrategy());
+                    assertEquals(hyphenation, notice.getHyphenationFrequency());
                     TextView message = root.findViewById(R.id.web_dns_failure_message);
                     assertEquals(activity.getString(reason), message.getText().toString());
                     assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, message.getAccessibilityLiveRegion());

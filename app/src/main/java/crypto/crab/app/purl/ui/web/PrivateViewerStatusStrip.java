@@ -1,5 +1,8 @@
 package crypto.crab.app.purl.ui.web;
 
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.text.Layout;
 import android.view.LayoutInflater;
@@ -109,6 +112,91 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
         final var params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(6);
         content.addView(reason, index, params);
+    }
+
+    private RecyclerView.ItemDecoration offlineEdges;
+
+    private android.graphics.drawable.Drawable originalThumb;
+    private int offlineFailure, offlineWarning;
+
+    /** Keep the full label, measurements, focus and scroll distances. An incomplete
+     * fact such as "DNS leak: No" must never masquerade as the complete verdict. */
+    void showOfflineEdges(Context palette) {
+        if (offlineEdges != null) {
+            recycler.removeItemDecoration(offlineEdges);
+            recycler.setHorizontalScrollbarThumbDrawable(originalThumb);
+            offlineEdges = null;
+        }
+        if (palette != null) {
+            // Parchment also has a dark masthead, independent of the page palette.
+            final var markers = I2pVisitPresentation.RouteColors.resolve(palette, zorro,
+                    zorro || androidx.core.graphics.ColorUtils.calculateLuminance(ink) > .5);
+            offlineFailure = markers.off();
+            offlineWarning = markers.pending();
+            originalThumb = recycler.getHorizontalScrollbarThumbDrawable();
+            final var thumb = new android.graphics.drawable.GradientDrawable();
+            thumb.setSize(dp(4), dp(4));
+            thumb.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 170));
+            recycler.setHorizontalScrollbarThumbDrawable(thumb);
+            offlineEdges = new WholeStatusEdges(palette.getColor(zorro ? R.color.e_header_band : R.color.b_surface_low));
+            recycler.addItemDecoration(offlineEdges);
+        }
+        notifyItemRangeChanged(0, getItemCount());
+    }
+
+    private final class WholeStatusEdges extends RecyclerView.ItemDecoration {
+        private final Paint mask = new Paint();
+        private final Paint continuation = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        WholeStatusEdges(int background) {
+            mask.setColor(background);
+            continuation.setColor(ink);
+            continuation.setTextSize(dp(16));
+        }
+
+        @Override public void onDrawOver(Canvas canvas, RecyclerView list, RecyclerView.State state) {
+            final int left = list.canScrollHorizontally(-1) ? scrollControls.targetWidth() : list.getPaddingLeft();
+            final int right = list.getWidth() - (list.canScrollHorizontally(1)
+                    ? scrollControls.targetWidth() : list.getPaddingRight());
+            boolean whole = false;
+            for (int i = 0; i < list.getChildCount(); i++) {
+                final View child = list.getChildAt(i);
+                if (child.getLeft() >= left && child.getRight() <= right) whole = true;
+            }
+            for (int i = 0; i < list.getChildCount(); i++) {
+                final View child = list.getChildAt(i);
+                final int start = Math.max(left, child.getLeft()), end = Math.min(right, child.getRight());
+                if (end <= start || start == child.getLeft() && end == child.getRight()) continue;
+                if (whole && !child.isClickable() && !child.isFocused() && child.getWidth() <= right - left) {
+                    canvas.drawRect(start, child.getTop(), end, child.getBottom(), mask);
+                } else {
+                    // A long translation or arbitrary drag can leave no whole item.
+                    // Preserve readable overlap and explicitly mark every cut edge.
+                    if (child.getLeft() < left) mark(canvas, child, start, end, false);
+                    if (child.getRight() > right) mark(canvas, child, start, end, true);
+                }
+            }
+        }
+
+        private void mark(Canvas canvas, View child, int start, int end, boolean trailing) {
+            final float width = continuation.measureText("…") + dp(6);
+            float from = trailing ? Math.max(start, end - width) : start;
+            if (trailing && child instanceof TextView text && text.getLayout() != null
+                    && (child.getId() == R.id.viewer_strip_dns || child.getId() == R.id.viewer_strip_webrtc)) {
+                // In an oversized fact, omit a cut word before the continuation mark.
+                // A prefix of “Not tested” must not appear to be a negative result.
+                final var line = text.getLayout();
+                final float origin = child.getLeft() + text.getCompoundPaddingLeft();
+                int offset = line.getOffsetForHorizontal(0, from - origin);
+                while (offset > 0 && !Character.isWhitespace(text.getText().charAt(offset - 1))) offset--;
+                final float boundary = origin + line.getPrimaryHorizontal(offset);
+                if (boundary > start && boundary < from) from = boundary;
+            }
+            final float to = trailing ? end : Math.min(end, start + width);
+            canvas.drawRect(from, child.getTop(), to, child.getBottom(), mask);
+            if (to - from >= width - 1) canvas.drawText("…", from + dp(3),
+                    (child.getTop() + child.getBottom() - continuation.ascent() - continuation.descent()) / 2, continuation);
+        }
     }
 
     void setDirect(boolean direct) {
@@ -371,17 +459,33 @@ final class PrivateViewerStatusStrip extends RecyclerView.Adapter<PrivateViewerS
                 ? Math.max(width, dp(48)) : width;
     }
 
+    private void offlineGlyph(TextView label, int drawable, int color) {
+        final var glyph = root.getContext().getDrawable(drawable).mutate();
+        glyph.setColorFilter(new android.graphics.BlendModeColorFilter(color, android.graphics.BlendMode.SRC_IN));
+        glyph.setBounds(0, 0, dp(16), dp(16));
+        label.setCompoundDrawablePadding(dp(5));
+        label.setCompoundDrawablesRelative(glyph, null, null, null);
+    }
+
     private void bindLabel(TextView label, Status item, boolean wrapped) {
         label.setId(item.id());
         if (!item.label().contentEquals(label.getText())) label.setText(item.label());
         if (!item.spoken().equals(label.getContentDescription())) label.setContentDescription(item.spoken());
         label.setAccessibilityLiveRegion(item.dot() || item.id() == R.id.viewer_strip_vpn
                 ? View.ACCESSIBILITY_LIVE_REGION_POLITE : View.ACCESSIBILITY_LIVE_REGION_NONE);
-        if (item.dot()) NymViewerStatusStrip.statusDot(label, item.filled(), item.color());
+        if (offlineEdges != null && item.id() == R.id.private_viewer_route_status)
+            offlineGlyph(label, zorro ? R.drawable.e_ic_globe : R.drawable.b_ic_globe_s, ink);
+        else if (offlineEdges != null && item.id() == R.id.private_viewer_page_status)
+            offlineGlyph(label, zorro ? R.drawable.e_ic_warning : R.drawable.b_ic_error_s, offlineFailure);
+        else if (offlineEdges != null && item.id() == R.id.private_viewer_scripts_status && item.filled())
+            NymViewerStatusStrip.statusDot(label, true, offlineWarning);
+        else if (item.dot()) NymViewerStatusStrip.statusDot(label, item.filled(), item.color());
         else label.setCompoundDrawablesRelative(null, null, null, null);
         if ((wrapped || direct || item.action() == R.string.debugger_page_controls) && item.action() != 0) {
             final var icon = root.getContext().getDrawable(zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s).mutate();
-            icon.setTint(ink);
+            // TextView clears compound tint when installing the pair. Tint only the
+            // chevron with a filter so the route dot keeps its independent severity.
+            icon.setColorFilter(new android.graphics.BlendModeColorFilter(ink, android.graphics.BlendMode.SRC_IN));
             icon.setBounds(0, 0, dp(16), dp(16));
             label.setCompoundDrawablesRelative(label.getCompoundDrawablesRelative()[0], null, icon, null);
         }

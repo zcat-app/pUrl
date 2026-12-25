@@ -136,6 +136,241 @@ public class PrivateLibraryDeviceTest {
             BoundedActivityAction.onActivity(scenario,a->owner(a).delete());state(scenario,PrivateLibrarySession.State.LIBRARY);
         }
     }
+    private static android.graphics.Rect bounds(View view) {
+        final int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        return new android.graphics.Rect(location[0], location[1],
+                location[0] + view.getWidth(), location[1] + view.getHeight());
+    }
+
+    private static java.util.List<android.graphics.Rect> actionBounds(ActivityScenario<PrivateLibraryActivity> screen) {
+        return read(screen, a -> java.util.List.of(bounds(a.findViewById(R.id.library_import)),
+                bounds(a.findViewById(R.id.live_receive)), bounds(a.findViewById(R.id.library_send_kept)),
+                bounds(a.findViewById(R.id.library_refresh))));
+    }
+
+    @Test public void clearRefreshKeepsReceiveTargetDuringCheckAndAfterCompletion() throws Exception {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var filter = new android.content.IntentFilter(Intent.ACTION_OPEN_DOCUMENT);
+        filter.addCategory(Intent.CATEGORY_OPENABLE);
+        filter.addDataType("*/*");
+        final var monitor = instrumentation.addMonitor(filter,
+                new android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true);
+        try (var screen = launch(); var finish = BoundedActivityAction.finishBeforeClose(screen)) {
+            org.junit.Assume.assumeTrue(read(screen, a -> a.presentation().skin()
+                    == crypto.crab.app.purl.utils.Appearance.Skin.CLEAR));
+            ViewTapReadiness.await(screen, a -> a.findViewById(R.id.live_receive), "Receive before Refresh");
+            final var before = actionBounds(screen);
+            final var point = before.get(1);
+            final int x = point.contains(380, 454) ? 380 : point.centerX();
+            final int y = point.contains(380, 454) ? 454 : point.centerY();
+            final var release = new java.util.concurrent.CountDownLatch(1);
+            final var worker = read(screen, a -> (java.util.concurrent.ThreadPoolExecutor) field(owner(a), "worker"));
+            worker.execute(() -> {
+                try { release.await(30, java.util.concurrent.TimeUnit.SECONDS); }
+                catch (InterruptedException stopped) { Thread.currentThread().interrupt(); }
+            });
+            try {
+                onView(withId(R.id.library_refresh)).perform(click());
+                onView(withId(R.id.library_cancel)).check(matches(isDisplayed()));
+                assertEquals(before, actionBounds(screen));
+                assertFalse(read(screen, a -> a.findViewById(R.id.live_receive).isEnabled()));
+                assertTrue(read(screen, a -> bounds(a.findViewById(R.id.library_cleanup_status)).top >= before.get(3).bottom));
+            } finally { release.countDown(); }
+            state(screen, PrivateLibrarySession.State.LIBRARY);
+            ViewTapReadiness.await(screen, a -> a.findViewById(R.id.live_receive), "Receive after Refresh");
+            assertEquals(PrivateLibrarySession.CleanupOutcome.CHECKED, read(screen, a -> owner(a).cleanupOutcome));
+            assertEquals(before, actionBounds(screen));
+            assertTrue(read(screen, a -> bounds(a.findViewById(R.id.library_cleanup_status)).top >= before.get(3).bottom));
+            onView(withId(R.id.live_receive)).perform(new androidx.test.espresso.action.GeneralClickAction(
+                    androidx.test.espresso.action.Tap.SINGLE, view -> new float[]{x, y},
+                    androidx.test.espresso.action.Press.FINGER, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0));
+            assertEquals(0, monitor.getHits());
+            state(screen, PrivateLibrarySession.State.LIVE);
+            assertTrue(read(screen, a -> owner(a).liveReceive && !owner(a).liveRunning && owner(a).liveCode.isEmpty()));
+            androidx.test.espresso.Espresso.pressBack();
+            state(screen, PrivateLibrarySession.State.LIBRARY);
+            tap(screen, 0, R.id.library_import);
+            assertEquals(1, monitor.getHits());
+            await(() -> read(screen, a -> !owner(a).picker), "Cancelled Import returns to Library");
+            assertNull(read(screen, a -> owner(a).original));
+            assertEquals(0, provider("status").getInt("opened"));
+        } finally { instrumentation.removeMonitor(monitor); }
+    }
+
+    @Test public void warningPositionTracksOverflowAndRemovalWithoutAddingAnAction() throws Exception {
+        try(var screen=launch();var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            BoundedActivityAction.onActivity(screen,a->{
+                final var first=new LibraryWarnings.Card(R.string.live_received_scan_title,"scan",true);
+                final var second=new LibraryWarnings.Card(R.string.library_warning_file_limit_title,"limit",true);
+                final var warnings=new LibraryWarnings(a,java.util.List.of(first,second),false,selection->fail());
+                measureWarning(warnings,LibraryViews.dp(a,320),LibraryViews.dp(a,900));
+                assertTrue(warnings.canScrollHorizontally(1));
+                for(int index=0;index<2;index++){
+                    final var frame=(ViewGroup)warnings.findViewHolderForAdapterPosition(index).itemView;
+                    final var panel=frame.getChildAt(0);
+                    final TextView position=panel.findViewById(R.id.library_warning_position);
+                    assertEquals(View.VISIBLE,position.getVisibility());
+                    assertEquals(a.getString(R.string.library_warning_position,index+1,2),position.getText().toString());
+                    assertEquals(a.getString(R.string.library_warning_position_spoken,index+1,2),panel.getStateDescription());
+                    assertTrue(panel.isClickable() && panel.isFocusable());
+                    assertFalse(position.isClickable() || position.isFocusable());
+                    assertEquals(a.getString(R.string.library_warning_action,a.getText(index==0?first.title():second.title()),
+                            a.getText(R.string.library_warning_details)),panel.getContentDescription());
+                }
+                assertTrue(warnings.remove(first,null));
+                measureWarning(warnings,LibraryViews.dp(a,320),LibraryViews.dp(a,900));
+                final var frame=(ViewGroup)warnings.findViewHolderForAdapterPosition(0).itemView;
+                assertEquals(View.GONE,frame.findViewById(R.id.library_warning_position).getVisibility());
+                assertNull(frame.getChildAt(0).getStateDescription());
+                final var wide=new LibraryWarnings(a,java.util.List.of(first,second),false,selection->fail());
+                measureWarning(wide,LibraryViews.dp(a,720),LibraryViews.dp(a,900));
+                final var counter=wide.findViewById(R.id.library_warning_position);
+                assertEquals(wide.canScrollHorizontally(1)?View.VISIBLE:View.GONE,counter.getVisibility());
+            });
+        }
+    }
+
+    @Test public void warningDetailsRetainBodyAndActionsWhenHeightShrinks() throws Exception {
+        try(var screen=launch();var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            BoundedActivityAction.onActivity(screen,a->{
+                final int width=LibraryViews.dp(a,280);
+                final var heading=new TextView(a);
+                heading.setMinimumHeight(LibraryViews.dp(a,180));
+                final String body=a.getString(R.string.live_copy_cancelled_detail).repeat(20);
+                final var dialog=new LibraryWarningDialog(a,heading,body,true);
+                final TextView message=dialog.findViewById(R.id.library_warning_message);
+                final var column=(ViewGroup)message.getParent();
+                final var scroll=(android.widget.ScrollView)column.getParent();
+                final var footer=(ViewGroup)dialog.close.getParent();
+                assertEquals(a.getString(R.string.live_limit_close_details),dialog.close.getText().toString());
+                assertEquals(a.getString(R.string.live_limit_hide_warning),dialog.dismiss.getText().toString());
+                measureWarning(dialog,width,LibraryViews.dp(a,1200));
+                assertSame(dialog,heading.getParent());
+                assertSame(dialog,footer.getParent());
+                measureWarning(dialog,width,footer.getHeight()+LibraryViews.dp(a,120));
+                assertSame(column,heading.getParent());
+                assertSame(dialog,footer.getParent());
+                assertTrue(scroll.getHeight()>0 && scroll.canScrollVertically(1));
+                assertTrue(footer.getBottom()<=dialog.getHeight());
+                measureWarning(dialog,width,LibraryViews.dp(a,80));
+                assertSame(column,footer.getParent());
+                assertEquals(DisplayBreaks.text(body),message.getText().toString());
+                assertTrue(message.getHeight()>0 && scroll.canScrollVertically(1));
+                scroll.scrollTo(0,column.getHeight());
+                assertTrue(scroll.canScrollVertically(-1));
+                assertEquals(footer.getBottom(),scroll.getScrollY()+scroll.getHeight());
+                measureWarning(dialog,width,LibraryViews.dp(a,1200));
+                assertSame(dialog,heading.getParent());
+                assertSame(dialog,footer.getParent());
+                assertEquals(0,scroll.getScrollY());
+                final var raw=new LibraryWarningDialog(a,new TextView(a),body,false);
+                assertNull(raw.dismiss);
+                assertEquals(a.getString(R.string.close),raw.close.getText().toString());
+            });
+        }
+    }
+
+    private static void measureWarning(View dialog,int width,int height){
+        dialog.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.AT_MOST));
+        dialog.layout(0,0,width,dialog.getMeasuredHeight());
+    }
+
+    @Test public void draftBackAndKeepEditingPreserveSelectionUntilExplicitDiscard() throws Exception {
+        try(var screen=launch();var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            importFixture(screen,"post");state(screen,PrivateLibrarySession.State.CHOICE);
+            tap(screen,0,R.id.library_choose_post);state(screen,PrivateLibrarySession.State.SELECT);
+            range(screen,0,0,5);
+            final var original=read(screen,a->owner(a).original);
+            final var selected=read(screen,a->owner(a).draft.selections());
+            assertEquals(1,selected.size());
+            for(boolean keep:new boolean[]{false,true}){
+                BoundedActivityAction.onActivity(screen,a->assertTrue(a.findViewById(R.id.library_back).performClick()));
+                final String warning=read(screen,a->DisplayBreaks.text(a.getString(R.string.library_abandon_question)).toString());
+                onView(withId(android.R.id.message)).inRoot(isDialog()).check(matches(withText(warning)));
+                if(keep)onView(withId(android.R.id.button1)).inRoot(isDialog())
+                        .check(matches(withText(R.string.draft_keep_editing))).perform(click());
+                else androidx.test.espresso.Espresso.pressBack();
+                state(screen,PrivateLibrarySession.State.SELECT);
+                assertSame(original,read(screen,a->owner(a).original));
+                assertEquals(selected,read(screen,a->owner(a).draft.selections()));
+            }
+            BoundedActivityAction.onActivity(screen,a->assertTrue(a.findViewById(R.id.library_back).performClick()));
+            onView(withId(android.R.id.button2)).inRoot(isDialog())
+                    .check(matches(withText(R.string.library_delete_pending_short))).perform(click());
+            state(screen,PrivateLibrarySession.State.LIBRARY);
+            assertNull(read(screen,a->owner(a).draft));
+        }
+    }
+
+    @Test public void scanDetailsCloseAndBackKeepBannerAndHideExpiresWithScope() throws Exception {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var card = androidx.test.espresso.matcher.ViewMatchers.withTagKey(
+                R.id.library_warning_title, is(R.string.live_received_scan_title));
+        try (var screen = launch(); var finish = BoundedActivityAction.finishBeforeClose(screen)) {
+            // Enter keyboard mode, focus warning card, open details via keyboard, and verify
+            // Close and Back both return focus to the warning card without test-driven requestFocus().
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB);
+            BoundedActivityAction.onActivity(screen, a -> {
+                final LibraryWarnings row = a.findViewById(R.id.library_main)
+                        .findViewWithTag(PrivateLibrarySession.WarningScope.LIBRARY);
+                assertNotNull("Library warnings row present", row);
+                row.focusCard(R.string.live_received_scan_title);
+            });
+            await(() -> read(screen, a -> {
+                final View f = a.getCurrentFocus();
+                return f != null && Integer.valueOf(R.string.live_received_scan_title)
+                        .equals(f.getTag(R.id.library_warning_title));
+            }), "Warning card focused in keyboard mode");
+
+            // 1. Open via DPAD_CENTER, verify Close button is shown/clickable, activate Close
+            // without entering touch mode, and verify focus returns to the warning card without
+            // any test-driven requestFocus().
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            onView(withId(R.id.library_warning_close_action)).inRoot(isDialog())
+                    .check(matches(withText(R.string.live_limit_close_details)));
+            BoundedActivityAction.onActivity(screen, a -> {
+                final var dialog = (android.app.Dialog) field(a, "warningDialog");
+                assertNotNull("Warning dialog open", dialog);
+                assertTrue("Close button clickable", dialog.findViewById(R.id.library_warning_close_action).performClick());
+            });
+            await(() -> read(screen, a -> {
+                final View f = a.getCurrentFocus();
+                return field(a, "warningDialog") == null && a.hasWindowFocus() && f != null
+                        && Integer.valueOf(R.string.live_received_scan_title)
+                        .equals(f.getTag(R.id.library_warning_title));
+            }), "Close returned keyboard focus to warning card without test-driven requestFocus");
+
+            // 2. Reopen directly from the restored focus via DPAD_CENTER, dismiss via Back,
+            // and verify focus automatically returns to the warning card again.
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+            onView(withId(R.id.library_warning_close_action)).inRoot(isDialog())
+                    .check(matches(withText(R.string.live_limit_close_details)));
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            await(() -> read(screen, a -> {
+                final View f = a.getCurrentFocus();
+                return field(a, "warningDialog") == null && a.hasWindowFocus() && f != null
+                        && Integer.valueOf(R.string.live_received_scan_title)
+                        .equals(f.getTag(R.id.library_warning_title));
+            }), "Back returned keyboard focus to warning card without test-driven requestFocus");
+
+            // 3. Verify Hide dismissal persists across recreation and resets on scope change.
+            onView(card).perform(click());
+            onView(withId(R.id.library_warning_dismiss_action)).inRoot(isDialog())
+                    .check(matches(withText(R.string.live_limit_hide_warning))).perform(click());
+            onView(allOf(card, isDisplayed())).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+            screen.recreate();
+            state(screen, PrivateLibrarySession.State.LIBRARY);
+            onView(allOf(card, isDisplayed())).check(androidx.test.espresso.assertion.ViewAssertions.doesNotExist());
+            tap(screen, 0, R.id.live_receive);
+            state(screen, PrivateLibrarySession.State.LIVE);
+            androidx.test.espresso.Espresso.pressBack();
+            state(screen, PrivateLibrarySession.State.LIBRARY);
+            onView(card).check(matches(isDisplayed()));
+        }
+    }
+
     @Test public void mainMenuReachesNativeLibraryWithoutAnImportOrRoute() throws Exception {
         final var instrumentation=InstrumentationRegistry.getInstrumentation();
         final var monitor=instrumentation.addMonitor(PrivateLibraryActivity.class.getName(),new android.app.Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null),true);
@@ -965,6 +1200,189 @@ public class PrivateLibraryDeviceTest {
                     android.util.Log.i("P054LibraryFailure","controlled "+(limited?"limit":"failure")+" preserved after actual rebind");
                 }
             } finally {cleanOwnDecision(screen);}
+        }
+    }
+
+    private static String collectText(View root) {
+        if (root == null) return "";
+        final var sb = new StringBuilder();
+        if (root instanceof TextView tv && tv.getText() != null) sb.append(tv.getText()).append('\n');
+        if (root instanceof android.view.ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) sb.append(collectText(group.getChildAt(i)));
+        }
+        return sb.toString();
+    }
+
+    @Test public void refreshWithRetainedItemAndKeyboardFocusRestoresControls() throws Exception {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final byte[] rawBytes = labelFixture("https://example.invalid/");
+        final OwnedLibraryClient.Item keptItem;
+        try (final var client = new OwnedLibraryClient(context)) {
+            final var stored = client.store(OwnedLibraryClient.Kind.RAW_PAGE, rawBytes);
+            boolean kept = false;
+            try {
+                assertEquals(stored.id(), client.keep(client.review(stored, 1)));
+                kept = true;
+            } finally {
+                if (!kept) client.delete(stored);
+            }
+            keptItem = stored;
+        }
+        final var notifyUi = PrivateLibrarySession.class.getDeclaredMethod("notifyUi");
+        notifyUi.setAccessible(true);
+        try {
+            try (final var screen = launch(); final var finish = BoundedActivityAction.finishBeforeClose(screen)) {
+                await(() -> read(screen, a -> !owner(a).items.isEmpty()
+                        && a.findViewById(R.id.library_refresh) != null
+                        && a.findViewById(R.id.library_refresh).isShown()), "Kept item and Refresh visible");
+                final int beforeCount = read(screen, a -> owner(a).items.size());
+                assertTrue("At least one retained item present", beforeCount >= 1);
+                final var beforeBounds = actionBounds(screen);
+
+                // Enter keyboard mode, focus library_refresh, hold worker, activate via DPAD_CENTER.
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB);
+                BoundedActivityAction.onActivity(screen, a -> assertTrue(a.findViewById(R.id.library_refresh).requestFocus()));
+                await(() -> read(screen, a -> a.findViewById(R.id.library_refresh).isFocused()), "Refresh focused via keyboard");
+
+                final var release = new java.util.concurrent.CountDownLatch(1);
+                final var worker = read(screen, a -> (java.util.concurrent.ThreadPoolExecutor) field(owner(a), "worker"));
+                worker.execute(() -> {
+                    try { release.await(30, java.util.concurrent.TimeUnit.SECONDS); }
+                    catch (InterruptedException stopped) { Thread.currentThread().interrupt(); }
+                });
+                try {
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+                    await(() -> read(screen, a -> a.findViewById(R.id.library_cancel) != null
+                            && a.findViewById(R.id.library_cancel).isShown()), "Pending cleanup cancel shown during keyboard Refresh");
+                    assertEquals("Action bounds preserved during CHECKING", beforeBounds, actionBounds(screen));
+                    assertEquals("Retained item count preserved during cleanup", beforeCount, (int) read(screen, a -> owner(a).items.size()));
+                } finally {
+                    release.countDown();
+                }
+                await(() -> read(screen, a -> owner(a).cleanupOutcome == PrivateLibrarySession.CleanupOutcome.CHECKED
+                        && a.findViewById(R.id.library_refresh).isEnabled()
+                        && a.findViewById(R.id.live_receive).isEnabled()), "Refresh completed and controls restored");
+                assertEquals("Action bounds preserved after CHECKED", beforeBounds, actionBounds(screen));
+                assertEquals("Retained item preserved after cleanup", beforeCount, (int) read(screen, a -> owner(a).items.size()));
+
+                // Observe settled keyboard focus BEFORE any test-driven requestFocus(), then reach
+                // Receive and Refresh purely via real keyboard TAB navigation (zero requestFocus()).
+                BoundedActivityAction.onActivity(screen, a -> {
+                    final View settled = a.getCurrentFocus();
+                    assertNotNull("Settled keyboard focus retained inside activity after cleanup", settled);
+                    assertTrue("Settled focus view is attached and shown", settled.isAttachedToWindow() && settled.isShown());
+                });
+                boolean reachedReceive = false;
+                boolean reachedRefresh = false;
+                for (int step = 0; step < 30 && !(reachedReceive && reachedRefresh); step++) {
+                    final int focusedId = read(screen, a -> a.getCurrentFocus() == null ? View.NO_ID : a.getCurrentFocus().getId());
+                    if (focusedId == R.id.live_receive) reachedReceive = true;
+                    if (focusedId == R.id.library_refresh) reachedRefresh = true;
+                    if (!(reachedReceive && reachedRefresh)) {
+                        instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB);
+                    }
+                }
+                assertTrue("Receive reachable via real keyboard TAB after cleanup", reachedReceive);
+                assertTrue("Refresh reachable via real keyboard TAB after cleanup", reachedRefresh);
+
+                // Exercise all three remaining cleanup outcomes (PENDING, REFUSED, TRANSFER_FAILED)
+                // with retained content, verifying stable action positions and distinct recovery controls.
+                final var origStatus = read(screen, a -> owner(a).status);
+                assertNotNull("Library status present", origStatus);
+                final var pendingStatus = new OwnedLibraryClient.Status(
+                        origStatus.pending(), origStatus.kept(), origStatus.items(), 1, false);
+
+                // 1. PENDING (adding tombstone=1 introduces the pending-cleanup warning banner above
+                // library_rows, so action positions stay identical across PENDING, REFUSED and
+                // TRANSFER_FAILED and return to beforeBounds once retry clears tombstones to 0).
+                assertEquals(PrivateLibrarySession.CleanupOutcome.PENDING,
+                        PrivateLibrarySession.cleanupResult(PrivateLibrarySession.State.LIBRARY,
+                                PrivateLibrarySession.Notice.NONE, pendingStatus));
+                BoundedActivityAction.onActivity(screen, a -> {
+                    final var s = owner(a);
+                    s.status = pendingStatus;
+                    s.cleanupOutcome = PrivateLibrarySession.CleanupOutcome.PENDING;
+                    try { notifyUi.invoke(s); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                });
+                await(() -> read(screen, a -> {
+                    final String txt = collectText(a.findViewById(R.id.library_cleanup_status));
+                    return txt.contains(a.getString(R.string.library_cleanup_still_pending))
+                            && txt.contains(a.getString(R.string.library_pending_cleanup, 1));
+                }), "PENDING cleanup card rendered with pending count");
+                final var pendingBounds = actionBounds(screen);
+                assertTrue("PENDING status sits below landing actions",
+                        read(screen, a -> bounds(a.findViewById(R.id.library_cleanup_status)).top >= pendingBounds.get(3).bottom));
+                assertEquals("Retained item preserved in PENDING", beforeCount, (int) read(screen, a -> owner(a).items.size()));
+                assertTrue("Refresh/retry enabled in PENDING", read(screen, a -> a.findViewById(R.id.library_refresh).isEnabled()));
+
+                // 2. REFUSED
+                assertEquals(PrivateLibrarySession.CleanupOutcome.REFUSED,
+                        PrivateLibrarySession.cleanupResult(PrivateLibrarySession.State.LIBRARY,
+                                PrivateLibrarySession.Notice.STORAGE, pendingStatus));
+                BoundedActivityAction.onActivity(screen, a -> {
+                    final var s = owner(a);
+                    s.status = pendingStatus;
+                    s.cleanupOutcome = PrivateLibrarySession.CleanupOutcome.REFUSED;
+                    s.cleanupRefusal = PrivateLibrarySession.Notice.STORAGE;
+                    try { notifyUi.invoke(s); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                });
+                await(() -> read(screen, a -> {
+                    final String txt = collectText(a.findViewById(R.id.library_cleanup_status));
+                    return txt.contains(a.getString(R.string.library_cleanup_still_pending))
+                            && txt.contains(a.getString(R.string.library_storage_error));
+                }), "REFUSED cleanup card rendered with storage error body");
+                assertEquals("Action bounds preserved in REFUSED", pendingBounds, actionBounds(screen));
+                assertTrue("REFUSED status sits below landing actions",
+                        read(screen, a -> bounds(a.findViewById(R.id.library_cleanup_status)).top >= pendingBounds.get(3).bottom));
+                assertEquals("Retained item preserved in REFUSED", beforeCount, (int) read(screen, a -> owner(a).items.size()));
+                assertTrue("Refresh/retry enabled in REFUSED", read(screen, a -> a.findViewById(R.id.library_refresh).isEnabled()));
+
+                // 3. TRANSFER_FAILED (driven through production PrivateLibrarySession.leaveLive())
+                final var liveReturnField = PrivateLibrarySession.class.getDeclaredField("liveReturn");
+                liveReturnField.setAccessible(true);
+                BoundedActivityAction.onActivity(screen, a -> {
+                    final var s = owner(a);
+                    s.status = pendingStatus;
+                    s.state = PrivateLibrarySession.State.LIVE;
+                    try { liveReturnField.set(s, PrivateLibrarySession.State.LIBRARY); }
+                    catch (IllegalAccessException e) { throw new AssertionError(e); }
+                    s.liveRunning = false;
+                    s.liveDone = true;
+                    s.liveEnd = PrivateLibrarySession.LiveEnd.FAILED;
+                    s.leaveLive();
+                });
+                assertEquals("leaveLive() sets TRANSFER_FAILED when cleanup retryable",
+                        PrivateLibrarySession.CleanupOutcome.TRANSFER_FAILED,
+                        read(screen, a -> owner(a).cleanupOutcome));
+                await(() -> read(screen, a -> {
+                    final View card = a.findViewById(R.id.library_cleanup_status);
+                    final String txt = collectText(card);
+                    final View retry = card == null ? null : card.findViewById(R.id.library_retry_cleanup);
+                    return txt.contains(a.getString(R.string.library_transfer_failed))
+                            && txt.contains(a.getString(R.string.library_cleanup_error))
+                            && retry != null && retry.isShown() && retry.isEnabled();
+                }), "TRANSFER_FAILED card rendered with inline retry control");
+                assertEquals("Action bounds preserved in TRANSFER_FAILED", pendingBounds, actionBounds(screen));
+                assertTrue("TRANSFER_FAILED status sits below landing actions",
+                        read(screen, a -> bounds(a.findViewById(R.id.library_cleanup_status)).top >= pendingBounds.get(3).bottom));
+                assertEquals("Retained item preserved in TRANSFER_FAILED", beforeCount, (int) read(screen, a -> owner(a).items.size()));
+
+                // Activate inline retry control from TRANSFER_FAILED and verify real recovery to CHECKED.
+                BoundedActivityAction.onActivity(screen, a -> {
+                    final View retry = a.findViewById(R.id.library_cleanup_status).findViewById(R.id.library_retry_cleanup);
+                    assertTrue("Inline retry control performs click", retry.performClick());
+                });
+                await(() -> read(screen, a -> owner(a).cleanupOutcome == PrivateLibrarySession.CleanupOutcome.CHECKED
+                        && a.findViewById(R.id.library_refresh).isEnabled()), "TRANSFER_FAILED retry recovered to CHECKED");
+                assertEquals("Action bounds return to baseline after TRANSFER_FAILED retry clears tombstones",
+                        beforeBounds, actionBounds(screen));
+                assertEquals("Retained item preserved after TRANSFER_FAILED retry", beforeCount, (int) read(screen, a -> owner(a).items.size()));
+            }
+        } finally {
+            await(() -> !hasOwner(), "Library owner retired before fixture cleanup");
+            try (final var client = new OwnedLibraryClient(context)) {
+                client.delete(keptItem);
+            }
         }
     }
 }

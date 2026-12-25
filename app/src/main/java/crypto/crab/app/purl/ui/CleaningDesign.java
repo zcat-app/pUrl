@@ -73,7 +73,25 @@ final class CleaningDesign {
             action.setContentDescription(action.getText());
         }
         final boolean nymEligible = !fixed && NymDestinationPolicy.permitsExplicitVisit(address);
-        nym.setEnabled(nymEligible);
+        if (nym.isEnabled() != nymEligible) {
+            nym.setEnabled(nymEligible);
+            nym.setIcon(nymEligible ? null : owner.getDrawable(zorro ? R.drawable.e_ic_lock : R.drawable.b_ic_lock));
+            if (zorro) {
+                nym.setStrokeWidth(nymEligible ? owner.getResources().getDimensionPixelSize(R.dimen.e_stroke_ink) : 0);
+                nym.setForeground(nymEligible ? null : owner.getDrawable(R.drawable.e_editor_button_off_outline));
+            } else {
+                // Clear's disabled boundary must remain opaque against both the Visit card and the button.
+                final var disabledInk = owner.getColorStateList(R.color.b_on_disabled);
+                nym.setStrokeWidth(nymEligible ? web.getStrokeWidth() : dp(2));
+                nym.setStrokeColor(nymEligible ? web.getStrokeColor() : owner.getColorStateList(R.color.b_outline));
+                nym.setBackgroundTintList(nymEligible ? ColorStateList.valueOf(color(R.attr.purlSurface))
+                        : owner.getColorStateList(R.color.b_disabled_container));
+                nym.setTextColor(nymEligible ? web.getTextColors() : disabledInk);
+                nym.setIconTint(nymEligible ? web.getIconTint() : disabledInk);
+            }
+        }
+        // The same localized reason remains on the button for accessibility, without a second spoken stop.
+        owner.findViewById(R.id.clean_nym_unavailable).setVisibility(!fixed && !nymEligible ? View.VISIBLE : View.GONE);
         ViewCompat.setStateDescription(nym, nymEligible ? null : owner.getText(R.string.nym_destination_unavailable));
         final TextView required = owner.findViewById(R.id.clean_open_required_hint);
         required.setVisibility(fixed ? View.VISIBLE : View.GONE);

@@ -38,4 +38,5 @@
   <string name="save_extract_structure_limit">The archive contents exceed processing limits.</string>
   <string name="save_extract_failed">Could not prepare this page for selection.</string>
   <string name="save_extract_failure_title">Extraction failed</string>
+    <item type="id" name="onion_question" />
 </resources>

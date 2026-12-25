@@ -53,7 +53,9 @@ id_ed25519
 /docs/slices/
 /docs/plan/
 /docs/verification/
-/docs/design/
+/docs/design/*
+!/docs/design/contracts.json
+!/docs/design/ui-design-rules.md
 /docs/agents/
 /docs/research/
 /docs/process/reviewer-prompt.md

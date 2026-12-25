@@ -36,8 +36,6 @@ import android.widget.Toast;
 
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.constraintlayout.widget.ConstraintLayout;
-import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -60,6 +58,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private CleaningSession session;
     private boolean rendering;
     private TextView undoAction;
+    private final java.util.List<Runnable> restoreActionStyles = new java.util.ArrayList<>();
     private TextView outputExplanation;
     private TextView historyNotice;
     //UI
@@ -148,8 +147,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         bindCountUnits(findViewById(R.id.cleaning_kept_count));
         bindCountUnits(findViewById(R.id.cleaning_dropped_count));
         bindOriginalControls();
-        bindOutputWarning();
         initTextFields();
+        bindOutputWarning();
         processIntent();
         initButtons();
         // The entry panel carries a mascot and is inflated only when entry is needed.
@@ -426,19 +425,31 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             final View next = findViewById(originalOpen ? R.id.original_edit : R.id.original_toggle);
             next.requestFocus();
         });
-        if (findViewById(R.id.cleaning_output_notice) instanceof ConstraintLayout notice
-                && getResources().getConfiguration().fontScale >= 1.5f) {
-            final var layout = new ConstraintSet();
-            layout.clone(notice);
-            final int text = R.id.cleaning_output_explanation;
-            final int icon = R.id.cleaning_output_warning_icon;
-            layout.connect(text, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, 0);
-            layout.connect(text, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, 0);
-            layout.connect(text, ConstraintSet.TOP, dismiss.getId(), ConstraintSet.BOTTOM);
-            layout.connect(icon, ConstraintSet.BOTTOM, dismiss.getId(), ConstraintSet.BOTTOM);
-            layout.applyTo(notice);
-            notice.setPaddingRelative(dp(12), dp(4), dp(12), dp(12));
-        }
+        alignFirstLine(findViewById(R.id.cleaning_output_warning_icon),
+                zorro() ? findViewById(R.id.cleaning_caution_title) : outputExplanation);
+        alignFirstLine(findViewById(R.id.cleaning_error_icon),
+                zorro() ? findViewById(R.id.cleaning_input_feedback) : editedURLEditText);
+    }
+
+    /** Anchor decorative cues to the first line, including a wrapped hint, without moving the editable text. */
+    private static void alignFirstLine(View icon, TextView text) {
+        ((View) icon.getParent()).addOnLayoutChangeListener((parent, l, t, r, b, ol, ot, or, ob) -> {
+            if (icon.getVisibility() != VISIBLE || text.getHeight() == 0) return;
+            final var metrics = text.getPaint().getFontMetricsInt();
+            // The empty editable has its own centered baseline. A wrapped hint instead begins at
+            // the top inset, so use the first baseline without the editable's vertical offset.
+            final int room = text.getWidth() - text.getCompoundPaddingLeft() - text.getCompoundPaddingRight();
+            final boolean wrappedHint = text.length() == 0 && text.getHint() != null && text.getLayout() != null
+                    && Math.ceil(Layout.getDesiredWidth(text.getHint(), text.getPaint())) > room;
+            final int baseline = wrappedHint ? text.getCompoundPaddingTop() + text.getLayout().getLineBaseline(0)
+                    : text.getBaseline();
+            final float center = baseline + (metrics.ascent + metrics.descent) / 2f;
+            // The one-line Zorro correction can be shorter than its icon. Keep the whole
+            // drawable inside the measured row, even with asymmetric text font padding.
+            final float top = text.getTop() + center - icon.getHeight() / 2f;
+            final int lastTop = parent.getHeight() - icon.getHeight();
+            icon.setTranslationY(Math.max(0, Math.min(top, lastTop)) - icon.getTop());
+        });
     }
 
     private void focusAndShowKeyboard(final EditText field) {
@@ -756,10 +767,42 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     private int dp(final int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
+    // Clear keeps the actions reachable for the inline correction. Raw whitespace is still shareable.
+    private void renderActionEmphasis(boolean empty) {
+        if (zorro()) return;
+        if (!empty) {
+            if (restoreActionStyles.isEmpty()) return;
+            restoreActionStyles.forEach(Runnable::run);
+            restoreActionStyles.clear();
+            return;
+        }
+        if (!restoreActionStyles.isEmpty()) return;
+        for (int id : new int[]{R.id.action_share, R.id.action_copy, R.id.action_save}) {
+            final com.google.android.material.button.MaterialButton action = findViewById(id);
+            // Material resolves outlined fills differently across themes. Restore the
+            // actual selectors when text returns, including raw whitespace.
+            final var text = action.getTextColors();
+            final var background = action.getBackgroundTintList();
+            final var stroke = action.getStrokeColor();
+            final int width = action.getStrokeWidth();
+            restoreActionStyles.add(() -> {
+                action.setTextColor(text);
+                action.setBackgroundTintList(background);
+                action.setStrokeColor(stroke);
+                action.setStrokeWidth(width);
+            });
+            action.setTextColor(getColorStateList(R.color.b_on_disabled));
+            action.setBackgroundTintList(getColorStateList(R.color.b_disabled_container));
+            action.setStrokeColor(getColorStateList(R.color.b_disabled_outline));
+            action.setStrokeWidth(dp(1));
+        }
+    }
+
     /** One owner for what the screen shows: the entry panel while the draft is being entered, else the result; plus error and already-clean. */
     private void renderStates() {
         applyEntryMode();
         final var state = session.state();
+        renderActionEmphasis(state.output.isEmpty());
         if (zorro() && state.output.isEmpty()) setShown(R.id.clean_dock, false);
         if (entryMode) {
             if (!CleaningInput.blank(state.source)) setEntryErrorVisible(false);
@@ -772,15 +815,17 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final boolean outputError = !entryMode && !outputSupported && !message;
         if (editedURLEditText.isActivated() != outputError) {
             editedURLEditText.setActivated(outputError);
-            editedURLEditText.setPaddingRelative(outputError ? dp(12) : 0, editedURLEditText.getPaddingTop(),
-                    outputError ? dp(zorro() ? 12 : 40) : 0, editedURLEditText.getPaddingBottom());
+            // Leave room inside Zorro's 3dp error stroke even when the font outgrows the minimum height.
+            final int vertical = zorro() && !outputError ? 0 : dp(8);
+            editedURLEditText.setPaddingRelative(outputError ? dp(zorro() ? 12 : 8) : 0, vertical,
+                    outputError ? dp(zorro() ? 12 : 30) : 0, vertical);
         }
         setShown(R.id.cleaning_error_icon, outputError);
-        renderOutputWarning(state);
         final TextView feedback = findViewById(R.id.cleaning_input_feedback);
         feedback.setTextColor(getColor(message ? (zorro() ? R.color.e_ink_soft : R.color.b_on_primary_container)
                 : (zorro() ? R.color.e_cut_text : R.color.b_error)));
         if (!entryMode) setShown(R.id.cleaning_browser_section, !message);
+        renderOutputWarning(state);
         for (int id : new int[]{R.id.action_save, R.id.action_save_round}) {
             final var action = findViewById(id);
             if (action != null) action.setEnabled(!message);
@@ -791,9 +836,13 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 : !outputSupported ? R.string.feedback_output_invalid : R.string.feedback_source_invalid);
         feedback.setVisibility(!entryMode && (!outputSupported || !sourceSupported) ? VISIBLE : GONE);
         final boolean neutralOutput = !sourceSupported || !outputSupported || state.directOutput;
+        final boolean unchanged = !sourceSupported && !state.directOutput && state.source.equals(state.output)
+                && !CleaningInput.blank(state.output);
+        final int textLabel = unchanged ? R.string.cleaning_unchanged_text : R.string.feedback_output_label;
         ((TextView) findViewById(R.id.cleaning_output_label)).setText(message ? R.string.clean_shared_message : neutralOutput
-                ? R.string.feedback_output_label : R.string.design_cleaned_link);
-        final CharSequence outputHint = neutralOutput ? getString(R.string.feedback_edit_output)
+                ? textLabel : R.string.design_cleaned_link);
+        final CharSequence outputHint = neutralOutput
+                ? getString(state.output.isEmpty() ? R.string.cleaning_empty_output_hint : R.string.feedback_edit_output)
                 : isTriggeredFromOutside ? getString(R.string.cleaning_output_hint) : null;
         if (!android.text.TextUtils.equals(editedURLEditText.getHint(), outputHint)) editedURLEditText.setHint(outputHint);
         final View editOutput = findViewById(R.id.edit_result);
@@ -801,7 +850,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 ? R.string.feedback_edit_output : R.string.design_edit_result));
         final TextView legend = findViewById(R.id.cleaning_output_legend);
         if (legend != null) legend.setText(neutralOutput
-                ? R.string.feedback_output_label : R.string.design_cleaned_link_editable);
+                ? textLabel : R.string.design_cleaned_link_editable);
         final boolean clean = !entryMode && sourceSupported && outputSupported && !state.directOutput && total == 0;
         setShown(R.id.cleaning_clean_note, clean);
         // The factual no-parameters result is already in the card below the URL.
@@ -1056,7 +1105,47 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     private void renderOutputWarning(final CleaningSession.State state) {
-        setNotice(outputExplanation, R.id.cleaning_output_notice, state.directOutput && !state.outputWarningDismissed);
+        final boolean visible = state.directOutput && !state.outputWarningDismissed;
+        final boolean compactZorroEmpty = visible && zorro() && state.output.isEmpty();
+        if (zorro()) {
+            final TextView title = findViewById(R.id.cleaning_caution_title);
+            if (title != null) {
+                final String heading = getString(compactZorroEmpty
+                        ? R.string.cleaning_empty_edit_warning : R.string.design_notice_direct_title);
+                if (!heading.contentEquals(title.getText())) title.setText(heading);
+                title.setAccessibilityLiveRegion(compactZorroEmpty
+                        ? View.ACCESSIBILITY_LIVE_REGION_POLITE : View.ACCESSIBILITY_LIVE_REGION_NONE);
+            }
+            if (visible && !compactZorroEmpty) {
+                final String warning = getString(R.string.cleaning_direct_output_warning);
+                if (!warning.contentEquals(outputExplanation.getText())) outputExplanation.setText(warning);
+            }
+            final View box = findViewById(R.id.cleaning_output_notice);
+            final View browser = findViewById(R.id.cleaning_browser_section);
+            if (browser != null && browser.getLayoutParams() instanceof ViewGroup.MarginLayoutParams blp) {
+                final int bottom = compactZorroEmpty ? dp(8) : dp(16);
+                if (blp.bottomMargin != bottom) {
+                    blp.bottomMargin = bottom;
+                    browser.setLayoutParams(blp);
+                }
+            }
+            if (box != null && box.getLayoutParams() instanceof ViewGroup.MarginLayoutParams lp) {
+                final int top = browser != null && browser.getVisibility() == VISIBLE ? 0 : dp(10);
+                if (lp.topMargin != top) {
+                    lp.topMargin = top;
+                    box.setLayoutParams(lp);
+                }
+            }
+            outputExplanation.setVisibility(visible && !compactZorroEmpty ? VISIBLE : GONE);
+            if (box != null) box.setVisibility(visible ? VISIBLE : GONE);
+        } else {
+            if (visible) {
+                final String warning = getString(state.output.isEmpty()
+                        ? R.string.cleaning_empty_edit_warning : R.string.cleaning_direct_output_warning);
+                if (!warning.contentEquals(outputExplanation.getText())) outputExplanation.setText(warning);
+            }
+            setNotice(outputExplanation, R.id.cleaning_output_notice, visible);
+        }
         setShown(R.id.cleaning_output_warning_detail, state.outputWarningDismissed);
     }
 
@@ -1089,7 +1178,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                     : !sourceSupported ? getString(R.string.feedback_source_unsupported_short)
                     : nothing ? getString(R.string.feedback_no_parameters) : getString(R.string.design_counts, units[0], units[1]));
             final var icon = (ImageView) findViewById(R.id.cleaning_counts_icon);
-            final int ink = getColor(unsupported || direct || nothing ? R.color.e_ink_soft : R.color.e_kept_text);
+            final int ink = getColor(R.color.e_ink_soft);
             counts.setTextColor(ink);
             if (icon != null) { icon.setImageResource(unsupported ? R.drawable.e_ic_warning : direct ? R.drawable.e_ic_edit : nothing ? R.drawable.e_ic_tip : R.drawable.e_ic_check); icon.setImageTintList(ColorStateList.valueOf(ink)); }
         }

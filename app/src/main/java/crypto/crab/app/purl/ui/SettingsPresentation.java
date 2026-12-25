@@ -138,7 +138,7 @@ final class SettingsPresentation {
 
     private void browsing(LinearLayout body){
         browsingError=preferenceMessage(body,R.id.settings_browsing_error);
-        if(ui.zorro)ui.add(body,ui.message(ui.str(R.string.settings_section_browsing_zorro),R.drawable.settings_zorro_calm,null));
+        if(ui.zorro)ui.add(body,ui.message(ui.str(R.string.settings_section_browsing_zorro),R.drawable.settings_zorro_calm,null,false,ui.dark));
         else ui.add(body,ui.paragraph(ui.str(R.string.settings_section_browsing_lead),false));
         setting(body,R.id.tor_switch,R.string.settings_tor_title,R.string.settings_section_tor_short,()->info("tor"));
         setting(body,R.id.js_switch,R.string.enable_javascript,R.string.settings_section_js_short,()->info("js"));
@@ -155,13 +155,13 @@ final class SettingsPresentation {
         setting(body,R.id.screen_capture_switch,R.string.settings_section_protect_content,0,null);
         var status=ui.text("",14,false,ui.muted);status.setId(R.id.screen_capture_status);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);ui.add(body,status);
         String[] paragraphs=ui.str(R.string.screen_capture_description).split("\\n");
-        if(ui.zorro){String s=paragraphs[0];int end=s.indexOf(". ");ui.add(body,ui.message(end<0?s:s.substring(0,end+1),R.drawable.settings_zorro_calm,null));paragraphs[0]=end<0?"":s.substring(end+2);}
+        if(ui.zorro){String s=paragraphs[0];int end=s.indexOf(". ");ui.add(body,ui.message(end<0?s:s.substring(0,end+1),R.drawable.settings_zorro_calm,null,false,ui.dark));paragraphs[0]=end<0?"":s.substring(end+2);}
         int[] headings={R.string.settings_section_limits,R.string.settings_section_accessibility,R.string.settings_section_capture};
         for(int i=0;i<paragraphs.length;i++)if(!paragraphs[i].isEmpty())ui.add(ui.group(body,headings[Math.min(i,2)],false),ui.paragraph(paragraphs[i],false));
     }
     private void appearance(LinearLayout body){
         var guidance=ui.column();guidance.setId(R.id.settings_appearance_message);ui.add(body,guidance);
-        if(ui.zorro)ui.add(guidance,ui.message(ui.str(R.string.settings_section_mode_help),R.drawable.settings_zorro_calm,null));
+        if(ui.zorro)ui.add(guidance,ui.message(ui.str(R.string.settings_section_mode_help),R.drawable.settings_zorro_calm,null,false,ui.dark));
         var styles=ui.group(body,R.string.settings_section_style,false);tableInsets(styles);var skin=new RadioGroup(activity);skin.setId(R.id.appearance_skin);skin.setSaveFromParentEnabled(false);ui.add(styles,skin);
         ui.choice(skin,R.id.skin_clear,ui.str(R.string.appearance_clear),0);ui.choice(skin,R.id.skin_zorro,ui.str(R.string.appearance_zorro),1);
         var modes=ui.group(body,R.string.settings_section_mode,false);tableInsets(modes);var mode=new RadioGroup(activity);mode.setId(R.id.appearance_mode);mode.setSaveFromParentEnabled(false);ui.add(modes,mode);
@@ -177,7 +177,7 @@ final class SettingsPresentation {
     }
     void appearanceMessage(int message){
         if(!ui.zorro)return;LinearLayout host=activity.findViewById(R.id.settings_appearance_message);String next=ui.str(message==0?R.string.settings_section_mode_help:message);
-        if(next.equals(host.getTag()))return;host.setAccessibilityLiveRegion(message==0?View.ACCESSIBILITY_LIVE_REGION_NONE:View.ACCESSIBILITY_LIVE_REGION_POLITE);host.setTag(next);host.removeAllViews();ui.add(host,ui.message(next,message==0?R.drawable.settings_zorro_calm:R.drawable.settings_zorro_warning,null));
+        if(next.equals(host.getTag()))return;host.setAccessibilityLiveRegion(message==0?View.ACCESSIBILITY_LIVE_REGION_NONE:View.ACCESSIBILITY_LIVE_REGION_POLITE);host.setTag(next);host.removeAllViews();ui.add(host,ui.message(next,message==0?R.drawable.settings_zorro_calm:R.drawable.settings_zorro_warning,null,false,message==0&&ui.dark));
     }
     void show(Page next){
         if(next!=Page.APPEARANCE && next!=Page.HOME)activity.cancelAppearanceSave();

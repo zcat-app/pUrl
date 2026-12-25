@@ -61,4 +61,9 @@
     <string name="live_receive_review_guidance">Zkontrolujte režim příjmu, trasu a servery.</string>
     <string name="live_receive_next_label">Dále</string>
     <string name="live_received_send_guidance">Odešlete soubor, který jste přijali.</string>
+    <string name="library_import_failed_title">Import se nezdařil</string>
+    <string name="library_action_cancelled_title">Akce zrušena</string>
+    <string name="library_low_space_title">Nedostatek místa</string>
+    <string name="library_check_content_title">Zkontrolujte obsah</string>
+    <string name="library_warning_position_spoken">Upozornění %1$d z %2$d</string>
 </resources>

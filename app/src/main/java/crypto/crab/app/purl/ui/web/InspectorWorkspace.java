@@ -913,9 +913,9 @@ final class InspectorWorkspace {
         button.setScaleType(ImageView.ScaleType.FIT_CENTER); button.setPadding(dp(12),dp(12),dp(12),dp(12));
         button.setImageResource(icon); button.setContentDescription(context.getText(name));
         button.setTooltipText(context.getText(name));
-        int fill = caution ? (zorro ? 0xffefc66a : 0xfff7e3b7) : color(R.attr.purlTonal);
+        int fill = caution ? pageControlColor(R.color.b_warn_container, R.color.e_bubble_limit) : color(R.attr.purlTonal);
         button.setBackground(clickFace(fill,24,zorro && !caution ? lineColor() : 0));
-        button.setImageTintList(ColorStateList.valueOf(caution ? 0xff694200 : color(R.attr.purlPrimary)));
+        button.setImageTintList(ColorStateList.valueOf(caution ? pageControlColor(R.color.b_on_warn_container, R.color.e_label_limit) : color(R.attr.purlPrimary)));
         return button;
     }
     GradientDrawable shape(int fill,int radius,int stroke) {

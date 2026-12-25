@@ -4,24 +4,35 @@
     android:id="@+id/cleaning_output_notice"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="10dp"
+    android:layout_marginTop="0dp"
     android:background="@drawable/e_bg_bubble_banner_limit"
     android:orientation="vertical"
-    android:padding="14dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="4dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
     android:visibility="gone">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
+        android:baselineAligned="false"
         android:orientation="horizontal">
+        <ImageView
+            android:id="@+id/cleaning_output_warning_icon"
+            android:layout_width="@dimen/notice_glyph"
+            android:layout_height="@dimen/notice_glyph"
+            android:layout_marginEnd="6dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/e_ic_warning"
+            app:tint="@color/e_label_limit" />
         <TextView
+            android:id="@+id/cleaning_caution_title"
             style="@style/E.Purl.Text.Label"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:drawablePadding="8dp"
-            android:drawableStart="@drawable/e_ic_warning"
-            android:drawableTint="@color/e_label_limit"
+            android:includeFontPadding="false"
             android:text="@string/design_notice_direct_title"
             android:textColor="@color/e_label_limit" />
         <ImageButton
@@ -29,7 +40,6 @@
             style="@style/E.Purl.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginStart="6dp"
             android:contentDescription="@string/cleaning_dismiss_output_warning"
             android:src="@drawable/e_ic_close"
             app:tint="@color/e_label_limit" />
@@ -39,6 +49,8 @@
         style="@style/E.Purl.Text.Body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingStart="0dp"
+        android:paddingEnd="8dp"
         android:accessibilityLiveRegion="polite"
         android:hyphenationFrequency="normal"
         android:text="@string/cleaning_direct_output_warning"

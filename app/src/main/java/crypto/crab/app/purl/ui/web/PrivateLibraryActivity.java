@@ -315,15 +315,21 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
     }
     private void confirm(int message,Runnable yes){
         cancelChild();dismissConfirmation();final long generation=session.actionGeneration();
-        final var dialog=receivedWarningDialog(message)
-            .setPositiveButton(message==R.string.library_abandon_question?R.string.library_delete_pending_short:R.string.library_delete,(d,w)->{
-                if(d!=confirmation || !confirmation.isShowing() || session.busy
-                        || generation!=session.actionGeneration() || !isSafeContext(this))return;
-                confirmation=null;yes.run();
-            })
-            .setNegativeButton(android.R.string.cancel,null).create();
+        final android.content.DialogInterface.OnClickListener accept=(d,w)->{
+            if(d!=confirmation || !confirmation.isShowing() || session.busy
+                    || generation!=session.actionGeneration() || !isSafeContext(this))return;
+            confirmation=null;yes.run();
+        };
+        final var builder=receivedWarningDialog(message);
+        final boolean draft=message==R.string.library_abandon_question;
+        if(draft)builder.setPositiveButton(R.string.draft_keep_editing,null)
+                .setNegativeButton(R.string.library_delete_pending_short,accept);
+        else builder.setPositiveButton(R.string.library_delete,accept)
+                .setNegativeButton(android.R.string.cancel,null);
+        final var dialog=builder.create();
         confirmation=dialog;dialog.setOnDismissListener(d->{if(d==confirmation)confirmation=null;});
         ScreenCapturePolicy.showDialog(dialog,this);
+        if(draft)ViewerPresentation.adaptDialog(dialog,this);
     }
     private void dismissWarning(){
         final var prior=warningDialog;
@@ -383,6 +389,11 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         if(zorro){
             title.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD_ITALIC));
             header=LibraryViews.warningHeading(this,title);
+            if(header instanceof crypto.crab.app.purl.ui.ResponsiveIllustrationRow speech){
+                // Center in the side bubble's fill, excluding the bottom print shadow.
+                title.setPaddingRelative(title.getPaddingStart(),dp(14),title.getPaddingEnd(),dp(18));
+                speech.setStackedProseInsets(dp(6),-dp(6));
+            }
         }else{
             final var line=new LinearLayout(this);
             line.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -393,10 +404,6 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             header=line;
         }
         final var content=new LibraryWarningDialog(this,header,DisplayBreaks.text(card.message()),card.dismissible());
-        if(card.title()==R.string.library_warning_file_limit_title && session.notice==PrivateLibrarySession.Notice.FILE_LIMIT){
-            if(content.dismiss!=null)content.dismiss.setText(R.string.live_limit_hide_warning);
-            content.close.setText(R.string.live_limit_close_details);
-        }
         final var dialog=dialogBuilder().setView(content).create();
         content.close.setOnClickListener(v->dialog.dismiss());
         if(content.dismiss!=null)content.dismiss.setOnClickListener(v->{
@@ -424,7 +431,14 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         });
         ScreenCapturePolicy.showDialog(dialog,this);
         final View panel=dialog.findViewById(androidx.appcompat.R.id.parentPanel);
-        if(panel!=null)panel.setPadding(0,0,0,0);
+        if(panel!=null && zorro){
+            // Draw the whole printed frame inside the window, including its offset shadow.
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            panel.setBackgroundResource(R.drawable.e_bg_panel);
+            final int ink=getResources().getDimensionPixelSize(R.dimen.e_stroke_panel);
+            final int edge=ink+getResources().getDimensionPixelSize(R.dimen.e_panel_shadow);
+            panel.setPadding(ink,ink,edge,edge);
+        }else if(panel!=null)panel.setPadding(0,0,0,0);
         content.close.requestFocus();
     }
     private View warningRoot(WarningScope scope){
@@ -1132,7 +1146,15 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 final int title=switch(session.notice){
                     case ARCHIVE_SETTING, ARCHIVE_CHANGED, ARCHIVE_LIMIT, ARCHIVE_TEXT, ARCHIVE_ITEMS -> R.string.size_archive_title;
                     case FILE_LIMIT, ARCHIVE_SIZE -> R.string.library_warning_file_limit_title;
-                    default -> R.string.library_warning_storage_title;
+                    case NONE, CAPABILITY -> R.string.library_unavailable_title;
+                    case STORAGE -> R.string.library_warning_storage_title;
+                    case PROVIDER -> R.string.library_import_failed_title;
+                    case CANCELLED -> R.string.library_action_cancelled_title;
+                    case COPY_CANCELLED -> R.string.live_copy_cancelled;
+                    case CLEANUP -> R.string.library_cleanup_still_pending;
+                    case LIMIT, POST_LIMIT, LIMITS_CHANGED -> R.string.size_limits;
+                    case LOW_SPACE -> R.string.library_low_space_title;
+                    case FORMAT, SOURCE -> R.string.library_check_content_title;
                 };
                 cards.add(new LibraryWarnings.Card(title,message,true));
             }
@@ -1426,6 +1448,38 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             if(reason!=null)card.addView(LibraryViews.line(c,reason,15,false,false));
             return card;
         }
+        private View checkedStatus(){
+            final var c=PrivateLibraryActivity.this;
+            if(zorro())return cleanupCard(R.string.library_cleanup_checked,getText(R.string.library_no_cleanup_pending),false);
+            final var status=new LinearLayout(c);
+            status.setId(R.id.library_cleanup_status);
+            status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            status.setLayoutParams(LibraryViews.match(c,12));
+            status.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            status.setPadding(dp(14),dp(10),dp(14),dp(10));
+            final var background=new android.graphics.drawable.GradientDrawable();
+            background.setColor(getColor(R.color.b_surface_container));
+            background.setCornerRadius(dp(12));
+            status.setBackground(background);
+            final var check=new ImageView(c);
+            check.setImageResource(R.drawable.b_ic_check_circle);
+            check.setImageTintList(getColorStateList(R.color.b_on_bg));
+            check.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            final var iconParams=new LinearLayout.LayoutParams(dp(20),dp(20));
+            iconParams.setMarginEnd(dp(10));
+            status.addView(check,iconParams);
+            final var labels=new LinearLayout(c);
+            labels.setOrientation(LinearLayout.VERTICAL);
+            final var heading=offerLine(getText(R.string.library_cleanup_checked),15,true,false,0);
+            heading.setAccessibilityHeading(true);
+            heading.setTextColor(getColor(R.color.b_on_bg));
+            labels.addView(heading);
+            final var detail=offerLine(getText(R.string.library_no_cleanup_pending),14,false,false,3);
+            detail.setTextColor(getColor(R.color.b_on_bg));
+            labels.addView(detail);
+            status.addView(labels,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+            return status;
+        }
         private boolean libraryCleanupStatus(Holder h,boolean canRetry){
             final var c=PrivateLibraryActivity.this;
             if(checking!=null){
@@ -1437,7 +1491,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             }
             final var status=session.status;
             switch(session.cleanupOutcome){
-                case CHECKED->h.add(cleanupCard(R.string.library_cleanup_checked,getText(R.string.library_no_cleanup_pending),false));
+                case CHECKED->h.add(checkedStatus());
                 case PENDING->{
                     if(status!=null)h.add(cleanupCard(R.string.library_cleanup_still_pending,
                             getString(R.string.library_pending_cleanup,status.tombstones()),false));
@@ -1455,10 +1509,16 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             return false;
         }
         private void libraryHeader(Holder h){
-            if(zorro())h.add(neutralSpeech(offerLine(getText(R.string.library_landing_guide),15,false,false,0),
-                false,R.drawable.library_zorro_padlock,false));
+            final boolean comic=zorro();
+            if(comic){
+                final var guide=neutralSpeech(offerLine(getText(R.string.library_landing_guide),15,false,false,0),
+                        false,R.drawable.library_zorro_padlock,false);
+                guide.setStackedProseInsets(dp(8),dp(5));
+                h.add(guide);
+            }
             final boolean canRetry=checking==null && session.canRetryCleanup();
-            final boolean retryInStatus=libraryCleanupStatus(h,canRetry);
+            // Keep Clear's action targets stable through checking and completion.
+            boolean retryInStatus=comic && libraryCleanupStatus(h,canRetry);
             landingAction(h,R.id.library_import,R.string.library_import,R.string.library_import_hint,
                 icon(R.drawable.b_ic_upload,R.drawable.e_ic_upload),PrivateLibraryActivity.this::picker);
             landingAction(h,R.id.live_receive,R.string.live_entry_receive,R.string.library_receive_hint,
@@ -1466,8 +1526,11 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
             final int keptCount=checking==null?session.items.size():checking.keptCount();
             landingAction(h,R.id.library_send_kept,R.string.live_entry_send,keptCount==0?R.string.live_choose_file:R.string.library_send_hint,
                 icon(R.drawable.b_ic_send,R.drawable.e_ic_send),PrivateLibraryActivity.this::showSendChooser);
-            if(!zorro())landingAction(h,R.id.library_refresh,canRetry?R.string.library_refresh:R.string.library_refresh_list,0,
-                R.drawable.b_ic_refresh,()->{lost=false;session.reload();});
+            if(!comic){
+                landingAction(h,R.id.library_refresh,canRetry?R.string.library_refresh:R.string.library_refresh_list,0,
+                    R.drawable.b_ic_refresh,()->{lost=false;session.reload();});
+                retryInStatus=libraryCleanupStatus(h,canRetry);
+            }
             if(keptCount==0){
                 final var empty=LibraryViews.card(PrivateLibraryActivity.this,false);
                 empty.addView(LibraryViews.line(PrivateLibraryActivity.this,getText(R.string.library_catalog_empty),15,false,true));
@@ -2243,6 +2306,38 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         close.setBackgroundTintList(getColorStateList(zorro?R.color.e_surface:R.color.b_surface));
         h.add(close);
     }
+    // Android can emergency-wrap a long hyphenated code inside a word. Give the
+    // line breaker an object boundary at each existing separator. Each span covers
+    // just one ASCII character so every native caret and selection offset survives.
+    private static final class CodeSeparator extends android.text.style.ReplacementSpan implements android.text.NoCopySpan {
+        @Override public int getSize(android.graphics.Paint paint,CharSequence text,int start,int end,
+                android.graphics.Paint.FontMetricsInt metrics){
+            if(metrics!=null)paint.getFontMetricsInt(metrics);
+            return (int)Math.ceil(paint.measureText(text,start,end));
+        }
+        @Override public void draw(android.graphics.Canvas canvas,CharSequence text,int start,int end,float x,
+                int top,int baseline,int bottom,android.graphics.Paint paint){
+            canvas.drawText(text,start,end,x,baseline,paint);
+        }
+
+        static void apply(Editable text){
+            for(final var old:text.getSpans(0,text.length(),CodeSeparator.class))text.removeSpan(old);
+            // Leave oversized and arbitrary pasted text to the normal editor, including
+            // any combining or bidirectional runs. Validation still sees the entire draft.
+            if(text.length()>255)return;
+            int separators=0;
+            for(int i=0;i<text.length();i++){
+                final char ch=text.charAt(i);
+                if(ch=='-'){
+                    if(++separators>6)return;
+                }else if(!(ch>='0' && ch<='9' || ch>='a' && ch<='z'))return;
+            }
+            for(int i=0;i<text.length();i++){
+                if(text.charAt(i)=='-')text.setSpan(new CodeSeparator(),i,i+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+    }
+
     private void receiveSetup(Rows.Holder h){
         final boolean zorro=isZorro(this);
         final var codePanel=reviewPanel();
@@ -2255,8 +2350,26 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         final var direction=offerLine("",14,true,false,4);
         direction.setId(R.id.live_receive_guide);
         direction.setFocusable(true);
+        final var codeHeading=offerLine(getText(R.string.live_receive_sender_code),zorro?17:16,true,false,0);
+        final var headingInk=codeHeading.getTextColors();
         final class CodeFeedback {
-            boolean finished;
+            EditText field;
+            boolean finished,marked;
+            void mark(boolean invalid){
+                if(marked==invalid)return;
+                marked=invalid;
+                final var danger=getColorStateList(R.color.live_receive_code_error);
+                codeHeading.setTextColor(invalid?danger:headingInk);
+                if(fieldRoot(field) instanceof com.google.android.material.textfield.TextInputLayout box){
+                    box.setBoxStrokeColorStateList(invalid?new android.content.res.ColorStateList(
+                            new int[][]{{android.R.attr.state_focused},{}},
+                            new int[]{danger.getDefaultColor(),danger.getDefaultColor()}):getColorStateList(R.color.b_field_stroke));
+                    box.setBoxStrokeWidth(dp(invalid?2:1));
+                }else if(field.getBackground().mutate() instanceof android.graphics.drawable.GradientDrawable well){
+                    if(invalid)well.setStroke(dp(3),danger);
+                    else well.setStroke(Math.round(1.5f*getResources().getDisplayMetrics().density),getColor(R.color.e_outline_soft));
+                }
+            }
             String countMessage(){
                 final int missing=ReceiveCode.wordsMissing(session.liveCode);
                 if(missing==0)return getString(R.string.live_code_separator);
@@ -2277,6 +2390,7 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                 };
                 final boolean error=status!=ReceiveCode.Status.EMPTY && status!=ReceiveCode.Status.VALID
                         && (finished || status==ReceiveCode.Status.TOO_LONG);
+                mark(error);
                 helper.setTextColor(error?getColorStateList(R.color.live_receive_code_error):normal);
                 final String hint=error || status==ReceiveCode.Status.VALID?message:getString(R.string.live_code_format);
                 if(!hint.contentEquals(helper.getText()))helper.setText(hint);
@@ -2301,6 +2415,15 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
         }
         final var feedback=new CodeFeedback();
         final var code=edit(R.id.live_code,R.string.live_code,session.liveCode,255,feedback::changed);
+        feedback.field=code;
+        code.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
+        code.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        CodeSeparator.apply(code.getText());
+        code.addTextChangedListener(new TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence value,int start,int before,int count){}
+            @Override public void afterTextChanged(Editable value){CodeSeparator.apply(value);}
+        });
         // Keep edit()'s wrapping layout. Advertise a single-line keyboard without
         // applying a transformation or stripping line breaks from malformed pastes.
         code.setRawInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD|
@@ -2320,7 +2443,6 @@ public final class PrivateLibraryActivity extends crypto.crab.app.purl.ui.Appear
                     .hideSoftInputFromWindow(view.getWindowToken(),0);
             return true;
         });
-        final var codeHeading=offerLine(getText(R.string.live_receive_sender_code),zorro?17:16,true,false,0);
         if(zorro)codeHeading.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.BOLD_ITALIC));
         codeHeading.setAccessibilityHeading(true);
         codePanel.addView(codeHeading);

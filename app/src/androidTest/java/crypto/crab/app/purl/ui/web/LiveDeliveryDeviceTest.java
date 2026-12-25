@@ -1130,10 +1130,14 @@ public final class LiveDeliveryDeviceTest {
                 assertEquals(prefix+enter,guide.getText().toString());
                 guide.performClick();
                 assertTrue((exploring?code.isAccessibilityFocused():code.hasFocus()));
+                final var box=code.getParent().getParent() instanceof com.google.android.material.textfield.TextInputLayout layout?layout:null;
+                final int normalStroke=box==null?0:box.getBoxStrokeColor();
                 code.setText("27"+words+"x");
+                if(box!=null)assertEquals(a.getColor(R.color.live_receive_code_error),box.getBoxStrokeColor());
                 assertTrue(containsText(rows,a.getString(R.string.live_code_words)));
                 assertFalse(consent.isEnabled() || review.isEnabled());
                 code.append("y");
+                if(box!=null)assertEquals(normalStroke,box.getBoxStrokeColor());
                 assertTrue(containsText(rows,a.getString(R.string.live_code_format)));
                 code.setText("27-adroitness-aardvark");
                 assertEquals(prefix+enter,guide.getText().toString());
@@ -1197,6 +1201,44 @@ public final class LiveDeliveryDeviceTest {
                 assertOrdered(rows,"Receive setup restored order",
                         find(rows,R.id.live_receive_guide),find(rows,R.id.live_code),
                         find(rows,R.id.live_transfer_settings),find(rows,R.id.live_start));
+            });
+        }
+    }
+
+    @Test public void receiveCodeWrapsAtSeparatorsWithoutChangingEditableSelection()throws Exception {
+        final String draft="27-adroitness-aardvark-adviser-absurd-aftermath-accruex";
+        try(final var screen=open();final var finish=BoundedActivityAction.finishBeforeClose(screen)){
+            tap(screen,R.id.live_receive);
+            state(screen,PrivateLibrarySession.State.LIVE);
+            route(screen,false);
+            BoundedActivityAction.onActivity(screen,a->{
+                final EditText input=a.findViewById(R.id.live_code);
+                input.setText(draft);
+                final var value=input.getText();
+                assertEquals(draft,value.toString());
+                assertEquals(draft,session(a).liveCode);
+                final var paint=new android.text.TextPaint(input.getPaint());
+                paint.setTextSize(2*16*a.getResources().getDisplayMetrics().density);
+                for(String sample:new String[]{"27-adroitness-aardvark-advi","-adviser-absurd-afterm"}){
+                    final int width=(int)Math.ceil(paint.measureText(sample));
+                    final var layout=android.text.StaticLayout.Builder.obtain(value,0,value.length(),paint,width)
+                            .setBreakStrategy(input.getBreakStrategy())
+                            .setHyphenationFrequency(input.getHyphenationFrequency()).build();
+                    assertTrue(layout.getLineCount()>1);
+                    for(int i=1;i<layout.getLineCount();i++){
+                        final int at=layout.getLineStart(i);
+                        assertTrue("Break inside a code word",value.charAt(at-1)=='-' || value.charAt(at)=='-');
+                    }
+                }
+                final int from=draft.indexOf("viser"),to=draft.indexOf("surd");
+                input.setSelection(from,to);
+                assertEquals("viser-ab",value.subSequence(input.getSelectionStart(),input.getSelectionEnd()).toString());
+                value.delete(value.length()-1,value.length());
+                assertSame(value,input.getText());
+                assertEquals(from,input.getSelectionStart());
+                assertEquals(to,input.getSelectionEnd());
+                assertEquals(draft.substring(0,draft.length()-1),session(a).liveCode);
+                assertFalse(session(a).liveConsent || session(a).liveRunning);
             });
         }
     }
@@ -2028,13 +2070,20 @@ public final class LiveDeliveryDeviceTest {
                 // The Library editor uses the same whole-value admission as Sharing settings.
                 if(!read(screen,s->s.transferSettingsOpen))tap(screen,R.id.live_transfer_settings);
                 tap(screen,R.id.live_limit);
+                final var normalUnderline=new java.util.concurrent.atomic.AtomicReference<android.content.res.ColorStateList>();
+                onView(withId(R.id.live_limit_value)).check((view,missing)->normalUnderline.set(view.getBackgroundTintList()));
                 for(String invalid:new String[]{"0","2048","1x2","10000"}){
                     onView(withId(R.id.live_limit_value)).perform(
                             androidx.test.espresso.action.ViewActions.replaceText(invalid),
                             androidx.test.espresso.action.ViewActions.closeSoftKeyboard());
+                    onView(withId(R.id.live_limit_value)).check((view,missing)->
+                            assertEquals(normalUnderline.get(),view.getBackgroundTintList()));
                     onView(withId(android.R.id.button1)).perform(click());
                     onView(withId(R.id.live_limit_value)).check(androidx.test.espresso.assertion.ViewAssertions.matches(
                             androidx.test.espresso.matcher.ViewMatchers.withText(invalid)));
+                    onView(withId(R.id.live_limit_value)).check((view,missing)->
+                            assertEquals(crypto.crab.app.purl.utils.AppearanceResources.color(view.getContext(),R.attr.purlDanger),
+                                    view.getBackgroundTintList().getDefaultColor()));
                     assertEquals(1,LiveFileSettings.read(context));
                 }
                 screen.recreate();

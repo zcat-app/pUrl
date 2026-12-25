@@ -2,4 +2,6 @@
   <color name="e_speech_neutral_fill">@color/e_surface</color>
   <color name="e_speech_neutral_ink">@color/e_ink</color>
   <color name="e_speech_neutral_outline">@color/e_outline_soft</color>
+  <item type="drawable" name="e_speech_tip">@drawable/e_bg_bubble_tip</item>
+  <item type="drawable" name="e_speech_tip_top">@drawable/e_i2p_bubble_tip_top</item>
 </resources>

@@ -9,7 +9,7 @@
     <string name="nym_entry_no_matches">Подходящих входов нет</string>
     <string name="nym_entry_change_description">Изменить вход в Nym</string>
     <string name="nym_entry_loading">Загрузка входов…</string>
-    <string name="nym_entry_load_failed">Не удалось загрузить входы.</string>
+    <string name="nym_entry_load_failed">Не удалось загрузить входы.\nПроверьте подключение. Нажмите «%1$s», затем снова «%2$s».</string>
     <string name="nym_entry_empty">Нет доступных входов.</string>
     <string name="nym_entry_unavailable">Выбранный вход в Nym недоступен.</string>
     <string name="nym_entry_gateway">Шлюз</string>

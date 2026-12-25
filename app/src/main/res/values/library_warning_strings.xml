@@ -63,4 +63,10 @@
     <string name="live_receive_review_guidance">Check your receive mode, route and servers.</string>
     <string name="live_receive_next_label">Next</string>
     <string name="live_received_send_guidance">This sends the file you received.</string>
+    <string name="library_import_failed_title">Import failed</string>
+    <string name="library_action_cancelled_title">Action cancelled</string>
+    <string name="library_low_space_title">Not enough space</string>
+    <string name="library_check_content_title">Check the content</string>
+    <string name="library_warning_position" translatable="false">%1$d/%2$d</string>
+    <string name="library_warning_position_spoken">Warning %1$d of %2$d</string>
 </resources>

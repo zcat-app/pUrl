@@ -9,7 +9,7 @@
     <string name="nym_entry_no_matches">Žádné odpovídající vstupy</string>
     <string name="nym_entry_change_description">Změnit vstup do sítě Nym</string>
     <string name="nym_entry_loading">Načítání vstupů…</string>
-    <string name="nym_entry_load_failed">Vstupy se nepodařilo načíst.</string>
+    <string name="nym_entry_load_failed">Vstupy se nepodařilo načíst.\nZkontrolujte připojení. Klepněte na „%1$s“ a znovu na „%2$s“.</string>
     <string name="nym_entry_empty">Žádné dostupné vstupy.</string>
     <string name="nym_entry_unavailable">Zvolený vstup do sítě Nym není dostupný.</string>
     <string name="nym_entry_gateway">Brána</string>

@@ -608,7 +608,7 @@ final class LibraryViews {
         t.setPadding(dp(c, 10), dp(c, 4), dp(c, 12), dp(c, 4));
         t.setCompoundDrawablePadding(dp(c, 6));
         final Drawable d = c.getDrawable(zorro(c) ? (tor ? R.drawable.e_ic_tor : R.drawable.e_ic_direct) : (tor ? R.drawable.b_ic_tor : R.drawable.b_ic_globe));
-        final int color = zorro(c) ? c.getColor(R.color.e_on_header_band) : c.getColor(tor ? R.color.b_on_tor_container : R.color.b_on_direct_container);
+        final int color = zorro(c) ? c.getColor(R.color.e_on_primary) : c.getColor(tor ? R.color.b_on_tor_container : R.color.b_on_direct_container);
         d.mutate().setTint(color);
         t.setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null);
         t.setTextColor(color);

@@ -16,7 +16,9 @@ public final class ResponsiveIllustrationRow extends LinearLayout {
     private final boolean useProseInsets;
     private Drawable sideBackground;
     private int sideTopPadding;
+    private int sideBottomPadding;
     private int stackedProseTopInset;
+    private int stackedProseBottomInset;
     private boolean capturedBackground;
     private Boolean backgroundStacked;
     public ResponsiveIllustrationRow(Context context, AttributeSet attrs) {
@@ -24,7 +26,10 @@ public final class ResponsiveIllustrationRow extends LinearLayout {
         centerStackedProse=true;
         useProseInsets=false;
         final var values=context.obtainStyledAttributes(attrs,R.styleable.ResponsiveIllustrationRow);
-        try {stackedProseBackground=values.getResourceId(R.styleable.ResponsiveIllustrationRow_stackedProseBackground,0);}
+        try {
+            stackedProseBackground = values.getResourceId(R.styleable.ResponsiveIllustrationRow_stackedProseBackground, 0);
+            stackedProseTopInset = values.getDimensionPixelSize(R.styleable.ResponsiveIllustrationRow_stackedProseTopInset, 0);
+        }
         finally {values.recycle();}
     }
     public ResponsiveIllustrationRow(Context context, int stackedProseBackground, boolean centerStackedProse) {
@@ -35,7 +40,11 @@ public final class ResponsiveIllustrationRow extends LinearLayout {
     }
     /** Additional inset for the body of a top-tailed speech bubble. */
     public void setStackedProseTopInset(int inset) {
-        stackedProseTopInset=inset;
+        setStackedProseInsets(inset,0);
+    }
+    public void setStackedProseInsets(int top,int bottom) {
+        stackedProseTopInset=top;
+        stackedProseBottomInset=bottom;
         backgroundStacked=null;
         requestLayout();
     }
@@ -45,12 +54,14 @@ public final class ResponsiveIllustrationRow extends LinearLayout {
         if(!capturedBackground){
             sideBackground=text.getBackground();
             sideTopPadding=text.getPaddingTop();
+            sideBottomPadding=text.getPaddingBottom();
             capturedBackground=true;
         }
         if(backgroundStacked!=null&&backgroundStacked==stacked)return;
-        int start=text.getPaddingStart(),end=text.getPaddingEnd(),bottom=text.getPaddingBottom();
+        int start=text.getPaddingStart(),end=text.getPaddingEnd();
         text.setBackground(stacked?getContext().getDrawable(stackedProseBackground):sideBackground);
-        text.setPaddingRelative(start,sideTopPadding+(stacked?stackedProseTopInset:0),end,bottom);
+        text.setPaddingRelative(start,sideTopPadding+(stacked?stackedProseTopInset:0),end,
+                sideBottomPadding+(stacked?stackedProseBottomInset:0));
         backgroundStacked=stacked;
     }
     @Override protected void onMeasure(int widthSpec, int heightSpec) {

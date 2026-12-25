@@ -2,9 +2,39 @@ package crypto.crab.app.purl.ui.web;
 
 import static org.junit.Assert.*;
 import org.junit.Test;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javax.xml.parsers.DocumentBuilderFactory;
 import crypto.crab.app.purl.tor.TorController;
 
 public class ViewerNetworkDisplayTest {
+    @Test public void bothLoadCommandsUseRefreshInEveryViewerLayout() throws Exception {
+        final Path app = Files.isDirectory(Path.of("app/src/main/res")) ? Path.of("app") : Path.of(".");
+        final var parser = DocumentBuilderFactory.newInstance().newDocumentBuilder();
+        try (var layouts = Files.newDirectoryStream(app.resolve("src/main/res"), "layout*")) {
+            for (var layout : layouts) {
+                for (String skin : new String[]{"b", "e"}) {
+                    final var file = layout.resolve(skin.equals("e") ? "e_webview_activity.xml" : "webview_activity.xml");
+                    if (!Files.exists(file) && !layout.endsWith("layout")) continue;
+                    final var views = parser.parse(file.toFile()).getElementsByTagName("*");
+                    for (String id : new String[]{"tor_load_page", "action_reload", "action_reload_command"}) {
+                        int found = 0;
+                        for (int i = 0; i < views.getLength(); i++) {
+                            final var view = (org.w3c.dom.Element) views.item(i);
+                            if (!("@+id/" + id).equals(view.getAttribute("android:id"))) continue;
+                            final String icon = id.equals("action_reload")
+                                    ? ((org.w3c.dom.Element) view.getElementsByTagName("ImageView").item(0)).getAttribute("android:src")
+                                    : view.getAttribute("app:icon");
+                            assertEquals(file + " " + id, "@drawable/" + skin + "_ic_refresh", icon);
+                            found++;
+                        }
+                        assertEquals(file + " " + id, 1, found);
+                    }
+                }
+            }
+        }
+    }
+
     @Test public void torEngineReadyCannotStandInForCurrentViewerLeaseAndTransport() {
         assertEquals(ViewerNetworkDisplay.Stage.PREPARING, stage(true, true, false, true, false));
         assertEquals(ViewerNetworkDisplay.Stage.CONNECTING, stage(true, true, true, false, false));

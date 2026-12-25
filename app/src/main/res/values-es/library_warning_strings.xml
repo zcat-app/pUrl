@@ -61,4 +61,9 @@
     <string name="live_receive_review_guidance">Comprueba el modo de recepción, la ruta y los servidores.</string>
     <string name="live_receive_next_label">Siguiente</string>
     <string name="live_received_send_guidance">Vas a enviar el archivo que recibiste.</string>
+    <string name="library_import_failed_title">Error de importación</string>
+    <string name="library_action_cancelled_title">Acción cancelada</string>
+    <string name="library_low_space_title">Espacio insuficiente</string>
+    <string name="library_check_content_title">Revisa el contenido</string>
+    <string name="library_warning_position_spoken">Aviso %1$d de %2$d</string>
 </resources>

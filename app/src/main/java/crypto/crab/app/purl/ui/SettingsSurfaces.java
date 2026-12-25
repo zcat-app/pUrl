@@ -246,7 +246,7 @@ final class SettingsSurfaces {
         var body=column();
         for(int i=0;i<headings.length;i++){
             CharSequence description=descriptions[i];
-            if(i==0&&zorro){String s=description.toString();int end=s.indexOf(". ");String lead=end<0?s:s.substring(0,end+1);add(body,message(lead,R.drawable.settings_zorro_calm,null,true));description=end<0?"":s.substring(end+2);}
+            if(i==0&&zorro){String s=description.toString();int end=s.indexOf(". ");String lead=end<0?s:s.substring(0,end+1);add(body,message(lead,R.drawable.settings_zorro_calm,null,true,dark));description=end<0?"":s.substring(end+2);}
             if(description.length()>0)add(group(body,headings[i],true),paragraph(description,false));
         }
         show(key,title,body,false,null);

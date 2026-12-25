@@ -337,6 +337,48 @@ public class ViewerPageStateTest {
         assertEquals(ViewerPageState.Outcome.NOT_LOADED, page.outcome());
     }
 
+    @Test public void offlineRecoveryRequiresTheMainAndroidLookupAndPositiveObservation() {
+        var lookup = new java.net.UnknownHostException();
+        for (var observation : VpnObservation.Result.values()) {
+            assertEquals(observation == VpnObservation.Result.NO_DEFAULT_NETWORK
+                            ? ViewerPageState.LookupRecovery.CHECK_CONNECTION : ViewerPageState.LookupRecovery.DNS_SETTINGS,
+                    ViewerPageState.lookupRecovery(true, true, lookup, observation));
+            assertEquals(ViewerPageState.LookupRecovery.NONE, ViewerPageState.lookupRecovery(false, true, lookup, observation));
+            assertEquals(ViewerPageState.LookupRecovery.NONE, ViewerPageState.lookupRecovery(true, false, lookup, observation));
+            assertEquals(ViewerPageState.LookupRecovery.NONE, ViewerPageState.lookupRecovery(true, true, new java.net.ProtocolException(), observation));
+            assertEquals(ViewerPageState.LookupRecovery.NONE, ViewerPageState.lookupRecovery(true, true, new javax.net.ssl.SSLException("TLS"), observation));
+        }
+    }
+
+    @Test public void onlyLocalMainFailureUsesNativeSceneAndReplacementRetiresIt() {
+        var page = new ViewerPageState();
+        var cookies = cookies();
+        var failed = navigation(cookies, URL);
+        page.request(failed, URL);
+        page.localFailure(failed, 123);
+        page.providerFailure(URL, 0, 502);
+        page.finished(URL);
+        assertTrue(page.localErrorDocument());
+        assertEquals(123, page.failureMessage());
+        assertEquals(0, page.httpStatus());
+        page.prepare();
+        assertFalse(page.localErrorDocument());
+        var next = navigation(cookies, URL);
+        page.request(next, URL);
+        page.localFailure(failed, 321);
+        assertFalse(page.localErrorDocument());
+        assertEquals(ViewerPageState.Outcome.LOADING, page.outcome());
+        page.response(next, 502);
+        page.finished(URL);
+        assertEquals(502, page.httpStatus());
+        assertFalse(page.localErrorDocument());
+        page.localFailure(next, 456);
+        assertFalse("A body-read failure keeps the real response", page.localErrorDocument());
+        page.cancel();
+        page.localFailure(next, 789);
+        assertFalse(page.localErrorDocument());
+    }
+
     private RedirectCookieNoticeState cookies() { final var state = new RedirectCookieNoticeState(); state.resume(); return state; }
     private RedirectCookieNoticeState.Token navigation(RedirectCookieNoticeState state, String address) {
         state.prepareNavigation(address); return state.requestStarted(address, true, false);

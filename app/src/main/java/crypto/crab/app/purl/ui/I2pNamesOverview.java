@@ -151,6 +151,12 @@ final class I2pNamesOverview extends LinearLayout {
         speech.addView(trustToggle, new LayoutParams(-1, -2));
         var explanation = I2pNamesViews.text(context, zorro, R.string.i2p_names_notice, false);
         explanation.setId(R.id.i2p_names_notice);
+        if (zorro && context.getResources().getConfiguration().isNightModeActive()) {
+            var ink = context.getColorStateList(R.color.e_speech_neutral_ink);
+            trustToggle.setTextColor(ink);
+            trustToggle.setIconTint(ink);
+            explanation.setTextColor(ink);
+        }
         speech.addView(explanation, new LayoutParams(-1, -2));
         trustToggle.setOnClickListener(v -> setTrustExpanded(!expanded));
         setTrustExpanded(false);

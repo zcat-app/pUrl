@@ -28,10 +28,13 @@
   <string name="clean_i2p_required">Odkazy I2P vyžadují I2P.</string>
     <string name="feedback_source_invalid">Původní text není podporovaná adresa HTTP(S). Volby parametrů popisují jen původní text.</string>
     <string name="feedback_output_invalid">Výstup není podporovaná adresa HTTP(S). Kopírování a sdílení dál používají přesně tento text.</string>
+    <string name="cleaning_unchanged_text">Nezměněný text</string>
     <string name="feedback_output_label">Výstupní text</string>
     <string name="feedback_no_parameters">V původní adrese nebyly nalezeny parametry.</string>
     <string name="feedback_output_empty">Výstup je prázdný. Zadejte text nebo upravte původní adresu.</string>
     <string name="feedback_source_unsupported_short">Nepodporovaný původní text</string>
     <string name="feedback_output_unsupported_short">Nepodporovaný výstup</string>
+    <string name="cleaning_empty_output_hint">Upravit text</string>
     <string name="feedback_edit_output">Upravit výstupní text</string>
+    <string name="cleaning_empty_edit_warning">Úpravy nemusí odpovídat volbě parametrů.</string>
 </resources>

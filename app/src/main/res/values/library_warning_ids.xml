@@ -16,4 +16,5 @@
     <item type="id" name="library_attribution" />
     <item type="id" name="library_raw_links_list" />
     <item type="id" name="library_raw_links_close" />
+    <item type="id" name="library_warning_position" />
 </resources>

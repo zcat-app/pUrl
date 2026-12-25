@@ -7,13 +7,15 @@
     android:layout_marginTop="10dp"
     android:background="@drawable/b_bg_round12"
     android:backgroundTint="@color/b_warn_container"
-    android:padding="12dp"
+    android:paddingStart="10dp"
+    android:paddingEnd="4dp"
+    android:paddingVertical="8dp"
     android:visibility="gone">
 
     <ImageView
         android:id="@+id/cleaning_output_warning_icon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="@dimen/notice_glyph"
+        android:layout_height="@dimen/notice_glyph"
         android:importantForAccessibility="no"
         android:src="@drawable/b_ic_warning"
         app:layout_constraintStart_toStartOf="parent"
@@ -27,7 +29,8 @@
         android:layout_marginStart="8dp"
         android:layout_marginEnd="4dp"
         android:accessibilityLiveRegion="polite"
-        android:hyphenationFrequency="normal"
+        android:hyphenationFrequency="none"
+        android:breakStrategy="balanced"
         android:text="@string/cleaning_direct_output_warning"
         android:textColor="@color/b_warn"
         android:textSize="14sp"

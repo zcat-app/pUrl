@@ -36,6 +36,10 @@ final class LibraryWarnings extends RecyclerView {
         this.single=single;
         setLayoutManager(new LinearLayoutManager(context,HORIZONTAL,false){
             @Override public void measureChildWithMargins(View child,int widthUsed,int heightUsed){
+                // A cached holder can survive a resize or another warning being hidden.
+                if(!single && child instanceof ViewGroup frame && frame.getChildAt(0) instanceof LinearLayout panel
+                        && panel.getTag(R.id.library_warning_title) instanceof Integer title)
+                    updatePosition(panel,title);
                 final var size=child.getLayoutParams();
                 size.width=single?LayoutParams.MATCH_PARENT:cardWidth>0?cardWidth:LayoutParams.WRAP_CONTENT;
                 size.height=cardHeight>0?cardHeight:LayoutParams.WRAP_CONTENT;
@@ -172,7 +176,22 @@ final class LibraryWarnings extends RecyclerView {
         detail.setTextColor(color);
         detail.setPaintFlags(detail.getPaintFlags()|android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         label.addView(title,new LinearLayout.LayoutParams(sideBySide?0:LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT,sideBySide?1:0));
-        label.addView(detail,new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));
+        if(single)label.addView(detail,new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT));
+        else{
+            final var links=new LinearLayout(c);
+            links.setGravity(Gravity.CENTER_VERTICAL);
+            links.setBaselineAligned(false);
+            links.addView(detail,new LinearLayout.LayoutParams(0,LayoutParams.WRAP_CONTENT,1));
+            final var counter=LibraryViews.line(c,"",14,false,false);
+            counter.setId(R.id.library_warning_position);
+            counter.setTextColor(color);
+            counter.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            final var countParams=new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,LayoutParams.WRAP_CONTENT);
+            countParams.setMarginStart(dp(6));
+            links.addView(counter,countParams);
+            label.addView(links,new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT));
+            updatePosition(panel,value.title);
+        }
         panel.setContentDescription(c.getString(R.string.library_warning_action,c.getText(value.title),c.getText(R.string.library_warning_details)));
         panel.setAccessibilityDelegate(new View.AccessibilityDelegate(){
             @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
@@ -183,6 +202,27 @@ final class LibraryWarnings extends RecyclerView {
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         return panel;
+    }
+
+    private void updatePosition(LinearLayout panel,int title){
+        final TextView counter=panel.findViewById(R.id.library_warning_position);
+        final int count=cards.items.size();
+        final int index=position(title);
+        final boolean overflow=index>=0 && count>1 && (cardWidth+dp(8))*count>rowWidth;
+        if(!overflow){
+            counter.setVisibility(GONE);
+            if(panel.getStateDescription()!=null){
+                panel.setStateDescription(null);
+                counter.setText("");
+            }
+            return;
+        }
+        counter.setVisibility(VISIBLE);
+        final String text=getContext().getString(R.string.library_warning_position,index+1,count);
+        if(!text.contentEquals(counter.getText())){
+            counter.setText(text);
+            panel.setStateDescription(getContext().getString(R.string.library_warning_position_spoken,index+1,count));
+        }
     }
 
     static ImageView warningIcon(Context c) {

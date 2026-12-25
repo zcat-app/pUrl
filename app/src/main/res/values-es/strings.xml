@@ -415,7 +415,7 @@
     <string name="redirect_cookies_used">Durante una redirección se usaron cookies establecidas por este sitio.</string>
     <string name="web_request_error">Error al procesar la solicitud HTTP</string>
     <string name="web_redirect_unsupported">pURL no puede mostrar correctamente esta redirección. La respuesta se bloqueó sin volver a intentar la solicitud automáticamente.</string>
-    <string name="web_request_body_unavailable">Esta solicitud se bloqueó porque no se pudo capturar su contenido de forma fiable.</string>
+    <string name="web_request_body_unavailable">Solicitud bloqueada.\nNo se pudo capturar su contenido de forma fiable.</string>
     <string name="native_forms_enable">Permitir formularios</string>
     <string name="native_forms_disable">Bloquear formularios</string>
     <string name="native_forms_retry">Reintentar</string>
@@ -525,7 +525,7 @@
     <string name="cleaning_reason_manual_keep">Conservado por tu elección explícita.</string>
     <string name="cleaning_reason_manual_drop">Eliminado por tu elección explícita.</string>
     <string name="cleaning_dismiss_output_warning">Ocultar aviso de enlace editado</string>
-    <string name="cleaning_direct_output_warning">La URL editada se cambió directamente. Las elecciones de parámetros de origen pueden dejar de describir esta salida.</string>
+    <string name="cleaning_direct_output_warning">Has editado la salida. Puede que ya no coincida con los parámetros elegidos.</string>
     <string name="cleaning_undo_interrupted">Se borró el historial anterior porque un estado previo completo superó el límite de tamaño. Los cambios posteriores pueden iniciar un nuevo historial.</string>
     <string name="archive_import_again">Importa el archivo de nuevo.</string>
     <string name="archive_local_display">Mostrar copia local</string>

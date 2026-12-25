@@ -28,10 +28,13 @@
   <string name="clean_i2p_required">Los enlaces I2P requieren I2P.</string>
     <string name="feedback_source_invalid">El original no es una dirección HTTP(S) compatible. Las opciones de parámetros solo describen el texto original.</string>
     <string name="feedback_output_invalid">La salida no es una dirección HTTP(S) compatible. Copiar y Compartir siguen usando este texto exacto.</string>
+    <string name="cleaning_unchanged_text">Texto sin cambios</string>
     <string name="feedback_output_label">Texto de salida</string>
     <string name="feedback_no_parameters">No se encontraron parámetros en la dirección original.</string>
     <string name="feedback_output_empty">La salida está vacía. Introduce texto o edita la dirección original.</string>
     <string name="feedback_source_unsupported_short">Original no compatible</string>
     <string name="feedback_output_unsupported_short">Salida no compatible</string>
+    <string name="cleaning_empty_output_hint">Editar texto</string>
     <string name="feedback_edit_output">Editar texto de salida</string>
+    <string name="cleaning_empty_edit_warning">Los cambios pueden no coincidir con los parámetros elegidos.</string>
 </resources>

@@ -19,7 +19,7 @@ public final class CleaningTipLayout extends ViewGroup {
         bubble.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));int stack=size+gap+bubble.getMeasuredHeight();
         // Keep an adequately wide reading column as text grows; the approved phone200 composition is stacked.
         stacked=stack<side || width-size-gap<dp(180)*getResources().getConfiguration().fontScale;
-        int background=stacked?R.drawable.e_clean_tip_up:R.drawable.recovery_speech;
+        int background=stacked?R.drawable.e_clean_tip_up:R.drawable.e_clean_tip_side;
         if(!Integer.valueOf(background).equals(bubble.getTag(R.id.clean_tip_background))) {bubble.setBackgroundResource(background);bubble.setTag(R.id.clean_tip_background,background);}
         bubble.measure(MeasureSpec.makeMeasureSpec(stacked?width:Math.max(0,width-size-gap),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
         int height=stacked?size+gap+bubble.getMeasuredHeight():Math.max(size,bubble.getMeasuredHeight());

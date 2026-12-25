@@ -22,6 +22,7 @@ public final class FileLimitEditor {
     private final EditText input;
     private final TextView feedback;
     private final TextView validation;
+    private final android.content.res.ColorStateList normalTint;
 
     public FileLimitEditor(AppearanceActivity activity, AlertDialog.Builder builder, String text) {
         final var ui=new SettingsSurfaces(activity);
@@ -31,6 +32,7 @@ public final class FileLimitEditor {
         body.setPadding(0,ui.dp(4),0,ui.dp(4));
         input=new EditText(activity);
         input.setId(R.id.live_limit_value);
+        normalTint=input.getBackgroundTintList();
         input.setSingleLine(true);
         input.setMinHeight(Math.round(48*density));
         // Hint only. DigitsKeyListener would silently turn a paste like "1x2" into "12".
@@ -64,7 +66,10 @@ public final class FileLimitEditor {
         input.addTextChangedListener(new android.text.TextWatcher(){
             @Override public void beforeTextChanged(CharSequence s,int start,int count,int after){}
             @Override public void onTextChanged(CharSequence s,int start,int before,int count){
-                validation.setVisibility(View.GONE);
+                if(validation.getVisibility()==View.VISIBLE){
+                    validation.setVisibility(View.GONE);
+                    input.setBackgroundTintList(normalTint);
+                }
             }
             @Override public void afterTextChanged(android.text.Editable s){}
         });
@@ -138,6 +143,7 @@ public final class FileLimitEditor {
             return mib;
         }catch(IllegalArgumentException invalid){
             validation.setVisibility(View.VISIBLE);
+            input.setBackgroundTintList(validation.getTextColors());
             input.requestFocus();
             input.getContext().getSystemService(android.view.inputmethod.InputMethodManager.class)
                     .hideSoftInputFromWindow(input.getWindowToken(),0);

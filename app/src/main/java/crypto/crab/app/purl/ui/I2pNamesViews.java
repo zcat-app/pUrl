@@ -137,11 +137,15 @@ final class I2pNamesViews {
             int background = switch (role) {
                 case LIMIT -> stacked ? R.drawable.e_bg_bubble_limit_top : R.drawable.e_bg_bubble_limit;
                 case ERROR -> stacked ? R.drawable.e_i2p_bubble_error_top : R.drawable.e_bg_bubble_stop;
-                default -> stacked ? R.drawable.e_i2p_bubble_tip_top : R.drawable.e_bg_bubble_tip;
+                case DONE -> stacked ? R.drawable.e_i2p_bubble_tip_top : R.drawable.e_bg_bubble_tip;
+                case TIP, INFO -> stacked ? R.drawable.e_speech_tip_top : R.drawable.e_speech_tip;
             };
             portrait.setImageResource(image);
             bubble.setBackgroundResource(background);
-            caption.setTextColor(context.getColor(role == ZorroRole.ERROR ? R.color.e_label_stop : R.color.e_label_tip));
+            boolean guidance = role == ZorroRole.TIP || role == ZorroRole.INFO;
+            body.setTextColor(context.getColor(guidance ? R.color.e_speech_neutral_ink : R.color.e_on_bubble));
+            caption.setTextColor(context.getColor(guidance ? R.color.e_speech_neutral_ink
+                    : role == ZorroRole.ERROR ? R.color.e_label_stop : R.color.e_label_tip));
             caption.setCompoundDrawablesRelativeWithIntrinsicBounds(role.glyph, 0, 0, 0);
             caption.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(caption.getCurrentTextColor()));
             caption.setText(role.caption);

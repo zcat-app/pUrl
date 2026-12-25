@@ -16,9 +16,16 @@
           android:layout_width="match_parent" android:layout_height="wrap_content"
           android:layout_marginTop="4dp" android:layout_marginBottom="6dp" />
       <EditText android:id="@+id/nym_exit_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginTop="4dp" android:padding="14dp" android:inputType="text|textNoSuggestions" android:importantForAutofill="no" android:imeOptions="actionSearch" android:maxLines="1" android:ellipsize="end" android:hint="@string/nym_exit_search_hint" android:background="@drawable/b_bg_round16_outline" android:drawableStart="@drawable/b_ic_search" android:drawablePadding="12dp" android:drawableTint="@color/b_on_surface_variant" android:textColor="@color/b_on_bg" android:textSize="16sp" android:textColorHint="@color/b_on_surface_variant" />
-      <TextView style="@style/B.Text.Secondary" android:id="@+id/nym_picker_notice"
+      <LinearLayout android:id="@+id/nym_picker_notice_row" android:orientation="horizontal"
           android:layout_width="match_parent" android:layout_height="wrap_content"
-          android:layout_marginTop="8dp" android:accessibilityLiveRegion="polite" android:visibility="gone" />
+          android:layout_marginTop="8dp" android:baselineAligned="false" android:visibility="gone">
+        <ImageView android:id="@+id/nym_entry_failure_icon" android:src="@drawable/b_ic_error"
+            app:tint="@color/b_on_error_container" android:importantForAccessibility="no" android:visibility="gone"
+            android:layout_width="@dimen/notice_glyph" android:layout_height="@dimen/notice_glyph" android:layout_marginEnd="8dp" />
+        <TextView style="@style/B.Text.Secondary" android:id="@+id/nym_picker_notice"
+            android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite" android:visibility="gone" />
+      </LinearLayout>
       <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
           android:layout_weight="1" android:layout_marginTop="12dp">
         <com.google.android.material.card.MaterialCardView style="@style/B.Card"

@@ -418,7 +418,7 @@
     <string name="redirect_cookies_used">Při přesměrování byly použity soubory cookie nastavené tímto webem.</string>
     <string name="web_request_error">Chyba při zpracování HTTP požadavku</string>
     <string name="web_redirect_unsupported">pURL nemůže toto přesměrování správně zobrazit. Odpověď byla zablokována bez automatického opakování požadavku.</string>
-    <string name="web_request_body_unavailable">Požadavek byl zablokován, protože jeho obsah nebylo možné spolehlivě zachytit.</string>
+    <string name="web_request_body_unavailable">Požadavek byl zablokován.\nJeho obsah nebylo možné spolehlivě zachytit.</string>
     <string name="native_forms_enable">Povolit formuláře</string>
     <string name="native_forms_disable">Zakázat formuláře</string>
     <string name="native_forms_retry">Zkusit znovu</string>
@@ -529,7 +529,7 @@
     <string name="cleaning_reason_manual_keep">Ponecháno na základě vaší výslovné volby.</string>
     <string name="cleaning_reason_manual_drop">Odstraněno na základě vaší výslovné volby.</string>
     <string name="cleaning_dismiss_output_warning">Skrýt upozornění na upravený odkaz</string>
-    <string name="cleaning_direct_output_warning">Upravená URL byla přímo změněna. Volby parametrů původní URL již nemusí popisovat tento výstup.</string>
+    <string name="cleaning_direct_output_warning">Výstup jste upravili. Nemusí odpovídat zvoleným parametrům.</string>
     <string name="cleaning_undo_interrupted">Starší historie změn byla vymazána, protože úplný předchozí stav překročil limit velikosti. Další změny mohou zahájit novou historii.</string>
     <string name="archive_import_again">Importujte archiv znovu.</string>
     <string name="archive_local_display">Zobrazit místní snímek</string>

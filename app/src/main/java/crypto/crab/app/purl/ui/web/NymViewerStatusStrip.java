@@ -68,7 +68,7 @@ final class NymViewerStatusStrip {
         final TextView originalReason = root.findViewById(R.id.viewer_route_reason);
         ((ViewGroup) originalReason.getParent()).removeView(originalReason);
         if (zorro) {
-            routeNotice = LayoutInflater.from(context).inflate(R.layout.e_nym_mixnet_guidance, noticeColumn, false);
+            routeNotice = LayoutInflater.from(context).inflate(R.layout.e_nym_route_refusal, noticeColumn, false);
             routeReason = routeNotice.findViewById(R.id.nym_mixnet_explanation);
             routeReason.setId(R.id.viewer_route_reason);
         } else {

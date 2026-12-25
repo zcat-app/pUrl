@@ -88,7 +88,7 @@ public class ViewerNetworkDisplayDeviceTest {
     private final ConcurrentLinkedQueue<String> requestReceipts = new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<okhttp3.Request> observedRequests = new ConcurrentLinkedQueue<>();
     private volatile int responseCode = 200;
-    private volatile boolean requestFails;
+    private volatile boolean requestFails, lookupFails;
     private volatile PageGate pageGate;
     private static final String DEFAULT_PAGE = "<!doctype html><title>network-display</title>"
             + "<link rel='icon' href='data:,'><p>Owned response</p>";
@@ -118,6 +118,8 @@ public class ViewerNetworkDisplayDeviceTest {
                         Thread.currentThread().interrupt(); throw new java.io.IOException("Owned page gate interrupted", interrupted);
                     }
                 }
+                if (lookupFails && URL.equals(chain.request().url().toString()))
+                    throw new java.net.UnknownHostException("Synthetic main lookup failure");
                 if (requestFails) throw new javax.net.ssl.SSLHandshakeException("Synthetic main TLS refusal");
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                         .code(responseCode).message(responseCode == 200 ? "OK" : "Synthetic failure")
@@ -1311,6 +1313,548 @@ public class ViewerNetworkDisplayDeviceTest {
         }
     }
 
+    @Test public void unadmittedOnionQuestionAndBlockedDockRemainReadable() throws Exception {
+        final String destination = "http://pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion/one";
+        final var pending = WebActivity.class.getDeclaredField("onionOverrideDialog");
+        final var admitted = WebActivity.class.getDeclaredField("entryAdmitted");
+        final var failure = WebActivity.class.getDeclaredMethod("showCaptureFailure", boolean.class);
+        pending.setAccessible(true);
+        admitted.setAccessible(true);
+        failure.setAccessible(true);
+        final var intent = new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, destination);
+        try (var scenario = ActivityScenario.<WebActivity>launch(intent);
+             var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, activity -> {
+                try {
+                    return activity.hasRendererForTests()
+                            && pending.get(activity) instanceof androidx.appcompat.app.AlertDialog dialog
+                            && dialog.isShowing() && dialog.findViewById(R.id.onion_question).isLaidOut();
+                } catch (IllegalAccessException error) { throw new AssertionError(error); }
+            }, "onion confirmation layout");
+            BoundedActivityAction.onActivity(scenario, activity -> {
+                try {
+                    final var dialog = (androidx.appcompat.app.AlertDialog) pending.get(activity);
+                    assertFalse(admitted.getBoolean(activity));
+                    assertNull(crypto.crab.app.purl.OnionDisclosure.problem(activity, dialog, destination, true));
+                    final var config = activity.getResources().getConfiguration();
+                    if (config.screenWidthDp >= 410 && config.screenHeightDp >= 820 && config.fontScale == 2f
+                            && config.getLocales().get(0).getLanguage().equals("en")) {
+                        final View question = dialog.findViewById(R.id.onion_question);
+                        final View warning = dialog.findViewById(R.id.consent_warning);
+                        assertTrue("Full selectable destination", fullyVisible(activity, dialog.findViewById(R.id.onion_destination_url)));
+                        assertTrue("Full route question", fullyVisible(activity, question));
+                        final boolean zorro = activity.presentation().skin() == Appearance.Skin.ZORRO;
+                        if (zorro) {
+                            assertNull(warning);
+                            final TextView note = dialog.findViewById(R.id.onion_note);
+                            assertEquals(activity.getString(R.string.tor_network_privacy_limits), note.getText().toString());
+                            assertTrue("DNS immediately follows the question", screenBounds(note).top >= screenBounds(question).bottom
+                                    && screenBounds(note).top - screenBounds(question).bottom <= Math.ceil(12 * config.densityDpi / 160f));
+                            assertTrue("Scope precedes title", screenBounds(dialog.findViewById(R.id.consent_choice_label)).bottom
+                                    <= screenBounds(dialog.findViewById(R.id.alertTitle)).top);
+                            assertTrue("Start of DNS risk visible", note.getLocalVisibleRect(new Rect()));
+                        } else {
+                            assertTrue("Full DNS warning", fullyVisible(activity, warning));
+                            assertTrue("Question clears the fade", screenBounds(question).bottom
+                                    + Math.round(32 * activity.getResources().getDisplayMetrics().density) <= screenBounds(warning).top);
+                            assertTrue("Clear icon above title", screenBounds(dialog.findViewById(android.R.id.icon)).bottom
+                                    <= screenBounds(dialog.findViewById(R.id.alertTitle)).top);
+                        }
+                        for (int id : new int[]{R.id.action_reload_label, R.id.add_address_label, R.id.advanced_label,
+                                R.id.viewer_network_details_toggle_label}) {
+                            final TextView caption = activity.findViewById(id);
+                            assertTrue("Dock caption visible under consent", caption.isShown());
+                            assertEquals("Unsplit before any failure", 1, caption.getLineCount());
+                            assertTextFits(caption);
+                        }
+                    }
+                    // Exercise the blocked presentation without accepting, submitting or navigating.
+                    dialog.hide();
+                    failure.invoke(activity, false);
+                } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+            });
+            await(scenario, a -> {
+                final TextView label = a.findViewById(R.id.advanced_label);
+                return a.findViewById(R.id.request_body_failure_notice).isShown() && !label.isLayoutRequested()
+                        && (!label.isShown() || label.getLineCount() == 1);
+            }, "blocked notice and unsplit Debugging caption");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                final TextView label = a.findViewById(R.id.advanced_label);
+                assertEquals(a.getString(R.string.debugger_heading), label.getText().toString());
+                if (label.isShown()) assertTextFits(label);
+                assertTrue(a.findViewById(R.id.advanced).getContentDescription().toString().startsWith(label.getText().toString()));
+                try { assertFalse(admitted.getBoolean(a)); }
+                catch (IllegalAccessException error) { throw new AssertionError(error); }
+            });
+            assertEquals(0, requests.get());
+        }
+    }
+
+    @Test public void offlineMainLookupKeepsOneNativeRemedyUntilExplicitLoad() throws Exception {
+        checkOfflineMainLookup(null, false);
+    }
+
+    @Test public void offlineZorroNightLoadKeepsWindowPaletteAfterWebViewStartup() throws Exception {
+        checkOfflineAppearance(Appearance.Skin.ZORRO, Appearance.Mode.DARK);
+    }
+
+    @Test public void offlineZorroParchmentKeepsFailureCueAfterStatusScroll() throws Exception {
+        checkOfflineAppearance(Appearance.Skin.ZORRO, Appearance.Mode.LIGHT);
+    }
+
+    @Test public void offlineClearDarkLoadKeepsWindowPaletteAfterWebViewStartup() throws Exception {
+        checkOfflineAppearance(Appearance.Skin.CLEAR, Appearance.Mode.DARK);
+    }
+
+    @Test public void offlineRecoveryAllowsLaterDirectLookupFailureCardWithoutReplay() throws Exception {
+        lookupFails = true;
+        final var gate = new PageGate();
+        pageGate = gate;
+        try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> gate.entered.getCount() == 0, "Held main request");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                publishVpnResult(a, VpnObservation.Result.NO_DEFAULT_NETWORK);
+                triggerDirectLookupFailed(a);
+            });
+            releasePageGate();
+            await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) != null
+                    && a.findViewById(R.id.web_dns_failure_message).isShown()
+                    && text(a, R.id.web_dns_failure_message).equals(a.getString(R.string.web_dns_offline))
+                    && a.findViewById(R.id.tor_load_page).getWidth() > 0,
+                    "Offline Direct visit shows offline remedy even when DirectDnsVisit recorded lookup failure");
+            BoundedActivityAction.onActivity(scenario, a -> publishVpnResult(a, VpnObservation.Result.NO_VPN_REPORTED));
+            lookupFails = false;
+            click(scenario, R.id.tor_load_page);
+            await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) == null
+                    && a.findViewById(R.id.activity_web_view).isShown()
+                    && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                    "Explicit Load succeeds and retires offline notice");
+            final int afterRecovery = requests.get();
+            assertEquals(2, observedRequests.stream().filter(r -> URL.equals(r.url().toString())).count());
+            // A later subresource or native socket lookup failure on the same visit must still surface the DNS card.
+            BoundedActivityAction.onActivity(scenario, this::triggerDirectLookupFailed);
+            await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) != null
+                    && a.findViewById(R.id.web_dns_failure_message).isShown()
+                    && text(a, R.id.web_dns_failure_message).equals(a.getString(R.string.web_dns_lookup_failed))
+                    && a.findViewById(R.id.web_dns_failure_action).isShown()
+                    && a.findViewById(R.id.web_dns_failure_action).isClickable(),
+                    "Post-recovery Direct lookup failure re-displays DNS correction card");
+            assertEquals("Re-displaying lookup card sends no implicit replay", afterRecovery, requests.get());
+        } finally { releasePageGate(); }
+    }
+
+    private void triggerDirectLookupFailed(WebActivity activity) {
+        try {
+            final Object visit = field(activity, "directVisit");
+            assertNotNull("Direct visit exists", visit);
+            final var method = DirectDnsVisit.class.getDeclaredMethod("lookupFailed");
+            method.setAccessible(true);
+            method.invoke(visit);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
+        }
+    }
+
+    @Test public void realDirectResolverCallbackRecoversFromOfflineAndSurfacesLaterSubresourceFailure() throws Exception {
+        final var cert = new okhttp3.tls.HeldCertificate.Builder()
+                .commonName("purl.invalid")
+                .addSubjectAlternativeName("purl.invalid")
+                .build();
+        final var serverTls = new okhttp3.tls.HandshakeCertificates.Builder().heldCertificate(cert).build();
+        final var clientTls = new okhttp3.tls.HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate()).build();
+        final var failMainDns = new java.util.concurrent.atomic.AtomicBoolean(true);
+        final var dnsEntered = new CountDownLatch(1);
+        final var dnsRelease = new CountDownLatch(1);
+        final var dnsQueries = new ConcurrentLinkedQueue<String>();
+        final var servedMain = new AtomicInteger();
+        final var savedClient = (OkHttpClient) directField.get(null);
+        try (var server = (javax.net.ssl.SSLServerSocket) serverTls.sslContext()
+                .getServerSocketFactory().createServerSocket(0, 8, java.net.InetAddress.getByAddress(new byte[]{127, 0, 0, 1}))) {
+            server.setSoTimeout(10_000);
+            final int port = server.getLocalPort();
+            final String pageUrl = "https://purl.invalid:" + port + "/page";
+            final String subUrl = "https://sub.purl.invalid:" + port + "/style.css";
+            final String html = "<!doctype html><title>real-dns</title><link rel='icon' href='data:,'>"
+                    + "<link rel='stylesheet' href='" + subUrl + "'><p>Recovered</p>";
+            final var serverThread = new Thread(() -> {
+                while (!server.isClosed()) {
+                    try (var socket = server.accept()) {
+                        socket.setSoTimeout(5000);
+                        final var in = new java.io.BufferedReader(new java.io.InputStreamReader(
+                                socket.getInputStream(), java.nio.charset.StandardCharsets.US_ASCII));
+                        final String requestLine = in.readLine();
+                        if (requestLine == null) continue;
+                        while (true) {
+                            final String header = in.readLine();
+                            if (header == null || header.isEmpty()) break;
+                        }
+                        if (requestLine.startsWith("GET /page ")) servedMain.incrementAndGet();
+                        final byte[] body = html.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                        final String response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\n"
+                                + "Cache-Control: no-store\r\nContent-Length: " + body.length
+                                + "\r\nConnection: close\r\n\r\n";
+                        final var out = socket.getOutputStream();
+                        out.write(response.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                        out.write(body);
+                        out.flush();
+                    } catch (java.io.IOException ignored) {
+                        if (server.isClosed()) break;
+                    }
+                }
+            }, "real-direct-dns-loopback");
+            serverThread.setDaemon(true);
+            serverThread.start();
+
+            // Replace TorUtils.httpClientNoTor with a real OkHttpClient (no short-circuit interceptor)
+            // so OkHttp drives DirectDnsVisit.client(lease)'s production .dns(...) wrapper directly.
+            final var realDnsClient = new OkHttpClient.Builder()
+                    .sslSocketFactory(clientTls.sslSocketFactory(), clientTls.trustManager())
+                    .dns(host -> {
+                        dnsQueries.add(host);
+                        if ("purl.invalid".equals(host) && failMainDns.get()) {
+                            dnsEntered.countDown();
+                            try { dnsRelease.await(10, TimeUnit.SECONDS); }
+                            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+                            throw new java.net.UnknownHostException("Offline resolver failure for " + host);
+                        }
+                        if ("sub.purl.invalid".equals(host)) {
+                            throw new java.net.UnknownHostException("Subresource resolver failure for " + host);
+                        }
+                        if ("purl.invalid".equals(host)) {
+                            return java.util.List.of(java.net.InetAddress.getByAddress(new byte[]{127, 0, 0, 1}));
+                        }
+                        throw new java.net.UnknownHostException("Unexpected host " + host);
+                    })
+                    .build();
+            directField.set(null, realDnsClient);
+            SharedPreferencesUtils.setAppUseTor(context, false);
+            final var capturedClient = new AtomicReference<OkHttpClient>();
+            final var capturedVisit = new AtomicReference<DirectDnsVisit>();
+            final var providerBefore = new AtomicReference<String>();
+            try (final var scenario = ActivityScenario.<WebActivity>launch(
+                    new Intent(context, WebActivity.class).putExtra(WebActivity.URL_TO_LOAD_IN_WEBVIEW, pageUrl));
+                 final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                assertTrue("Main navigation entered real DirectDnsVisit DNS callback",
+                        dnsEntered.await(10, TimeUnit.SECONDS));
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    publishVpnResult(a, VpnObservation.Result.NO_DEFAULT_NETWORK);
+                    providerBefore.set(a.directDnsDescription());
+                    final Object rendererObj = field(a, "renderer");
+                    assertNotNull(rendererObj);
+                    try {
+                        final var dcField = rendererObj.getClass().getDeclaredField("directClient");
+                        dcField.setAccessible(true);
+                        capturedClient.set((OkHttpClient) dcField.get(rendererObj));
+                    } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                    capturedVisit.set((DirectDnsVisit) field(a, "directVisit"));
+                });
+                dnsRelease.countDown();
+                await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) != null
+                        && a.findViewById(R.id.web_dns_failure_message).isShown()
+                        && text(a, R.id.web_dns_failure_message).equals(a.getString(R.string.web_dns_offline))
+                        && a.findViewById(R.id.tor_load_page).isShown(),
+                        "Real resolver failure while offline shows offline remedy");
+                assertEquals(0, servedMain.get());
+
+                // Reconnect and tap explicit Load: main page succeeds, then real WebView subresource
+                // request hits DirectDnsVisit's production DNS callback and surfaces lookup failure card.
+                BoundedActivityAction.onActivity(scenario, a -> publishVpnResult(a, VpnObservation.Result.NO_VPN_REPORTED));
+                failMainDns.set(false);
+                click(scenario, R.id.tor_load_page);
+                await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) != null
+                        && a.findViewById(R.id.web_dns_failure_message).isShown()
+                        && text(a, R.id.web_dns_failure_message).equals(a.getString(R.string.web_dns_lookup_failed))
+                        && a.findViewById(R.id.web_dns_failure_action).isShown()
+                        && a.findViewById(R.id.web_dns_failure_action).isClickable()
+                        && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                        "Post-recovery subresource lookup failure via real DirectDnsVisit callback surfaces DNS card");
+                BoundedActivityAction.onActivity(scenario, a ->
+                        assertEquals("Provider unchanged across recovery", providerBefore.get(), a.directDnsDescription()));
+                assertEquals("Main page served once without replay", 1, servedMain.get());
+                assertTrue("Real DNS observed both main and subresource hosts",
+                        dnsQueries.contains("purl.invalid") && dnsQueries.contains("sub.purl.invalid"));
+            }
+            // Stale-callback rejection: after Activity finishes and lease retires, a DNS failure on
+            // the retired client's wrapper must NOT record failure on DirectDnsVisit.
+            awaitIdle();
+            final DirectDnsVisit visit = capturedVisit.get();
+            assertNotNull(visit);
+            visit.clearLookupFailure();
+            assertThrows(java.net.UnknownHostException.class,
+                    () -> capturedClient.get().dns().lookup("sub.purl.invalid"));
+            final var failField = DirectDnsVisit.class.getDeclaredField("failure");
+            failField.setAccessible(true);
+            assertEquals("Stale retired lease callback must not set DirectDnsVisit.failure",
+                    0, ((AtomicInteger) failField.get(visit)).get());
+        } finally {
+            dnsRelease.countDown();
+            directField.set(null, savedClient);
+        }
+    }
+
+    @Test public void productionDirectBrokerSurfacesPostRecoveryNativeLookupFailureAndRejectsRetired() throws Exception {
+        SharedPreferencesUtils.setAppUseTor(context, false);
+        try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                    "Initial Direct visit loaded");
+            final var visitRef = new AtomicReference<DirectDnsVisit>();
+            BoundedActivityAction.onActivity(scenario, a -> {
+                visitRef.set((DirectDnsVisit) field(a, "directVisit"));
+                assertNotNull("Direct visit present", visitRef.get());
+                assertNull("No lookup failure card initially", a.findViewById(R.id.web_dns_failure_message));
+            });
+
+            // 1. Drive a real SOCKS5 native lookup failure through production DirectDnsVisit.broker() while active.
+            final var current = new java.util.concurrent.atomic.AtomicBoolean(true);
+            try (var broker = visitRef.get().broker(current::get, () -> {})) {
+                assertThrows(java.io.IOException.class, () -> {
+                    try (var socket = new java.net.Socket(new Proxy(Proxy.Type.SOCKS, broker.endpoint()))) {
+                        socket.connect(InetSocketAddress.createUnresolved("native-fail.invalid", 443), 4000);
+                    }
+                });
+            }
+            await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) != null
+                    && a.findViewById(R.id.web_dns_failure_message).isShown()
+                    && text(a, R.id.web_dns_failure_message).equals(a.getString(R.string.web_dns_lookup_failed))
+                    && a.findViewById(R.id.web_dns_failure_action).isClickable(),
+                    "Active production DirectDnsVisit.broker() lookup failure displays DNS correction card");
+
+            // 2. Clear failure (simulating post-recovery reset), admit a current broker lookup,
+            // let NativeRouteConnector.direct() execute and throw UnknownHostException, then retire
+            // ownership at DirectDnsVisit's catch guard (DirectDnsVisit.java:82) before failure
+            // publication so removing that guard would fail both retiredAtCatchGuard and failure==0.
+            BoundedActivityAction.onActivity(scenario, WebActivity::clearLookupFailure);
+            await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) == null,
+                    "Lookup failure card retired by clearLookupFailure()");
+            final var lookupStarted = new java.util.concurrent.atomic.AtomicBoolean();
+            final var retiredAtCatchGuard = new java.util.concurrent.atomic.AtomicBoolean();
+            final java.util.function.BooleanSupplier retireAtDirectCatchGuard = () -> {
+                if (retiredAtCatchGuard.get()) return false;
+                boolean inDirectVisit = false;
+                boolean inConnector = false;
+                for (var frame : Thread.currentThread().getStackTrace()) {
+                    final String cls = frame.getClassName();
+                    if (DirectDnsVisit.class.getName().equals(cls)) inDirectVisit = true;
+                    if (NativeRouteConnector.class.getName().equals(cls)) inConnector = true;
+                }
+                if (inConnector) {
+                    lookupStarted.set(true);
+                    return true;
+                }
+                if (inDirectVisit) {
+                    retiredAtCatchGuard.set(true);
+                    return false;
+                }
+                return true;
+            };
+            try (var retiredBroker = visitRef.get().broker(retireAtDirectCatchGuard, () -> {})) {
+                assertThrows(java.io.IOException.class, () -> {
+                    try (var socket = new java.net.Socket(new Proxy(Proxy.Type.SOCKS, retiredBroker.endpoint()))) {
+                        socket.connect(InetSocketAddress.createUnresolved("retired-fail.invalid", 443), 4000);
+                    }
+                });
+            }
+            assertTrue("Broker admitted request and entered NativeRouteConnector.direct() lookup",
+                    lookupStarted.get());
+            assertTrue("DirectDnsVisit catch guard (owner.isCurrent()) was actually invoked and retired",
+                    retiredAtCatchGuard.get());
+            final var failField = DirectDnsVisit.class.getDeclaredField("failure");
+            failField.setAccessible(true);
+            assertEquals("Retired broker ownership must not record lookup failure",
+                    0, ((AtomicInteger) failField.get(visitRef.get())).get());
+            BoundedActivityAction.onActivity(scenario, a ->
+                    assertNull("Retired broker failure must not resurrect DNS card",
+                            a.findViewById(R.id.web_dns_failure_message)));
+
+            // 3. Re-enable active ownership after recovery and confirm a subsequent native broker lookup
+            // failure surfaces the DNS correction card again via production broker wiring.
+            current.set(true);
+            try (var recoveredBroker = visitRef.get().broker(current::get, () -> {})) {
+                assertThrows(java.io.IOException.class, () -> {
+                    try (var socket = new java.net.Socket(new Proxy(Proxy.Type.SOCKS, recoveredBroker.endpoint()))) {
+                        socket.connect(InetSocketAddress.createUnresolved("post-recovery-fail.invalid", 443), 4000);
+                    }
+                });
+            }
+            await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) != null
+                    && a.findViewById(R.id.web_dns_failure_message).isShown()
+                    && text(a, R.id.web_dns_failure_message).equals(a.getString(R.string.web_dns_lookup_failed)),
+                    "Post-recovery production DirectDnsVisit.broker() lookup failure re-displays DNS card");
+        }
+    }
+
+    @Test public void pausedDebuggerReloadCancelsStaleWorkAndExplicitLoadRecovers() throws Exception {
+        final Appearance original = SharedPreferencesUtils.getAppearance(context);
+        try {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context,
+                    current -> current.select(Appearance.Skin.CLEAR).mode(Appearance.Mode.LIGHT)));
+            try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                await(scenario, a -> text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded))
+                        && a.findViewById(R.id.advanced).isShown(), "Initial Direct page loaded");
+                final int initialRequests = requests.get();
+                // Open Debugger, enable pausing, and trigger dock Reload -> request pauses in debugger.
+                click(scenario, R.id.advanced);
+                await(scenario, a -> a.findViewById(R.id.enable_debug_switch).isShown(), "Debugger opened");
+                BoundedActivityAction.onActivity(scenario, a ->
+                        a.<androidx.appcompat.widget.SwitchCompat>findViewById(R.id.enable_debug_switch).setChecked(true));
+                click(scenario, R.id.action_reload);
+                await(scenario, a -> ((RequestDebugger) field(a, "debugger")).pendingCount() > 0
+                        && a.findViewById(R.id.action_step).isEnabled()
+                        && a.findViewById(R.id.action_drop).isEnabled()
+                        && a.findViewById(R.id.action_run).isEnabled()
+                        && a.findViewById(R.id.action_reload).isEnabled(),
+                        "Reload paused in debugger with STEP/DROP/RUN/RELOAD enabled");
+                assertEquals("Paused request has not reached network yet", initialRequests, requests.get());
+
+                // Pinned Clear action_reload_command delegates to actionReload, cancels paused work, and starts a fresh paused load.
+                BoundedActivityAction.onActivity(scenario, a -> {
+                    final View reloadCmd = a.findViewById(R.id.action_reload_command);
+                    assertNotNull("Clear pinned reload command present", reloadCmd);
+                    assertTrue(reloadCmd.isEnabled());
+                    assertTrue(reloadCmd.performClick());
+                });
+                await(scenario, a -> {
+                    if (((RequestDebugger) field(a, "debugger")).pendingCount() <= 0) return false;
+                    @SuppressWarnings("unchecked")
+                    final var items = (java.util.List<WebConsoleItem>) field(a, "consoleLogPreviewItems");
+                    for (var item : items) {
+                        if (item.message != null && item.message.contains("paused work cancelled")) return true;
+                    }
+                    return false;
+                }, "Pinned Reload cancelled prior paused work and paused the fresh request");
+                assertEquals("Cancelled paused work sent no network request", initialRequests, requests.get());
+
+                // Disable debugging (releases paused request) and then tap dock Reload for a fresh explicit load.
+                BoundedActivityAction.onActivity(scenario, a ->
+                        a.<androidx.appcompat.widget.SwitchCompat>findViewById(R.id.enable_debug_switch).setChecked(false));
+                await(scenario, a -> ((RequestDebugger) field(a, "debugger")).pendingCount() == 0
+                        && requests.get() == initialRequests + 1,
+                        "Disabling debugger released the fresh paused request cleanly");
+                click(scenario, R.id.action_reload);
+                await(scenario, a -> ((RequestDebugger) field(a, "debugger")).pendingCount() == 0
+                        && requests.get() == initialRequests + 2
+                        && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                        "Dock Reload completed explicit Load cleanly");
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, current -> original));
+        }
+    }
+
+    private void checkOfflineAppearance(Appearance.Skin skin, Appearance.Mode mode) throws Exception {
+        final Appearance original = SharedPreferencesUtils.getAppearance(context);
+        try {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context,
+                    current -> current.select(skin).mode(mode)));
+            checkOfflineMainLookup(skin, mode == Appearance.Mode.DARK);
+        } finally {
+            SharedPreferencesUtils.updateAppearance(context, current -> original);
+        }
+    }
+
+    private void checkOfflineMainLookup(Appearance.Skin expectedSkin, boolean dark) throws Exception {
+        lookupFails = true;
+        final var gate = new PageGate();
+        pageGate = gate;
+        try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+            await(scenario, a -> gate.entered.getCount() == 0, "Held main request");
+            BoundedActivityAction.onActivity(scenario, a -> publishVpnResult(a, VpnObservation.Result.NO_DEFAULT_NETWORK));
+            releasePageGate();
+            await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) != null
+                    && a.findViewById(R.id.web_dns_failure_message).isShown()
+                    && text(a, R.id.web_dns_failure_message).equals(a.getString(R.string.web_dns_offline))
+                    && !a.findViewById(R.id.viewer_page_pane).isShown()
+                    && a.findViewById(R.id.tor_load_page).getWidth() > 0
+                    && a.<WebView>findViewById(R.id.activity_web_view).getProgress() == 100, "Native offline explanation");
+            BoundedActivityAction.onActivity(scenario, a -> {
+                publishVpnResult(a, VpnObservation.Result.NO_VPN_REPORTED);
+                assertEquals(a.getString(R.string.web_dns_offline), text(a, R.id.web_dns_failure_message));
+                final TextView change = a.findViewById(R.id.web_dns_failure_action);
+                assertTrue(change.isShown() && change.isFocusable() && change.isClickable());
+                assertTrue(change.getMinimumHeight() >= Math.round(48 * a.getResources().getDisplayMetrics().density));
+                assertTrue((change.getPaintFlags() & android.graphics.Paint.UNDERLINE_TEXT_FLAG) != 0);
+                assertFalse(a.findViewById(R.id.status).isShown());
+                final ViewerWordButton load = a.findViewById(R.id.tor_load_page);
+                assertTrue(load.isShown() && load.isEnabled());
+                if (expectedSkin != null) {
+                    assertEquals(expectedSkin, a.presentation().skin());
+                    final boolean zorro = expectedSkin == Appearance.Skin.ZORRO;
+                    assertEquals(dark, a.presentation().dark());
+                    final var palette = a.presentationPalette();
+                    final int fill = palette.getColor(zorro ? R.color.e_primary : R.color.b_primary);
+                    final int ink = palette.getColor(zorro ? R.color.e_on_primary : R.color.b_on_primary);
+                    assertEquals(palette.getColor(zorro ? R.color.e_primary_text : R.color.b_on_error_container), change.getCurrentTextColor());
+                    assertTrue(androidx.core.graphics.ColorUtils.calculateContrast(ink, fill) >= 4.5);
+                    assertTrue(a.findViewById(R.id.advanced).getContentDescription().toString()
+                            .contains(a.getString(R.string.debugger_heading)));
+                    if (a.getResources().getConfiguration().fontScale >= ViewerPresentation.LARGEST_TEXT)
+                        assertEquals(a.getString(R.string.debugger_heading), text(a, R.id.advanced_label));
+                    assertEquals(fill, load.getBackgroundTintList().getColorForState(load.getDrawableState(), 0));
+                    assertEquals(ink, load.getCurrentTextColor());
+                    assertEquals(ink, load.getIconTint().getColorForState(load.getDrawableState(), 0));
+                    final var pixels = Bitmap.createBitmap(load.getWidth(), load.getHeight(), Bitmap.Config.ARGB_8888);
+                    try {
+                        load.draw(new Canvas(pixels));
+                        assertEquals("Actual enabled button fill", fill, pixels.getPixel(load.getWidth() / 8, load.getHeight() / 2));
+                        int leftInk = 0, rightInk = 0;
+                        for (int y = load.getHeight() / 5; y < 4 * load.getHeight() / 5; y++)
+                            for (int x = load.getWidth() / 4; x < 3 * load.getWidth() / 4; x++)
+                                if (pixels.getPixel(x, y) == ink) {
+                                    if (x < load.getWidth() / 2) leftInk++;
+                                    else rightInk++;
+                                }
+                        assertTrue("Painted Load control has foreground across the glyph and label", leftInk > 5 && rightInk > 5);
+                    } finally { pixels.recycle(); }
+                }
+                assertTrue(a.findViewById(R.id.action_reload).isShown());
+                assertEquals(statusLabel(a, R.string.viewer_page_failed), text(a, R.id.viewer_page_summary));
+                assertFalse(a.findViewById(R.id.activity_web_view).isShown());
+            });
+            assertDirectStatus(scenario, R.id.viewer_strip_dns, R.string.viewer_dns_not_tested);
+            BoundedActivityAction.onActivity(scenario, this::assertOfflineCue);
+            assertDirectStatus(scenario, R.id.viewer_strip_webrtc, R.string.viewer_webrtc_not_tested);
+            BoundedActivityAction.onActivity(scenario, this::assertOfflineCue);
+            revealDirectStatus(scenario, R.id.private_viewer_route_status);
+            assertTlsRequestIdentities();
+            lookupFails = false;
+            click(scenario, R.id.tor_load_page);
+            await(scenario, a -> a.findViewById(R.id.web_dns_failure_message) == null
+                    && a.findViewById(R.id.activity_web_view).isShown()
+                    && text(a, R.id.viewer_page_summary).equals(statusLabel(a, R.string.viewer_page_loaded)),
+                    "Explicit Load restores the site pane");
+            assertEquals(2, observedRequests.stream().filter(r -> URL.equals(r.url().toString())).count());
+        } finally { releasePageGate(); }
+    }
+
+    private void assertOfflineCue(WebActivity activity) {
+        final TextView message = activity.findViewById(R.id.web_dns_failure_message);
+        assertTrue(message.isShown());
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, message.getAccessibilityLiveRegion());
+        assertEquals(activity.getString(R.string.web_dns_offline), message.getText().toString());
+        assertTrue(activity.findViewById(R.id.tor_load_page).isShown());
+        assertTrue(activity.findViewById(R.id.action_reload).isShown());
+        assertTrue(activity.findViewById(R.id.web_dns_failure_action).isClickable());
+        final var text = new android.text.SpannedString(message.getText());
+        final var glyphs = text.getSpans(0, text.length(), ViewerPresentation.RouteGlyphSpan.class);
+        final boolean zorro = activity.presentation().skin() == Appearance.Skin.ZORRO;
+        assertEquals(1, glyphs.length);
+        assertEquals(0, text.getSpanStart(glyphs[0]));
+        final var colors = text.getSpans(0, text.length(), android.text.style.ForegroundColorSpan.class);
+        assertEquals(1, colors.length);
+        assertEquals(0, text.getSpanStart(colors[0]));
+        assertTrue("The recovery instruction retains body ink", text.getSpanEnd(colors[0]) < text.length());
+        final var palette = activity.presentationPalette();
+        assertEquals(text.toString().indexOf('\n'), text.getSpanEnd(colors[0]));
+        assertEquals(palette.getColor(zorro ? R.color.e_danger_text : R.color.b_on_error_container), colors[0].getForegroundColor());
+        assertEquals(palette.getColor(zorro ? R.color.e_on_bubble : R.color.b_on_error_container), message.getCurrentTextColor());
+        final int fill = palette.getColor(zorro ? R.color.e_bubble_stop : R.color.b_error_container);
+        assertTrue(androidx.core.graphics.ColorUtils.calculateContrast(colors[0].getForegroundColor(), fill) >= 4.5);
+        final var card = (View) message.getParent();
+        assertTrue(card.getBackground() instanceof android.graphics.drawable.GradientDrawable);
+        final var background = (android.graphics.drawable.GradientDrawable) card.getBackground();
+        assertEquals(fill, zorro ? background.getColor().getDefaultColor() : card.getBackgroundTintList().getDefaultColor());
+    }
+
     @Test public void ownedTlsFailureStaysVisibleWhileDirectAdmissionRemainsHealthy() throws Exception {
         requestFails = true;
         try (final var scenario = launch(false); final var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
@@ -1319,6 +1863,7 @@ public class ViewerNetworkDisplayDeviceTest {
             BoundedActivityAction.onActivity(scenario, a -> {
                 assertEquals(statusLabel(a, R.string.viewer_route_direct), text(a, R.id.viewer_route_summary));
                 assertTrue(text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_tls_error)));
+                assertFalse("Only the native TLS reason is displayed", a.findViewById(R.id.viewer_page_pane).isShown());
                 assertFalse("Adapter refusal must not invent destination HTTP 502",
                         text(a, R.id.viewer_page_summary).contains(a.getString(R.string.viewer_page_http_error, 502)));
             });

@@ -234,7 +234,11 @@ public class ExtractSelectedContentDeviceTest {
                     assertEquals("selection", session.draft.selections().get(0).text());
                     assertTrue(library.findViewById(R.id.library_back).performClick());
                     final var confirmation = (AlertDialog) field(PrivateLibraryActivity.class, library, "confirmation");
-                    assertTrue(confirmation.getButton(DialogInterface.BUTTON_POSITIVE).performClick());
+                    assertEquals(library.getString(R.string.draft_keep_editing),
+                            confirmation.getButton(DialogInterface.BUTTON_POSITIVE).getText().toString());
+                    assertEquals(library.getString(R.string.library_delete_pending_short),
+                            confirmation.getButton(DialogInterface.BUTTON_NEGATIVE).getText().toString());
+                    assertTrue(confirmation.getButton(DialogInterface.BUTTON_NEGATIVE).performClick());
                 }, 5000);
                 await(() -> main(() -> !session.busy && session.state == PrivateLibrarySession.State.LIBRARY),
                         "Confirmed discard returned to Library without a Raw decision");

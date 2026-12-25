@@ -61,4 +61,9 @@
     <string name="live_receive_review_guidance">Проверьте режим получения, маршрут и серверы.</string>
     <string name="live_receive_next_label">Далее</string>
     <string name="live_received_send_guidance">Будет отправлен полученный файл.</string>
+    <string name="library_import_failed_title">Ошибка импорта</string>
+    <string name="library_action_cancelled_title">Действие отменено</string>
+    <string name="library_low_space_title">Недостаточно места</string>
+    <string name="library_check_content_title">Проверьте содержимое</string>
+    <string name="library_warning_position_spoken">Предупреждение %1$d из %2$d</string>
 </resources>

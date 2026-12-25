@@ -709,7 +709,10 @@ public abstract class AppearanceActivity extends AppCompatActivity {
                     + (boxes[i] - items.get(i).getPaint().measureText(names[i].toString())) / 2f;
             if (between < dp(MIN_LABEL_GAP_DP)) readable = false;
         }
-        if (readable) return;
+        if (readable) {
+            if (group instanceof ClearDestinationBar bar) bar.compactLargeIcons();
+            return;
+        }
         // B DESIGN "Known limits": cs/ru at large text show only the SELECTED item's label (state description kept). The other destinations are
         // named icons in compact 48dp+ cells, so the selected whole label fits one row. Where even that cannot (a 320dp screen at 200%), the bar's
         // side padding is given up first; the Flow then wraps rather than ever clipping, shrinking or dropping the label.

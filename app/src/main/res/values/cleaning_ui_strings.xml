@@ -29,10 +29,13 @@
   <string name="clean_i2p_required">I2P links require I2P.</string>
     <string name="feedback_source_invalid">Original is not a supported HTTP(S) address. Parameter choices describe only the original text.</string>
     <string name="feedback_output_invalid">Output is not a supported HTTP(S) address. Copy and Share still use this exact text.</string>
+    <string name="cleaning_unchanged_text">Unchanged text</string>
     <string name="feedback_output_label">Output text</string>
     <string name="feedback_no_parameters">No parameters found in the original address.</string>
     <string name="feedback_output_empty">Output is empty. Enter text or edit the original address.</string>
     <string name="feedback_source_unsupported_short">Original not supported</string>
     <string name="feedback_output_unsupported_short">Output not supported</string>
+    <string name="cleaning_empty_output_hint">Edit text</string>
     <string name="feedback_edit_output">Edit output text</string>
+    <string name="cleaning_empty_edit_warning">Edits may not match your parameter choices.</string>
 </resources>

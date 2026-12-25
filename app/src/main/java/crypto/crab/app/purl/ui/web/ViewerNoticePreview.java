@@ -14,9 +14,12 @@ import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.AppCompatTextView;
+import androidx.core.widget.TextViewCompat;
 import com.google.android.material.button.MaterialButton;
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.OperationFailure;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 
 /** A bounded lead for a live notice. Its existing views keep ownership of the message and actions. */
@@ -25,6 +28,7 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
     private final TextView message;
     private final boolean zorro;
     private final int title;
+    private final boolean failed;
     private final int[] actions;
     private final int originalImportance;
     private AlertDialog details;
@@ -46,6 +50,7 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
         this.message = message;
         this.zorro = zorro;
         this.title = title;
+        failed = source.getId() == R.id.request_body_failure_notice || message.getId() == R.id.web_dns_failure_message;
         this.actions = actions;
         originalImportance = source.getImportantForAccessibility();
         source.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -56,10 +61,21 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
         final int ink = getContext().getColor(warning ? zorro ? R.color.e_on_bubble : R.color.b_on_warn_container
                 : zorro ? R.color.e_ink : R.color.b_on_bg);
         setTextColor(ink);
-        setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(ink));
+        TextViewCompat.setCompoundDrawableTintList(this, android.content.res.ColorStateList.valueOf(ink));
         final int glyph = warning ? zorro ? R.drawable.e_ic_warning : R.drawable.b_ic_warning : 0;
         setCompoundDrawablesRelativeWithIntrinsicBounds(glyph, 0,
                 zorro ? R.drawable.e_ic_chevron_right : R.drawable.b_ic_chevron_right_s, 0);
+        if (failed) {
+            final var palette = ViewerPresentation.scriptPalette(getContext());
+            OperationFailure.surface(palette, zorro, this, this);
+            final var stop = AppCompatResources.getDrawable(palette, zorro ? R.drawable.e_ic_block : R.drawable.b_ic_error).mutate();
+            final int size = getResources().getDimensionPixelSize(R.dimen.notice_glyph);
+            stop.setBounds(0, 0, size, size);
+            TextViewCompat.setCompoundDrawableTintList(this, android.content.res.ColorStateList.valueOf(OperationFailure.accent(palette, zorro)));
+            setCompoundDrawablesRelative(stop, null, getCompoundDrawablesRelative()[2], null);
+            setTypeface(zorro ? android.graphics.Typeface.SERIF : android.graphics.Typeface.DEFAULT,
+                    zorro ? android.graphics.Typeface.BOLD_ITALIC : android.graphics.Typeface.BOLD);
+        }
         setCompoundDrawablePadding(dp(10));
         setPaddingRelative(dp(12), dp(8), dp(12), dp(8));
         ViewerWarningRow.fitPreview(this);
@@ -103,6 +119,10 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
         final var copy = new TextView(getContext());
         copy.setTextAppearance(zorro ? R.style.E_Purl_Text_Body : R.style.B_Text_Body);
         copy.setId(R.id.viewer_notice_details_text);
+        if (failed) {
+            OperationFailure.surface(ViewerPresentation.scriptPalette(getContext()), zorro, copy, copy);
+            copy.setPadding(dp(12), dp(12), dp(12), dp(12));
+        }
         copy.setText(message.getText());
         copy.setAccessibilityLiveRegion(message.getAccessibilityLiveRegion());
         body.addView(copy, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
@@ -194,6 +214,11 @@ final class ViewerNoticePreview extends AppCompatTextView implements TextWatcher
 
     private CharSequence previewMessage() {
         final CharSequence full = message.getText();
+        if (failed) {
+            final String plain = full.toString();
+            final int end = plain.indexOf('\n');
+            return end < 0 ? plain : plain.substring(0, end);
+        }
         if (message.getId() != R.id.i2p_visit_notice) return full;
         final var context = getContext();
         // Both deadline thresholds must remain distinguishable through the two-line limit.

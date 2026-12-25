@@ -1421,7 +1421,7 @@ public final class ViewerPresentation {
 
     /**
      * Arrange the original dock actions using their existing compact and large-text modes.
-     * The Direct and Tor Viewer actions share each row equally.
+     * Keep equal Direct and Tor lanes when all four labels fit their share.
      */
     public static void arrangeTaskBar(View root, float fontScale) {
         for (final int id : new int[] {R.id.action_reload_label, R.id.add_address_label, R.id.advanced_label,
@@ -1580,7 +1580,9 @@ public final class ViewerPresentation {
             }
             for (int i = 0; i < items.length; i++) {
                 final var params = (LinearLayout.LayoutParams) items[i].getLayoutParams();
-                final float weight = next == 4 && !equalWeights ? needs[i] : 1;
+                // A dialog can cover the viewer before any notice appears. Fit the actual
+                // captions independently of page admission, offline state or request failure.
+                final float weight = next == 4 && (!equalWeights || longest * 4 > available) ? needs[i] : 1;
                 if (params.weight != weight) { params.weight = weight; items[i].setLayoutParams(params); }
             }
         }
@@ -2940,15 +2942,9 @@ public final class ViewerPresentation {
         final String risk = context.getString(riskText) + (warningText == R.string.nym_javascript_warning
                 ? " " + context.getString(R.string.nym_native_sign_in_disclosure) : "");
         final String advice = context.getString(R.string.js_compact_recommend);
-        // Zorro: its prose message is the lead (the risk, then the recommendation) with the Details link under it. Clear: the recommendation is the lead, then
-        // the link, and the risk is the template's warning box (consentBody pins it directly above the decisions).
-        final View link;
-        if (crypto.crab.app.purl.ui.AppearanceActivity.isZorro(context)) { final LinearLayout body = scriptBody(context, true, risk + " " + advice, null); builder.setView(body); link = body.findViewById(R.id.consent_details); }
-        else {
-            final LinearLayout body = scriptBody(context, false, advice, risk);
-            builder.setView(body);
-            link = body.findViewById(R.id.consent_details);
-        }
+        final LinearLayout body = scriptBody(context, crypto.crab.app.purl.ui.AppearanceActivity.isZorro(context), advice, risk);
+        builder.setView(body);
+        final View link = body.findViewById(R.id.consent_details);
         final AlertDialog dialog = builder.create();
         ((View) link.getParent()).setTag(R.id.consent_choice_label, context.getString(R.string.js_scope) + " · " + route);
         link.setOnClickListener(v -> openScriptDetails(dialog, context, context.getText(title),
@@ -2958,15 +2954,14 @@ public final class ViewerPresentation {
 
     /** A WebView may reset the live resource night mode. Resolve only the paints against
      * the selected window palette. Views, dimensions, dialogs and actions keep their owner. */
-    private static Context scriptPalette(Context context) {
+    static Context scriptPalette(Context context) {
         return activityOf(context) instanceof crypto.crab.app.purl.ui.AppearanceActivity owner
                 ? owner.presentationPalette() : context;
     }
 
     /**
-     * The compact body of a JavaScript dialog: the lead, the visible Details link to the complete text, and (Clear, when {@code risk} is given) the short risk in
-     * the template's warning box, which consentBody pins directly above the decisions. The body has no spoken summary of its own: each visible paragraph is read
-     * once. Display only.
+     * Zorro leads with the risk and recommendation before Details. Clear pins the risk
+     * above the actions. Each paragraph is read once, without a second spoken summary.
      */
     static LinearLayout scriptBody(Context context, boolean zorro, CharSequence lead, CharSequence risk) {
         final Context palette = scriptPalette(context);
@@ -2977,36 +2972,49 @@ public final class ViewerPresentation {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(0, pad, 0, 0); // aligned with the banner and the actions, as in the template; the link's own target closes the body
         // A reading paragraph followed by a separate labelled disclosure. No recommendation is clickable.
-        final TextView introduction = scriptParagraph(context, palette, zorro, lead);
+        final TextView introduction = scriptParagraph(context, palette, zorro,
+                zorro && risk != null ? risk + " " + lead : lead);
         box.addView(introduction, new LinearLayout.LayoutParams(-1, -2));
         box.addView(detailsLink(context, palette, zorro), new LinearLayout.LayoutParams(-2, -2));
-        if (risk == null) return box;
+        if (!zorro && risk != null) addClearConsentWarning(box, risk);
+        return box;
+    }
+
+    private static void addClearConsentWarning(LinearLayout box, CharSequence risk) {
+        final Context context = box.getContext();
+        final Context palette = scriptPalette(context);
+        final float density = context.getResources().getDisplayMetrics().density;
+        final int pad = Math.round(12 * density);
         final LinearLayout warning = new LinearLayout(context);
         warning.setId(R.id.consent_warning); // pinned above the decisions after show (consentBody)
         warning.setOrientation(LinearLayout.HORIZONTAL);
         warning.setGravity(android.view.Gravity.TOP);
-        warning.setBackgroundResource(R.drawable.b_bg_round12);
-        warning.setBackgroundTintList(ColorStateList.valueOf(palette.getColor(R.color.b_warn_container)));
+        warning.setBackground(palette.getDrawable(R.drawable.b_bg_round12));
+        warning.setBackgroundTintList(palette.getColorStateList(R.color.b_warn_container));
+        final int ink = palette.getColor(R.color.b_on_warn_container);
         warning.setPadding(pad, pad, pad, pad);
         final android.widget.ImageView icon = new android.widget.ImageView(context);
         final Drawable glyph = palette.getDrawable(R.drawable.b_ic_warning);
-        if (glyph != null) { glyph.mutate().setTint(palette.getColor(R.color.b_on_warn_container)); icon.setImageDrawable(glyph); }
+        if (glyph != null) { glyph.mutate().setTint(ink); icon.setImageDrawable(glyph); }
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        final LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(Math.round(24 * density), Math.round(24 * density));
-        iconParams.topMargin = Math.round(2 * density);
+        final int size = context.getResources().getDimensionPixelSize(R.dimen.notice_glyph);
+        final LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(size, size);
         warning.addView(icon, iconParams);
         final TextView fact = new TextView(context);
         fact.setText(risk);
         fact.setTextSize(14);
         fact.setLineSpacing(0, 1.35f);
-        fact.setTextColor(palette.getColor(R.color.b_on_warn_container));
+        fact.setTextColor(ink);
         final LinearLayout.LayoutParams factParams = new LinearLayout.LayoutParams(0, -2, 1);
         factParams.setMarginStart(pad);
         warning.addView(fact, factParams);
         final LinearLayout.LayoutParams warningParams = new LinearLayout.LayoutParams(-1, -2);
         warningParams.topMargin = Math.round(4 * density);
         box.addView(warning, warningParams);
-        return box;
+        warning.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            final var metrics = fact.getPaint().getFontMetrics();
+            icon.setTranslationY(fact.getBaseline() + (metrics.ascent + metrics.descent - size) / 2f);
+        });
     }
 
     private static TextView scriptParagraph(Context context, Context palette, boolean zorro, CharSequence value) {
@@ -3117,7 +3125,7 @@ public final class ViewerPresentation {
         keepScriptWords(details, kind);
     }
 
-    private static android.app.Activity activityOf(Context context) {
+    static android.app.Activity activityOf(Context context) {
         for (Context c = context; c != null; c = c instanceof android.content.ContextWrapper wrapper ? wrapper.getBaseContext() : null)
             if (c instanceof android.app.Activity activity) return activity;
         return null;
@@ -3257,7 +3265,7 @@ public final class ViewerPresentation {
                 + context.getString(R.string.nym_native_sign_in_disclosure)
                 : context.getString(privateWarning == 0 ? R.string.js_compact_native_direct
                     : i2p ? R.string.js_compact_native_i2p : R.string.js_compact_native_tor);
-        final boolean banner = !zorro && privateWarning != 0;
+        final boolean banner = privateWarning != 0;
         final LinearLayout body = scriptBody(context, zorro, banner ? advice : risk + " " + advice, banner ? risk : null);
         final var builder = new AlertDialog.Builder(context).setTitle(R.string.native_forms_javascript).setView(body);
         if (enableChoice) builder.setPositiveButton(R.string.native_forms_javascript_enable, enable).setNegativeButton(android.R.string.cancel, null);
@@ -3354,6 +3362,7 @@ public final class ViewerPresentation {
                     && dialog.getButton(android.app.Dialog.BUTTON_NEGATIVE) instanceof com.google.android.material.button.MaterialButton cancel && cancel.getVisibility() == View.VISIBLE)
                 swapEmphasis(enable, cancel);
             if (script) scriptScopeAndSpacing(dialog, context, false, kind);
+            if (kind == Consent.ONION) fitOnionDecision(dialog, context);
             pinActions(dialog, dialog.findViewById(R.id.consent_warning));
             keepScriptWords(dialog, kind);
             return;
@@ -3383,10 +3392,39 @@ public final class ViewerPresentation {
             case FORMS -> { }
         }
         if (script) scriptScopeAndSpacing(dialog, context, true, kind);
+        if (kind == Consent.ONION) fitOnionDecision(dialog, context);
         // E's dialogs keep the body scrolling and the actions pinned under the divider; two short answers sit side by side (onion), longer decisions stack full width.
-        pinActions(dialog, null);
+        pinActions(dialog, dialog.findViewById(R.id.consent_warning));
         keepScriptWords(dialog, kind);
         if (kind == Consent.ONION) flowActions(dialog);
+    }
+
+    /** Give the selectable destination and route question the first viewport at large type.
+     * Keep Zorro’s complete inline warning and Clear’s separate DNS lead. */
+    private static void fitOnionDecision(AlertDialog dialog, Context context) {
+        final var config = context.getResources().getConfiguration();
+        if (config.fontScale < LARGEST_TEXT) return;
+        final float d = context.getResources().getDisplayMetrics().density;
+        final int gap = Math.round(8 * d), gutter = Math.round(12 * d);
+        if (dialog.getWindow() != null)
+            dialog.getWindow().setLayout(Math.round(Math.min(560, config.screenWidthDp - 16) * d), -2);
+        final LinearLayout body = dialog.findViewById(R.id.consent_body);
+        dialog.findViewById(R.id.parentPanel).setPadding(gutter, gap, gutter, gap);
+        body.setPadding(0, gap, 0, 0);
+        final View well = body.findViewById(R.id.onion_destination);
+        well.setPadding(gap, gap, gap, gap);
+        body.<TextView>findViewById(R.id.onion_destination_url).setLineSpacing(0, 1f);
+        final TextView question = body.findViewById(R.id.onion_question);
+        question.setLineSpacing(0, 1.05f);
+        ((LinearLayout.LayoutParams) question.getLayoutParams()).topMargin = gap;
+        if (body.findViewById(R.id.consent_warning) instanceof LinearLayout warning) {
+            warning.setPadding(gap, gap, gap, gap);
+            for (int i = 0; i < warning.getChildCount(); i++)
+                if (warning.getChildAt(i) instanceof TextView text) text.setLineSpacing(0, 1.1f);
+        }
+        final View divider = dialog.findViewById(R.id.consent_actions_divider);
+        if (divider != null && divider.getLayoutParams() instanceof LinearLayout.LayoutParams lp)
+            lp.bottomMargin = gap;
     }
 
     /** Short scope above the title; compact spacing changes no type size, action order or target. */
@@ -3550,19 +3588,6 @@ public final class ViewerPresentation {
         button.setTextColor(context.getColor(R.color.b_primary));
     }
 
-    /** B's amber warning banner (glyph and text on the warning container) made of a consent fact row; it is then pinned above the actions. */
-    static void warningBanner(LinearLayout row, Context context) {
-        final float density = context.getResources().getDisplayMetrics().density;
-        row.setId(R.id.consent_warning);
-        row.setBackgroundResource(R.drawable.b_bg_round12);
-        row.setBackgroundTintList(ColorStateList.valueOf(context.getColor(R.color.b_warn_container)));
-        row.setPadding(Math.round(14 * density), Math.round(12 * density), Math.round(14 * density), Math.round(12 * density));
-        for (int i = 0; i < row.getChildCount(); i++) {
-            if (row.getChildAt(i) instanceof android.widget.ImageView icon && icon.getDrawable() != null) icon.getDrawable().mutate().setTint(context.getColor(R.color.b_on_warn_container));
-            if (row.getChildAt(i) instanceof TextView text) text.setTextColor(context.getColor(R.color.b_on_warn_container));
-        }
-    }
-
     /**
      * Pins a viewer dialog's actions under its scrolling body (E DESIGN "Dialogs": the body grows to the window before it scrolls and the actions are pinned below it; B's
      * safety rule pins the short {@code banner} directly above the confirm action). The skin's alert layout scrolls as a whole; here its body keeps scrolling (now with a
@@ -3688,13 +3713,17 @@ public final class ViewerPresentation {
         }
         final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = Math.round(6 * density);
+        if (dialog.findViewById(R.id.onion_question) != null) {
+            params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            params.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        }
         panel.addView(flow, Math.max(0, at), params);
     }
 
     /**
      * The onion confirmation (B and E {@code screen_viewer_onion}), shared by {@code WebActivity.showOnionOverride} (which supplies the deciding listeners) and the host fixture.
      * The destination is shown on its own, in a well and in the monospace face, selectable and spoken as itself (E: under its "Destination · Onion service" label); the question
-     * follows; the complete routing/DNS/Safe Browsing warning is shown whole: E as the small note, B split at its first sentence, the rest as secondary text and the first
+     * follows; Zorro keeps the complete routing/DNS/Safe Browsing warning inline. Clear shows the qualifications as secondary text and the first
      * sentence as the warning banner pinned directly above "Open with Tor" (the warning's two parts are the existing complete text).
      */
     public static AlertDialog onionDialog(Context context, String destination, android.content.DialogInterface.OnClickListener open,
@@ -3742,6 +3771,7 @@ public final class ViewerPresentation {
         well.addView(url, new LinearLayout.LayoutParams(-1, -2));
         box.addView(well, new LinearLayout.LayoutParams(-1, -2));
         final TextView question = new TextView(context);
+        question.setId(R.id.onion_question);
         question.setText(R.string.onion_route_confirmation_body);
         question.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, zorro ? res.getDimension(R.dimen.e_type_body) : 16 * res.getDisplayMetrics().scaledDensity);
         question.setTextColor(context.getColor(zorro ? R.color.e_ink : R.color.b_on_bg));
@@ -3749,7 +3779,7 @@ public final class ViewerPresentation {
         final LinearLayout.LayoutParams questionParams = new LinearLayout.LayoutParams(-1, -2);
         questionParams.topMargin = Math.round(12 * density);
         box.addView(question, questionParams);
-        // the complete warning (one existing string): E shows it whole as the note; B splits it after its first sentence (that sentence is the existing lead string)
+        // Keep the whole warning even if a future translation changes the opening sentence.
         final String warning = context.getString(R.string.tor_network_privacy_limits), lead = context.getString(R.string.tor_network_privacy_lead);
         final boolean split = !zorro && warning.startsWith(lead) && warning.length() > lead.length();
         final TextView note = new TextView(context);
@@ -3761,28 +3791,7 @@ public final class ViewerPresentation {
         final LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
         noteParams.topMargin = Math.round(10 * density);
         box.addView(note, noteParams);
-        if (split) {
-            // B's banner: the warning's first sentence with the warning glyph; consentBody pins it above the actions
-            final LinearLayout banner = new LinearLayout(context);
-            banner.setOrientation(LinearLayout.HORIZONTAL);
-            banner.setGravity(android.view.Gravity.TOP);
-            final android.widget.ImageView icon = new android.widget.ImageView(context);
-            final Drawable glyph = context.getDrawable(R.drawable.b_ic_warning);
-            if (glyph != null) { glyph.mutate().setTint(context.getColor(R.color.b_on_warn_container)); icon.setImageDrawable(glyph); }
-            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            final LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(Math.round(20 * res.getDisplayMetrics().scaledDensity), Math.round(20 * res.getDisplayMetrics().scaledDensity));
-            iconParams.topMargin = Math.round(2 * density);
-            banner.addView(icon, iconParams);
-            final TextView first = new TextView(context);
-            first.setText(lead);
-            first.setTextSize(14);
-            first.setLineSpacing(0, 1.35f);
-            final LinearLayout.LayoutParams firstParams = new LinearLayout.LayoutParams(0, -2, 1);
-            firstParams.setMarginStart(Math.round(12 * density));
-            banner.addView(first, firstParams);
-            warningBanner(banner, context);
-            box.addView(banner, new LinearLayout.LayoutParams(-1, -2));
-        }
+        if (split) addClearConsentWarning(box, lead);
         return box;
     }
 

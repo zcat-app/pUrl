@@ -144,4 +144,65 @@ public final class DirectDnsVisitTest {
         assertThrows(IOException.class, () -> DirectDnsVisit.requireDirectSelector(selected, SITE, 80));
         assertThrows(IOException.class, () -> DirectDnsVisit.requireDirectSelector(null, SITE, 443));
     }
+
+    @Test public void clearLookupFailureResetsGenericFailureWithoutClearingProxyRemedies() throws Exception {
+        final var visit = new DirectDnsVisit((android.net.ConnectivityManager) null, null);
+        final var failureField = DirectDnsVisit.class.getDeclaredField("failure");
+        failureField.setAccessible(true);
+        final var failure = (java.util.concurrent.atomic.AtomicInteger) failureField.get(visit);
+        final var report = DirectDnsVisit.class.getDeclaredMethod("report", int.class);
+        report.setAccessible(true);
+        final var lookupFailed = DirectDnsVisit.class.getDeclaredMethod("lookupFailed");
+        lookupFailed.setAccessible(true);
+
+        lookupFailed.invoke(visit);
+        assertEquals(crypto.crab.app.purl.R.string.web_dns_lookup_failed, failure.get());
+        visit.clearLookupFailure();
+        assertEquals(0, failure.get());
+        lookupFailed.invoke(visit);
+        assertEquals(crypto.crab.app.purl.R.string.web_dns_lookup_failed, failure.get());
+
+        // Specific proxy remedies survive clearLookupFailure() and cannot be overwritten by generic lookup failure.
+        for (int proxyRemedy : new int[]{
+                crypto.crab.app.purl.R.string.web_dns_proxy_destination,
+                crypto.crab.app.purl.R.string.web_dns_proxy_resolver
+        }) {
+            report.invoke(visit, proxyRemedy);
+            assertEquals(proxyRemedy, failure.get());
+            visit.clearLookupFailure();
+            assertEquals(proxyRemedy, failure.get());
+            lookupFailed.invoke(visit);
+            assertEquals(proxyRemedy, failure.get());
+        }
+    }
+
+    @Test public void observeLookupsReportsOnlyWhileCurrentAndResetsAfterClear() throws Exception {
+        final var current = new AtomicBoolean(true);
+        final var visit = new DirectDnsVisit((android.net.ConnectivityManager) null, null);
+        final var failureField = DirectDnsVisit.class.getDeclaredField("failure");
+        failureField.setAccessible(true);
+        final var failure = (java.util.concurrent.atomic.AtomicInteger) failureField.get(visit);
+        final var lookupFailed = DirectDnsVisit.class.getDeclaredMethod("lookupFailed");
+        lookupFailed.setAccessible(true);
+        final NativeRouteConnector.NymResolver observed = NativeRouteConnector.observeLookups(
+                (host, sockets, deadline) -> { throw new java.net.UnknownHostException("Synthetic lookup failure"); },
+                current::get,
+                () -> {
+                    try { lookupFailed.invoke(visit); }
+                    catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                });
+        // Active lookup failure records generic failure; clearing allows a later active failure to report again.
+        assertThrows(java.net.UnknownHostException.class, () -> observed.resolve(SITE, null, System.nanoTime() + 1_000_000_000L));
+        assertEquals(crypto.crab.app.purl.R.string.web_dns_lookup_failed, failure.get());
+        visit.clearLookupFailure();
+        assertEquals(0, failure.get());
+        // Stale (non-current) lookup failure must NOT record failure.
+        current.set(false);
+        assertThrows(java.net.UnknownHostException.class, () -> observed.resolve(SITE, null, System.nanoTime() + 1_000_000_000L));
+        assertEquals("Stale callback must be ignored", 0, failure.get());
+        // Restoring active ownership reports again cleanly.
+        current.set(true);
+        assertThrows(java.net.UnknownHostException.class, () -> observed.resolve(SITE, null, System.nanoTime() + 1_000_000_000L));
+        assertEquals(crypto.crab.app.purl.R.string.web_dns_lookup_failed, failure.get());
+    }
 }

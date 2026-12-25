@@ -5,11 +5,13 @@ import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.text.LineBreaker;
 import android.text.Editable;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.TextWatcher;
 import android.text.style.RelativeSizeSpan;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsetsController;
@@ -17,8 +19,10 @@ import android.view.WindowManager;
 import android.widget.BaseAdapter;
 import android.widget.CheckedTextView;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.core.view.ViewCompat;
@@ -35,6 +39,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.OperationFailure;
 import crypto.crab.app.purl.ui.AppearanceActivity;
 import crypto.crab.app.purl.utils.ScreenCapturePolicy;
 
@@ -49,6 +54,9 @@ abstract class NymNodePicker extends Dialog {
     private final TextView empty;
     private final TextView apply;
     private final NodeRows rows;
+    private final View noticeRow;
+    private final View failureIcon;
+    private boolean directoryFailed;
     private final TextView notice;
     private String selected;
 
@@ -63,10 +71,20 @@ abstract class NymNodePicker extends Dialog {
         setContentView(withSystemInsets(pane));
         panel = pane.findViewById(R.id.nym_picker_panel);
         list = pane.findViewById(R.id.nym_exit_list);
+        installAdaptiveBodyScroll();
         search = pane.findViewById(R.id.nym_exit_search);
         empty = pane.findViewById(R.id.nym_exit_empty);
         empty.setText(noMatches);
+        noticeRow = pane.findViewById(R.id.nym_picker_notice_row);
+        failureIcon = pane.findViewById(R.id.nym_entry_failure_icon);
         notice = pane.findViewById(R.id.nym_picker_notice);
+        notice.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (failureIcon.getVisibility() != View.VISIBLE) return;
+            // Center on the first line of type, independent of wrapping and extra line spacing.
+            final var metrics = notice.getPaint().getFontMetrics();
+            final float center = notice.getBaseline() + (metrics.ascent + metrics.descent) / 2;
+            failureIcon.setTranslationY(Math.max(0, center - failureIcon.getMeasuredHeight() / 2f));
+        });
         search.setHint(hint);
         apply = pane.findViewById(R.id.nym_exit_apply);
         pane.setAccessibilityPaneTitle(owner.getText(title));
@@ -123,6 +141,105 @@ abstract class NymNodePicker extends Dialog {
         return outer;
     }
 
+    /** Keep the pinned list layout at ordinary heights, and scroll the body when short heights would collapse the list. */
+    private void installAdaptiveBodyScroll() {
+        final View listSlot = (View) panel.getParent();
+        final LinearLayout body = (LinearLayout) listSlot.getParent();
+        final ViewGroup host = (ViewGroup) body.getParent();
+        final int index = host.indexOfChild(body);
+        final ViewGroup.LayoutParams hostParams = body.getLayoutParams();
+        host.removeViewAt(index);
+        final var scroller = new BodyScrollView(owner, body, listSlot, list, dp(112));
+        scroller.setFillViewport(true);
+        scroller.addView(body, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        host.addView(scroller, index, hostParams);
+    }
+
+    private static final class BodyScrollView extends ScrollView {
+        private final LinearLayout body;
+        private final View listSlot;
+        private final ListView list;
+        private final int minListHeight;
+        private float downY;
+        private boolean touchInList;
+
+        BodyScrollView(Context context, LinearLayout body, View listSlot, ListView list, int minListHeight) {
+            super(context);
+            this.body = body;
+            this.listSlot = listSlot;
+            this.list = list;
+            this.minListHeight = minListHeight;
+        }
+
+        @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            final int heightMode = MeasureSpec.getMode(heightMeasureSpec);
+            final int availH = MeasureSpec.getSize(heightMeasureSpec);
+            final int availW = MeasureSpec.getSize(widthMeasureSpec);
+            if (heightMode != MeasureSpec.UNSPECIFIED && availH > 0 && availW > 0) {
+                final int innerW = Math.max(0, availW - getPaddingLeft() - getPaddingRight()
+                        - body.getPaddingLeft() - body.getPaddingRight());
+                final int childWSpec = MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY);
+                final int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                int chromeH = body.getPaddingTop() + body.getPaddingBottom();
+                final var listLp = (LinearLayout.LayoutParams) listSlot.getLayoutParams();
+                chromeH += listLp.topMargin + listLp.bottomMargin;
+                for (int i = 0; i < body.getChildCount(); i++) {
+                    final View child = body.getChildAt(i);
+                    if (child == listSlot || child.getVisibility() == View.GONE) continue;
+                    final var lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+                    final int w = Math.max(0, innerW - lp.leftMargin - lp.rightMargin);
+                    child.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), unspecified);
+                    chromeH += child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+                }
+                final int remaining = availH - chromeH;
+                if (remaining >= minListHeight) {
+                    listLp.height = 0;
+                    listLp.weight = 1f;
+                } else {
+                    final int capH = Math.max(minListHeight, (availH * 3) / 5);
+                    listSlot.measure(childWSpec, MeasureSpec.makeMeasureSpec(capH, MeasureSpec.AT_MOST));
+                    final int desired = listSlot.getMeasuredHeight();
+                    if (desired <= remaining) {
+                        listLp.height = 0;
+                        listLp.weight = 1f;
+                    } else {
+                        listLp.height = Math.max(desired, Math.min(minListHeight, capH));
+                        listLp.weight = 0f;
+                    }
+                }
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                downY = ev.getY();
+                touchInList = isInsideList(ev);
+                return super.onInterceptTouchEvent(ev);
+            }
+            if (touchInList && list.isShown() && ev.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                final float dy = ev.getY() - downY;
+                if ((dy > 0 && list.canScrollVertically(-1)) || (dy < 0 && list.canScrollVertically(1))) {
+                    return false;
+                }
+            }
+            return super.onInterceptTouchEvent(ev);
+        }
+
+        private boolean isInsideList(MotionEvent ev) {
+            if (!list.isShown() || list.getWidth() <= 0 || list.getHeight() <= 0) return false;
+            final int[] selfPos = new int[2];
+            final int[] listPos = new int[2];
+            getLocationOnScreen(selfPos);
+            list.getLocationOnScreen(listPos);
+            final float sx = selfPos[0] + ev.getX();
+            final float sy = selfPos[1] + ev.getY();
+            return sx >= listPos[0] && sx <= listPos[0] + list.getWidth()
+                    && sy >= listPos[1] && sy <= listPos[1] + list.getHeight();
+        }
+    }
+
     public void showForOwner() {
         final var window = Objects.requireNonNull(getWindow());
         final var ownerWindow = owner.getWindow();
@@ -149,7 +266,7 @@ abstract class NymNodePicker extends Dialog {
         list.setSelection(0);
         final boolean noResults = rows.getCount() == 0;
         panel.setVisibility(noResults ? View.GONE : View.VISIBLE);
-        empty.setVisibility(noResults ? View.VISIBLE : View.GONE);
+        empty.setVisibility(noResults && !directoryFailed ? View.VISIBLE : View.GONE);
         apply.setEnabled(checked >= 0);
     }
 
@@ -174,10 +291,32 @@ abstract class NymNodePicker extends Dialog {
         updateRows();
     }
 
-    void notice(int message) {
-        if (message != 0) notice.setText(message);
-        notice.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+    private int dp(int value) {
+        return Math.round(value * owner.getResources().getDisplayMetrics().density);
     }
+
+    void notice(int message) {
+        final boolean failed = message == R.string.nym_entry_load_failed;
+        failureIcon.setVisibility(failed ? View.VISIBLE : View.GONE);
+        directoryFailed = failed;
+        empty.setVisibility(!failed && rows.getCount() == 0 ? View.VISIBLE : View.GONE);
+        notice.setBreakStrategy(failed ? LineBreaker.BREAK_STRATEGY_BALANCED : LineBreaker.BREAK_STRATEGY_HIGH_QUALITY);
+        if (failed) {
+            OperationFailure.surface(owner, zorro, noticeRow, notice);
+            noticeRow.setPadding(dp(12), dp(10), dp(12), dp(10));
+            notice.setText(OperationFailure.copy(owner, zorro, owner.getString(message,
+                    owner.getString(R.string.back).trim(), owner.getString(R.string.nym_mixnet_entry))));
+        } else {
+            noticeRow.setBackground(null);
+            noticeRow.setBackgroundTintList(null);
+            noticeRow.setPadding(0, 0, 0, 0);
+            notice.setTextColor(owner.getColor(zorro ? R.color.e_ink_soft : R.color.b_on_surface_variant));
+            if (message != 0) notice.setText(message);
+        }
+        notice.setVisibility(message == 0 ? View.GONE : View.VISIBLE);
+        noticeRow.setVisibility(notice.getVisibility());
+    }
+
     private record Row(CharSequence label, String identity, boolean heading, boolean striped) {}
 
     private final class NodeRows extends BaseAdapter {
@@ -270,10 +409,6 @@ abstract class NymNodePicker extends Dialog {
             option.setPaddingRelative(dp(item.identity() == null ? 0 : 12), dp(6), dp(8), dp(6));
             option.setCheckMarkTintList(owner.getColorStateList(zorro ? R.color.e_control_tint : R.color.b_radio_tint));
             return option;
-        }
-
-        private int dp(int value) {
-            return Math.round(value * owner.getResources().getDisplayMetrics().density);
         }
     }
 }

@@ -279,7 +279,7 @@ public class WebActivity extends WebViewExportActivity {
     private ViewerPresentation.BlockedTorDetails blockedTorDetails;
     private WebView webView;
     private DefaultNetworkVpnObserver vpnObserver;
-    private VpnObservation.Result vpnResult = VpnObservation.Result.UNKNOWN;
+    private volatile VpnObservation.Result vpnResult = VpnObservation.Result.UNKNOWN;
     private NativeFormProxyCoordinator.Observation routeDisplayObservation;
     private boolean displayingNetwork;
     private ViewerPageState displayedPage = new ViewerPageState();
@@ -485,16 +485,38 @@ public class WebActivity extends WebViewExportActivity {
     private static final String STATE_DIRECT_ORIGINAL = "viewer.originalDirectDns";
     private DirectDnsVisit directVisit;
 
+    private int lookupNotice;
+
     protected final void showLookupFailure() { showLookupFailure(R.string.web_dns_lookup_failed); }
 
     final void showLookupFailure(int message) {
-        if (loadedNotices == null || isImport) return;
+        if (loadedNotices == null || isImport || lookupNotice == message) return;
+        if (message == R.string.web_dns_lookup_failed && lookupNotice == R.string.web_dns_offline) return;
         final var action = webDnsAction();
-        if (action != null) loadedNotices.showLookupFailure(action, message);
+        if (action != null) {
+            lookupNotice = message;
+            loadedNotices.showLookupFailure(action, message);
+            if (viewerRoute() == ViewerRoute.DIRECT) updateStatusRow();
+        }
     }
 
     protected final void clearLookupFailure() {
+        clearLookupFailureUi();
+        if (directVisit != null) directVisit.clearLookupFailure();
+    }
+
+    private void clearLookupFailureUi() {
+        lookupNotice = 0;
         if (loadedNotices != null) loadedNotices.clearLookupFailure();
+        if (viewerRoute() == ViewerRoute.DIRECT) updateStatusRow();
+    }
+
+    // Keep raw request details in Network details and Console while the offline remedy is visible.
+    private void updateStatusRow() {
+        final TextView label = findViewById(R.id.status);
+        final View row = (View) label.getParent();
+        row.setVisibility(isNymViewer() || lookupNotice == R.string.web_dns_offline || label.length() == 0
+                ? GONE : VISIBLE);
     }
 
     String directDnsDescription() {
@@ -854,15 +876,14 @@ public class WebActivity extends WebViewExportActivity {
             nymViewerLayout = new NymViewerLayout(this, findViewById(R.id.main), isZorro(this));
         findViewById(R.id.viewer_stage).addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> syncScene());
         final TextView statusText = findViewById(R.id.status);
-        final View statusRow = (View) statusText.getParent();
-        statusRow.setVisibility(isNymViewer() || statusText.length() == 0 ? GONE : VISIBLE);
+        updateStatusRow();
         // Nym displays request messages in Console, with page state in the header.
         if (!isNymViewer()) {
             statusText.addTextChangedListener(new android.text.TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
                 @Override public void afterTextChanged(android.text.Editable s) {
-                    statusRow.setVisibility(s.length() == 0 ? GONE : VISIBLE);
+                    updateStatusRow();
                     if (networkDetails != null) networkDetails.showDiagnostics(findViewById(R.id.main));
                 }
             });
@@ -1081,7 +1102,14 @@ public class WebActivity extends WebViewExportActivity {
             blockedTorDetails.restore();
             blockedTorDetails = null;
         }
-        ViewerPresentation.apply(root, ViewerPresentation.observe(root, pageVisible), formsRecovery, compactRecovery);
+        var plan = ViewerPresentation.observe(root, pageVisible);
+        // Keep the 502 body intact for WebView, but present its reason once in the themed
+        // notices. A real destination error page and a body-read failure still own the pane.
+        if (!isImport && currentRenderer(renderer) && renderer.page == displayedPage
+                && displayedPage.localErrorDocument()) {
+            plan = new ViewerPresentation.Plan(ViewerPresentation.Scene.STATE, 1f, false, plan.closeVisible());
+        }
+        ViewerPresentation.apply(root, plan, formsRecovery, compactRecovery);
         if (compactTorDock != compactRecovery) {
             compactTorDock = compactRecovery;
             final LinearLayout dock = root.findViewById(R.id.viewer_task_bar);
@@ -1901,11 +1929,21 @@ public class WebActivity extends WebViewExportActivity {
     private void updatePageDisplay() {
         if (isImport || displayedPage == null) return;
         final var state = displayedPage.outcome();
+        final int reason = displayedPage.failureMessage();
+        final boolean lookup = viewerRoute() == ViewerRoute.DIRECT && displayedPage.localErrorDocument()
+                && (reason == R.string.web_dns_offline || reason == R.string.web_dns_lookup_failed);
+        // Keep specific proxy warnings, and restore DNS correction on a later connected
+        // failure even if DirectDnsVisit already reported a generic failure on this visit.
+        if (lookupNotice == R.string.web_dns_offline && (!lookup || reason != lookupNotice)) {
+            if (lookup && reason == R.string.web_dns_lookup_failed) clearLookupFailureUi();
+            else clearLookupFailure();
+        }
+        if (lookup && (lookupNotice == 0 || lookupNotice == R.string.web_dns_lookup_failed)) showLookupFailure(reason);
         String text = getString(state == ViewerPageState.Outcome.NOT_LOADED ? R.string.viewer_page_not_loaded
                 : state == ViewerPageState.Outcome.LOADING ? R.string.viewer_page_loading
                 : state == ViewerPageState.Outcome.LOADED ? R.string.viewer_page_loaded : R.string.viewer_page_failed);
         if (state == ViewerPageState.Outcome.FAILED) {
-            if (displayedPage.failureMessage() != 0) text += "\n" + getString(displayedPage.failureMessage());
+            if (!lookup && reason != 0) text += "\n" + getString(reason);
             if (displayedPage.httpStatus() != 0) text += "\n" + getString(R.string.viewer_page_http_error, displayedPage.httpStatus());
         }
         if (state == ViewerPageState.Outcome.NOT_LOADED && displayedPage.cancelled())
@@ -2483,10 +2521,7 @@ public class WebActivity extends WebViewExportActivity {
                         if (hasRedirected(admittedUrl, response)) {
                             if (!request.isForMainFrame() || !"GET".equals(response.request().method())) {
                                 recordMainPageFailure(owner, request, cookieNoticeToken, work, R.string.web_redirect_unsupported);
-                                if (request.isForMainFrame()) {
-                                    requestUi(work, () -> Toast.makeText(context, R.string.web_redirect_unsupported,
-                                            Toast.LENGTH_SHORT).show());
-                                } else {
+                                if (!request.isForMainFrame()) {
                                     requestStatus(work, method + " " + address + ": " + getString(R.string.web_redirect_unsupported));
                                 }
                                 return failedRequest(R.string.web_redirect_unsupported);
@@ -2535,13 +2570,23 @@ public class WebActivity extends WebViewExportActivity {
                         requestStatus(work, method + " request for " + address + " was dropped!");
                     } catch (Exception error) {
                         if (outcomeObserver != null) adapterFailure = AdapterOutcome.classify(error);
-                        final int reason = error instanceof DebuggerFailure failure ? failure.reason
-                                : error instanceof javax.net.ssl.SSLException ? R.string.viewer_page_tls_error : R.string.web_request_error;
+                        // Snapshot the foreground observation here. Reconnection cannot rewrite
+                        // this navigation's reason, and visit-wide broker notices have no page identity.
+                        final var recovery = ViewerPageState.lookupRecovery(
+                                !withTor && directVisit != null && directVisit.original(),
+                                request.isForMainFrame(), error, vpnResult);
+                        final int reason = switch (recovery) {
+                            case CHECK_CONNECTION -> R.string.web_dns_offline;
+                            case DNS_SETTINGS -> R.string.web_dns_lookup_failed;
+                            case NONE -> error instanceof DebuggerFailure failure ? failure.reason
+                                    : error instanceof javax.net.ssl.SSLException ? R.string.viewer_page_tls_error
+                                    : R.string.web_request_error;
+                        };
                         recordMainPageFailure(owner, request, cookieNoticeToken, work, reason);
                         requestStatus(work, method + " request for " + address + " failed: "
                                 + (error instanceof DebuggerFailure ? getString(reason) : error.getMessage()));
-                        if (request.isForMainFrame() || error instanceof DebuggerFailure
-                                || error instanceof javax.net.ssl.SSLException) {
+                        if (!request.isForMainFrame() && (error instanceof DebuggerFailure
+                                || error instanceof javax.net.ssl.SSLException)) {
                             requestUi(work, () -> Toast.makeText(context, reason, Toast.LENGTH_SHORT).show());
                         }
                     } catch (Error error) {
@@ -2752,7 +2797,7 @@ public class WebActivity extends WebViewExportActivity {
                                        RedirectCookieNoticeState.Token token, ViewerRequestScope.Handle work, int message) {
         if (isImport || !request.isForMainFrame() || !currentRenderer(owner) || work == null
                 || !work.isCurrent() || !owner.cookies.isCurrent(token)) return;
-        owner.page.fail(token, message);
+        owner.page.localFailure(token, message);
         requestUi(work, () -> {
             if (currentRenderer(owner) && owner.cookies.isCurrent(token)) updatePageDisplay();
         });
@@ -2915,7 +2960,10 @@ public class WebActivity extends WebViewExportActivity {
         final View notice = findViewById(R.id.request_body_failure_notice);
         if (notice.getVisibility() == VISIBLE) return;
         final TextView message = notice.findViewById(R.id.info_view);
-        message.setText(R.string.web_request_body_unavailable);
+        final var palette = presentationPalette();
+        final boolean zorro = isZorro(this);
+        crypto.crab.app.purl.ui.OperationFailure.surface(palette, zorro, notice, message);
+        message.setText(LoadedViewerNotices.failureText(palette, zorro, getString(R.string.web_request_body_unavailable)));
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         notice.setVisibility(VISIBLE);
     }

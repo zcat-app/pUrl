@@ -36,6 +36,10 @@ final class DirectDnsVisit {
         if (message != 0) owner.showLookupFailure(message);
     }
 
+    void clearLookupFailure() {
+        failure.compareAndSet(R.string.web_dns_lookup_failed, 0);
+    }
+
     private void lookupFailed() { report(R.string.web_dns_lookup_failed); }
 
     private void report(int message) {
@@ -51,8 +55,12 @@ final class DirectDnsVisit {
     }
 
     DirectDnsVisit(Context context, WebDnsPreferences.Direct snapshot) {
+        this(context.getApplicationContext().getSystemService(ConnectivityManager.class), snapshot);
+    }
+
+    DirectDnsVisit(ConnectivityManager network, WebDnsPreferences.Direct snapshot) {
         this.snapshot = snapshot;
-        network = context.getApplicationContext().getSystemService(ConnectivityManager.class);
+        this.network = network;
     }
 
     boolean original() { return snapshot != null && snapshot.original(); }

@@ -416,7 +416,7 @@ sear
     <string name="redirect_cookies_used">При перенаправлении использованы файлы cookie, установленные этим сайтом.</string>
     <string name="web_request_error">Ошибка обработки HTTP-запроса</string>
     <string name="web_redirect_unsupported">pURL не может корректно отобразить это перенаправление. Ответ заблокирован без автоматического повтора запроса.</string>
-    <string name="web_request_body_unavailable">Запрос заблокирован, поскольку его содержимое не удалось надёжно перехватить.</string>
+    <string name="web_request_body_unavailable">Запрос заблокирован.\nЕго содержимое не удалось надёжно перехватить.</string>
     <string name="native_forms_enable">Разрешить формы</string>
     <string name="native_forms_disable">Заблокировать формы</string>
     <string name="native_forms_retry">Повторить</string>
@@ -527,7 +527,7 @@ sear
     <string name="cleaning_reason_manual_keep">Сохранено по вашему явному выбору.</string>
     <string name="cleaning_reason_manual_drop">Удалено по вашему явному выбору.</string>
     <string name="cleaning_dismiss_output_warning">Скрыть предупреждение об изменённой ссылке</string>
-    <string name="cleaning_direct_output_warning">Изменённый URL отредактирован напрямую. Выбор параметров исходного URL может больше не описывать этот результат.</string>
+    <string name="cleaning_direct_output_warning">Вы изменили результат. Он может не соответствовать выбранным параметрам.</string>
     <string name="cleaning_undo_interrupted">Предыдущая история очищена: полный предыдущий текст превысил ограничение размера состояния. Следующие изменения могут начать новую историю.</string>
     <string name="archive_import_again">Импортируйте архив снова.</string>
     <string name="archive_local_display">Показать локальный снимок</string>

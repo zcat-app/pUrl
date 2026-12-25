@@ -1,0 +1,915 @@
+{
+  "version": 2,
+  "precedence": [
+    "exceptions",
+    "global.invariants",
+    "themes.<skin>.modes.<mode>",
+    "themes.<skin>",
+    "global.defaults",
+    "principles"
+  ],
+  "principles": [
+    "docs/design/ui-design-rules.md",
+    "docs/process/design-calibration.md",
+    "docs/process/design-compliance.md",
+    "docs/process/design-review-proposal.md"
+  ],
+  "global": {
+    "token_floors": {
+      "touchTargetDp": 48
+    },
+    "tokens": {
+      "touchTargetDp": 48,
+      "helpFaceDp": 28,
+      "helpGlyphDp": 18,
+      "backInsetDp": 12,
+      "backTitleGapDp": 10,
+      "messageIconGapDp": 10,
+      "paramFirstGapDp": 14,
+      "paramBetweenDp": 12,
+      "paramHorizontalInsetDp": 14,
+      "paramTopInsetDp": 12,
+      "deleteSaveGapDp": 12
+    },
+    "invariants": [
+      {
+        "id": "invariant.interactive_target",
+        "role": "interactive_target",
+        "scope": {},
+        "field": "viewport",
+        "dimension": "clarity",
+        "authority": "docs/design/ui-design-rules.md#rules-across-screens",
+        "status": "approved",
+        "verification": "measured",
+        "evaluator": "interactive",
+        "expect": {
+          "atLeast48Dp": true,
+          "completeText": true
+        }
+      },
+      {
+        "id": "invariant.interactive_focus",
+        "role": "interactive_target",
+        "scope": {},
+        "field": "viewport",
+        "dimension": "clarity",
+        "authority": "docs/design/ui-design-rules.md#rules-across-screens",
+        "status": "approved",
+        "verification": "manual",
+        "expect": {
+          "visibleFocus": true
+        }
+      },
+      {
+        "id": "invariant.mandatory_warning",
+        "role": "mandatory_warning",
+        "scope": {},
+        "field": "viewport",
+        "dimension": "clarity",
+        "authority": "docs/design/ui-design-rules.md#rules-across-screens",
+        "status": "approved",
+        "verification": "manual",
+        "expect": {
+          "atDecision": true
+        }
+      },
+      {
+        "id": "invariant.return_capture",
+        "role": "return_capture",
+        "scope": {},
+        "field": "matched",
+        "dimension": "clarity",
+        "authority": "docs/process/design-calibration.md#before-scoring",
+        "status": "approved",
+        "verification": "measured",
+        "evaluator": "return_restore",
+        "expect": {
+          "initial": true,
+          "changed": true,
+          "returned": true,
+          "sameSession": true
+        }
+      },
+      {
+        "id": "invariant.action_restore",
+        "role": "action_restore",
+        "scope": {},
+        "field": "family",
+        "dimension": "theme",
+        "authority": "docs/process/design-calibration.md#before-scoring",
+        "status": "approved",
+        "verification": "measured",
+        "evaluator": "return_restore",
+        "expect": {
+          "sameSelectors": true,
+          "sameEnabled": true
+        }
+      },
+      {
+        "id": "invariant.action_paint_restore",
+        "role": "action_paint_restore",
+        "scope": {},
+        "field": "family",
+        "dimension": "theme",
+        "authority": "docs/process/design-calibration.md#before-scoring",
+        "status": "approved",
+        "verification": "measured",
+        "evaluator": "return_restore",
+        "expect": {
+          "sameFill": true,
+          "sameInk": true,
+          "sameStroke": true
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "global.help",
+        "role": "help",
+        "scope": {
+          "screen": [
+            "cleaning",
+            "settings"
+          ]
+        },
+        "field": "viewport",
+        "dimension": "theme",
+        "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+        "status": "approved",
+        "verification": "measured",
+        "evaluator": "geometry",
+        "expect": {
+          "faceDp": "$token:helpFaceDp",
+          "glyphDp": "$token:helpGlyphDp",
+          "targetDp": "$token:touchTargetDp"
+        }
+      },
+      {
+        "id": "cleaning.parameter_spacing",
+        "role": "parameter_spacing",
+        "scope": {
+          "screen": "cleaning"
+        },
+        "field": "viewport",
+        "dimension": "appeal",
+        "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+        "status": "approved",
+        "verification": "measured",
+        "evaluator": "spacing",
+        "expect": {
+          "firstGapDp": "$token:paramFirstGapDp",
+          "betweenDp": "$token:paramBetweenDp",
+          "horizontalInsetDp": "$token:paramHorizontalInsetDp",
+          "topInsetDp": "$token:paramTopInsetDp"
+        }
+      },
+      {
+        "id": "settings.back",
+        "role": "back",
+        "scope": {
+          "screen": "settings"
+        },
+        "field": "reference",
+        "dimension": "clarity",
+        "authority": "docs/design/ui-design-rules.md#settings-approved-batch-2026-11-24",
+        "status": "approved",
+        "verification": "measured",
+        "evaluator": "semantics",
+        "expect": {
+          "present": true
+        }
+      },
+      {
+        "id": "settings.back_geometry",
+        "role": "back_geometry",
+        "scope": {
+          "screen": "settings"
+        },
+        "field": "viewport",
+        "dimension": "appeal",
+        "authority": "docs/process/design-review-proposal.md#worked-examples",
+        "status": "proposed",
+        "verification": "measured",
+        "evaluator": "geometry",
+        "expect": {
+          "leadingInsetDp": "$token:backInsetDp",
+          "targetDp": "$token:touchTargetDp",
+          "titleGapDp": "$token:backTitleGapDp"
+        }
+      },
+      {
+        "id": "settings.back_glyph",
+        "role": "back_glyph",
+        "scope": {
+          "screen": "settings"
+        },
+        "field": "viewport",
+        "dimension": "appeal",
+        "authority": "docs/process/design-review-proposal.md#worked-examples",
+        "status": "proposed",
+        "verification": "measured",
+        "evaluator": "geometry",
+        "expect": {
+          "glyphDp": null
+        }
+      },
+      {
+        "id": "settings.preference_warning",
+        "role": "preference_warning",
+        "scope": {
+          "screen": "settings"
+        },
+        "field": "reference",
+        "dimension": "theme",
+        "authority": "docs/process/design-compliance.md#runtime-ui-snapshots-xml-and-imperative-java",
+        "status": "proposed",
+        "verification": "measured",
+        "evaluator": "paint",
+        "expect": {
+          "fill": "$token:preferenceWarningFill",
+          "ink": "$token:preferenceWarningInk",
+          "edge": "$token:preferenceWarningEdge",
+          "iconGapDp": "$token:messageIconGapDp"
+        }
+      },
+      {
+        "id": "settings.preference_error",
+        "role": "preference_error",
+        "scope": {
+          "screen": "settings"
+        },
+        "field": "reference",
+        "dimension": "theme",
+        "authority": "docs/process/design-compliance.md#runtime-ui-snapshots-xml-and-imperative-java",
+        "status": "proposed",
+        "verification": "measured",
+        "evaluator": "paint",
+        "expect": {
+          "fill": "$token:preferenceErrorFill",
+          "ink": "$token:preferenceErrorInk",
+          "edge": "$token:preferenceErrorEdge",
+          "iconGapDp": "$token:messageIconGapDp"
+        }
+      },
+      {
+        "id": "saved.topic_filter",
+        "role": "topic_filter",
+        "scope": {
+          "screen": "saved"
+        },
+        "field": "reference",
+        "dimension": "clarity",
+        "authority": "docs/design/ui-design-rules.md#saved-approved-decisions-2026-11-15",
+        "status": "approved",
+        "verification": "manual",
+        "expect": {
+          "multiselect": true,
+          "bounded": true,
+          "scrollable": true
+        }
+      },
+      {
+        "id": "bookmark_editor.edit.delete_action",
+        "role": "delete_action",
+        "scope": {
+          "screen": "bookmark_editor",
+          "state": "edit"
+        },
+        "field": "viewport",
+        "dimension": "theme",
+        "authority": "docs/design/ui-design-rules.md#saved-approved-decisions-2026-11-15",
+        "status": "approved",
+        "verification": "measured",
+        "evaluator": "geometry",
+        "expect": {
+          "outlined": true,
+          "aboveSave": true,
+          "gapDp": "$token:deleteSaveGapDp",
+          "fixedFooter": true
+        }
+      },
+      {
+        "id": "saved.storage_error",
+        "role": "storage_error",
+        "scope": {
+          "screen": "saved"
+        },
+        "field": "objections",
+        "dimension": "clarity",
+        "authority": "docs/design/ui-design-rules.md#saved-approved-decisions-2026-11-15",
+        "status": "approved",
+        "verification": "manual",
+        "expect": {
+          "retry": true,
+          "transferEntry": true,
+          "addDisabledReason": true,
+          "claimsDeletion": false
+        }
+      },
+      {
+        "id": "settings.protection_warning",
+        "role": "protection_warning",
+        "scope": {
+          "screen": "settings"
+        },
+        "field": "viewport",
+        "dimension": "clarity",
+        "authority": "docs/design/ui-design-rules.md#settings-approved-batch-2026-11-24",
+        "status": "approved",
+        "verification": "manual",
+        "expect": {
+          "complete": true,
+          "localized": true,
+          "adjacentToSwitch": true
+        }
+      },
+      {
+        "id": "settings.info_dialog",
+        "role": "info_dialog",
+        "scope": {
+          "screen": "settings"
+        },
+        "field": "viewport",
+        "dimension": "clarity",
+        "authority": "docs/design/ui-design-rules.md#settings-fidelity-checks",
+        "status": "approved",
+        "verification": "manual",
+        "expect": {
+          "contentScrollers": 1,
+          "separateCloseFooter": true
+        }
+      },
+      {
+        "id": "trial.error_hierarchy",
+        "role": "error_hierarchy",
+        "scope": {
+          "screen": "nym_entry"
+        },
+        "field": "family",
+        "dimension": "clarity",
+        "authority": "docs/process/design-calibration.md#calibration-cases-from-the-rejected-galleries",
+        "status": "proposed",
+        "verification": "manual",
+        "expect": {
+          "iconOnFirstLine": true,
+          "subordinateToChoices": true,
+          "recoveryIdentifiable": true
+        }
+      },
+      {
+        "id": "trial.stacked_feedback",
+        "role": "stacked_feedback",
+        "scope": {
+          "screen": "cleaning"
+        },
+        "field": "viewport",
+        "dimension": "clarity",
+        "authority": "docs/process/design-calibration.md#calibration-cases-from-the-rejected-galleries",
+        "status": "proposed",
+        "verification": "manual",
+        "expect": {
+          "fieldErrorLeads": true,
+          "noOrphanIconRow": true,
+          "wordsIntact": true,
+          "preservesActionExposure": true
+        }
+      },
+      {
+        "id": "trial.nym_entry.first_line_cue",
+        "role": "first_line_cue",
+        "scope": {
+          "screen": "nym_entry"
+        },
+        "field": "viewport",
+        "dimension": "theme",
+        "authority": "docs/process/design-compliance.md#runtime-ui-snapshots-xml-and-imperative-java",
+        "status": "proposed",
+        "verification": "measured",
+        "evaluator": "first_line_alignment",
+        "expect": {
+          "within2Dp": true,
+          "fullyVisible": true
+        }
+      }
+    ]
+  },
+  "themes": {
+    "clear": {
+      "tokens": {},
+      "modes": {
+        "light": {
+          "tokens": {
+            "headerIconTint": "#46484F",
+            "sectionSurfaceFill": "#F0F2F8",
+            "preferenceWarningFill": "#FCEBC6",
+            "preferenceWarningInk": "#3E2600",
+            "preferenceWarningEdge": "#7A4A00",
+            "preferenceErrorFill": "#FADBD7",
+            "preferenceErrorInk": "#5C0F0A",
+            "preferenceErrorEdge": "#B3261E"
+          }
+        },
+        "dark": {
+          "tokens": {
+            "headerIconTint": "#C4C6CF",
+            "preferenceWarningFill": "#4A3100",
+            "preferenceWarningInk": "#FFE6BA",
+            "preferenceWarningEdge": "#F3C46C",
+            "preferenceErrorFill": "#5F1610",
+            "preferenceErrorInk": "#FFDAD5",
+            "preferenceErrorEdge": "#FFB4AB"
+          }
+        }
+      },
+      "roles": [
+        {
+          "id": "clear.header_icon",
+          "role": "header_icon",
+          "scope": {},
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#rules-across-screens",
+          "status": "proposed",
+          "verification": "measured",
+          "evaluator": "paint",
+          "expect": {
+            "tint": "$token:headerIconTint",
+            "targetDp": "$token:touchTargetDp"
+          }
+        },
+        {
+          "id": "cleaning.clear.light.section_surface",
+          "role": "section_surface",
+          "scope": {
+            "screen": "cleaning",
+            "mode": "light"
+          },
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+          "status": "approved",
+          "verification": "measured",
+          "evaluator": "paint",
+          "expect": {
+            "fill": "$token:sectionSurfaceFill",
+            "rounded": true,
+            "outlined": true
+          }
+        },
+        {
+          "id": "cleaning.clear.result_actions",
+          "role": "result_actions",
+          "scope": {
+            "screen": "cleaning"
+          },
+          "field": "family",
+          "dimension": "clarity",
+          "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "primary": "share",
+            "share": true,
+            "copy": true,
+            "save": true
+          }
+        },
+        {
+          "id": "cleaning.clear.empty.clean_action",
+          "role": "clean_action",
+          "scope": {
+            "screen": "cleaning",
+            "state": "empty"
+          },
+          "field": "family",
+          "dimension": "clarity",
+          "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "enabled": false,
+            "explicitRefusal": false
+          }
+        },
+        {
+          "id": "bookmark_editor.clear.invalid_nonempty.invalid_link_actions",
+          "role": "invalid_link_actions",
+          "scope": {
+            "screen": "bookmark_editor",
+            "state": "invalid_nonempty"
+          },
+          "field": "family",
+          "dimension": "clarity",
+          "authority": "docs/design/ui-design-rules.md#approval-and-fidelity",
+          "status": "approved",
+          "verification": "measured",
+          "evaluator": "action_states",
+          "expect": {
+            "saveEnabled": false,
+            "visitEnabled": false,
+            "copyEnabled": false
+          }
+        },
+        {
+          "id": "cleaning.clear.parameter_toggle",
+          "role": "parameter_toggle",
+          "scope": {
+            "screen": "cleaning"
+          },
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "control": "switch",
+            "writtenState": true
+          }
+        },
+        {
+          "id": "bookmark_editor.clear.topic_field",
+          "role": "topic_field",
+          "scope": {
+            "screen": "bookmark_editor"
+          },
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#saved-approved-decisions-2026-11-15",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "outlines": 1,
+            "internalDropdownActions": 1,
+            "freeTyping": true
+          }
+        },
+        {
+          "id": "trial.dock_height",
+          "role": "dock_height",
+          "scope": {
+            "screen": "cleaning"
+          },
+          "field": "viewport",
+          "dimension": "clarity",
+          "authority": "docs/process/design-calibration.md#calibration-cases-from-the-rejected-galleries",
+          "status": "proposed",
+          "verification": "manual",
+          "expect": {
+            "preservesVisitExposure": true,
+            "preservesParameterExposure": true
+          }
+        },
+        {
+          "id": "trial.empty_output_actions",
+          "role": "empty_output_actions",
+          "scope": {
+            "screen": "cleaning"
+          },
+          "field": "family",
+          "dimension": "clarity",
+          "authority": "docs/process/design-calibration.md#calibration-cases-from-the-rejected-galleries",
+          "status": "proposed",
+          "verification": "manual",
+          "expect": {
+            "availabilityClear": true
+          }
+        }
+      ]
+    },
+    "zorro": {
+      "tokens": {
+        "portraitTargetDp": 64,
+        "portraitFrameDp": 56,
+        "neutralBackdrop": "#C7B790",
+        "warningBackdrop": "#D5AC62",
+        "errorBackdrop": "#CC9486",
+        "menuBackdrop": "#9CB3C1",
+        "speechMinClearStartDp": 12
+      },
+      "modes": {
+        "light": {
+          "tokens": {
+            "neutralSpeechFill": "#FFFCF5",
+            "neutralSpeechTail": "#FFFCF5",
+            "neutralSpeechInk": "#1C1517",
+            "neutralSpeechOutline": "#1C1517",
+            "preferenceWarningFill": "#F7E5B0",
+            "preferenceWarningInk": "#1C1517",
+            "preferenceWarningEdge": "#1C1517",
+            "preferenceErrorFill": "#FCE6DC",
+            "preferenceErrorInk": "#1C1517",
+            "preferenceErrorEdge": "#B8320C"
+          }
+        },
+        "dark": {
+          "tokens": {
+            "neutralSpeechFill": "#E4E2DF",
+            "neutralSpeechTail": "#E4E2DF",
+            "neutralSpeechInk": "#1C1517",
+            "neutralSpeechOutline": "#A8977E",
+            "preferenceWarningFill": "#362910",
+            "preferenceWarningInk": "#F7EEDC",
+            "preferenceWarningEdge": "#F2C866",
+            "preferenceErrorFill": "#3D1A12",
+            "preferenceErrorInk": "#F7EEDC",
+            "preferenceErrorEdge": "#FFAE90"
+          }
+        }
+      },
+      "roles": [
+        {
+          "id": "cleaning.zorro.result_actions",
+          "role": "result_actions",
+          "scope": {
+            "screen": "cleaning"
+          },
+          "field": "family",
+          "dimension": "clarity",
+          "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "primary": "copy",
+            "share": true,
+            "copy": true,
+            "save": true
+          }
+        },
+        {
+          "id": "cleaning.zorro.empty.clean_action",
+          "role": "clean_action",
+          "scope": {
+            "screen": "cleaning",
+            "state": "empty"
+          },
+          "field": "family",
+          "dimension": "clarity",
+          "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "enabled": true,
+            "explicitRefusal": true
+          }
+        },
+        {
+          "id": "bookmark_editor.zorro.invalid_nonempty.invalid_link_actions",
+          "role": "invalid_link_actions",
+          "scope": {
+            "screen": "bookmark_editor",
+            "state": "invalid_nonempty"
+          },
+          "field": "family",
+          "dimension": "clarity",
+          "authority": "docs/design/ui-design-rules.md#approval-and-fidelity",
+          "status": "approved",
+          "verification": "measured",
+          "evaluator": "action_states",
+          "expect": {
+            "saveEnabled": false,
+            "visitEnabled": true,
+            "copyEnabled": true
+          }
+        },
+        {
+          "id": "cleaning.zorro.parameter_toggle",
+          "role": "parameter_toggle",
+          "scope": {
+            "screen": "cleaning"
+          },
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#cleaning-approved-decisions-2026-11-14",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "control": "portrait",
+            "targetDp": "$token:portraitTargetDp",
+            "frameDp": "$token:portraitFrameDp",
+            "writtenState": true
+          }
+        },
+        {
+          "id": "zorro.dark.neutral_speech",
+          "role": "neutral_speech",
+          "scope": {
+            "mode": "dark"
+          },
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#zorro-dark-speech-bubbles",
+          "status": "approved",
+          "verification": "measured",
+          "evaluator": "paint",
+          "expect": {
+            "fill": "$token:neutralSpeechFill",
+            "tail": "$token:neutralSpeechTail",
+            "ink": "$token:neutralSpeechInk",
+            "outline": "$token:neutralSpeechOutline"
+          }
+        },
+        {
+          "id": "zorro.neutral_portrait",
+          "role": "neutral_portrait",
+          "scope": {},
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#zorro-illustration-backdrops-approved-direction-2026-11-15",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "backdrop": "$token:neutralBackdrop",
+            "shape": "round"
+          }
+        },
+        {
+          "id": "zorro.warning_portrait",
+          "role": "warning_portrait",
+          "scope": {},
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#zorro-illustration-backdrops-approved-direction-2026-11-15",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "backdrop": "$token:warningBackdrop",
+            "shape": "comic burst"
+          }
+        },
+        {
+          "id": "zorro.error_portrait",
+          "role": "error_portrait",
+          "scope": {},
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#zorro-illustration-backdrops-approved-direction-2026-11-15",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "backdrop": "$token:errorBackdrop",
+            "shape": "octagon"
+          }
+        },
+        {
+          "id": "zorro.menu_portrait",
+          "role": "menu_portrait",
+          "scope": {},
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#zorro-illustration-backdrops-approved-direction-2026-11-15",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "backdrop": "$token:menuBackdrop",
+            "shape": "rounded tile"
+          }
+        },
+        {
+          "id": "zorro.portrait_crop",
+          "role": "portrait_crop",
+          "scope": {},
+          "field": "viewport",
+          "dimension": "appeal",
+          "authority": "docs/design/ui-design-rules.md#zorro-illustration-backdrops-approved-direction-2026-11-15",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "continuousLowerEdge": true,
+            "propsVisible": true
+          }
+        },
+        {
+          "id": "zorro.saved.stacked_message",
+          "role": "stacked_message",
+          "scope": {
+            "screen": "saved"
+          },
+          "field": "viewport",
+          "dimension": "appeal",
+          "authority": "docs/design/ui-design-rules.md#saved-approved-decisions-2026-11-15",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "centeredPortrait": true,
+            "tailAlignedBelowPortrait": true,
+            "textAlignment": "left"
+          }
+        },
+        {
+          "id": "zorro.dark.warning_speech",
+          "role": "warning_speech",
+          "scope": {
+            "mode": "dark"
+          },
+          "field": "family",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#zorro-dark-speech-bubbles",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "dedicatedColors": true,
+            "neutralTreatment": false
+          }
+        },
+        {
+          "id": "zorro.dark.error_speech",
+          "role": "error_speech",
+          "scope": {
+            "mode": "dark"
+          },
+          "field": "family",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#zorro-dark-speech-bubbles",
+          "status": "approved",
+          "verification": "manual",
+          "expect": {
+            "dedicatedColors": true,
+            "neutralTreatment": false
+          }
+        },
+        {
+          "id": "trial.viewer_hierarchy",
+          "role": "viewer_hierarchy",
+          "scope": {
+            "screen": "viewer"
+          },
+          "field": "family",
+          "dimension": "theme",
+          "authority": "docs/process/design-calibration.md#calibration-cases-from-the-rejected-galleries",
+          "status": "proposed",
+          "verification": "manual",
+          "expect": {
+            "failureDistinctFromDetails": true,
+            "localFailureCue": true,
+            "surfaceMatchesApprovedRole": true
+          }
+        },
+        {
+          "id": "zorro.light.neutral_speech",
+          "role": "neutral_speech",
+          "scope": {
+            "mode": "light"
+          },
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#settings-approved-batch-2026-11-24",
+          "status": "proposed",
+          "verification": "measured",
+          "evaluator": "paint",
+          "expect": {
+            "fill": "$token:neutralSpeechFill",
+            "tail": "$token:neutralSpeechTail",
+            "ink": "$token:neutralSpeechInk",
+            "outline": "$token:neutralSpeechOutline"
+          }
+        },
+        {
+          "id": "zorro.portrait_backdrop_present",
+          "role": "portrait_backdrop",
+          "scope": {},
+          "field": "reference",
+          "dimension": "theme",
+          "authority": "docs/design/ui-design-rules.md#zorro-illustration-backdrops-approved-direction-2026-11-15",
+          "status": "proposed",
+          "verification": "measured",
+          "evaluator": "paint",
+          "expect": {
+            "hasBackdrop": true
+          }
+        },
+        {
+          "id": "trial.speech_padding",
+          "role": "speech_padding",
+          "scope": {},
+          "field": "family",
+          "dimension": "theme",
+          "authority": "docs/process/design-calibration.md#calibration-cases-from-the-rejected-galleries",
+          "status": "proposed",
+          "verification": "measured",
+          "evaluator": "speech_padding",
+          "expect": {
+            "minClearStartDp": "$token:speechMinClearStartDp"
+          }
+        },
+        {
+          "id": "trial.cleaning.first_line_cue",
+          "role": "first_line_cue",
+          "scope": {
+            "screen": "cleaning"
+          },
+          "field": "viewport",
+          "dimension": "theme",
+          "authority": "docs/process/design-compliance.md#runtime-ui-snapshots-xml-and-imperative-java",
+          "status": "proposed",
+          "verification": "measured",
+          "evaluator": "first_line_alignment",
+          "expect": {
+            "within2Dp": true,
+            "fullyVisible": true
+          }
+        }
+      ]
+    }
+  },
+  "exceptions": []
+}

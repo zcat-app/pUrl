@@ -6,6 +6,7 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,6 +16,7 @@ import android.widget.TextView;
 import java.util.function.Consumer;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ui.OperationFailure;
 import crypto.crab.app.purl.ui.web.WebActivity.ViewerRoute;
 
 /** Collapses the loaded viewer's diagnostics while keeping its active disclosures and actions reachable. */
@@ -25,6 +27,7 @@ final class LoadedViewerNotices {
     private final ShareScrollView scroller;
     private final ViewerWarningRow warnings;
     private Notice dns;
+    private Runnable restoreOfflineActions;
     private final Notice script, forms, cookies, inspectionFailure;
     private final TextView i2pWarning;
     private Notice i2pLimit, i2pForms, lookupFailure;
@@ -63,20 +66,20 @@ final class LoadedViewerNotices {
     }
 
     void showLookupFailure(TextView action, int message) {
+        final var palette = windowPalette();
+        final var copy = failureText(palette, zorro, root.getContext().getString(message));
         if (lookupFailure == null) {
             var context = root.getContext();
             var card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(12), dp(12), dp(12), dp(12));
-            card.setBackgroundResource(zorro ? R.drawable.e_bg_bubble_banner_limit : R.drawable.b_bg_round12);
-            if (!zorro) card.setBackgroundTintList(context.getColorStateList(R.color.b_warn_container));
             var text = new TextView(context);
             text.setId(R.id.web_dns_failure_message);
             text.setTextSize(16);
-            text.setTextColor(context.getColor(zorro ? R.color.e_on_bubble : R.color.b_on_warn_container));
+            OperationFailure.surface(palette, zorro, card, text);
             text.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             text.setPadding(0, 0, 0, dp(8));
-            text.setText(message);
+            text.setText(copy);
             action.setId(R.id.web_dns_failure_action);
             card.addView(text, MATCH_PARENT, WRAP_CONTENT);
             card.addView(action, MATCH_PARENT, WRAP_CONTENT);
@@ -84,15 +87,188 @@ final class LoadedViewerNotices {
             lookupFailure = new Notice(card, R.id.web_dns_failure_message, R.string.web_dns_title, true,
                     R.id.web_dns_failure_action);
         } else {
-            lookupFailure.view.<TextView>findViewById(R.id.web_dns_failure_message).setText(message);
+            lookupFailure.view.<TextView>findViewById(R.id.web_dns_failure_message).setText(copy);
             lookupFailure.view.setVisibility(View.VISIBLE);
         }
+        if (message == R.string.web_dns_offline) emphasizeLoad(palette);
+        else restoreLookupActions();
         lookupFailure.place(isCollapsed(), 0);
         if (isCollapsed()) warnings.showFirst();
     }
 
+    // WebView can reset live qualifiers after inflation. Keep the Activity's selected palette.
+    private Context windowPalette() {
+        final var context = root.getContext();
+        return ViewerPresentation.activityOf(context)
+                instanceof crypto.crab.app.purl.ui.AppearanceActivity owner ? owner.presentationPalette() : context;
+    }
+
+    static CharSequence failureText(Context palette, boolean zorro, String text) {
+        final var styled = OperationFailure.copy(palette, zorro, text);
+        final var glyph = palette.getDrawable(zorro ? R.drawable.e_ic_block : R.drawable.b_ic_error).mutate();
+        glyph.setTint(OperationFailure.accent(palette, zorro));
+        final int size = palette.getResources().getDimensionPixelSize(R.dimen.notice_glyph);
+        final int gap = Math.round(8 * palette.getResources().getDisplayMetrics().density);
+        final int body = text.indexOf('\n') + 1;
+        styled.setSpan(new ViewerPresentation.RouteGlyphSpan(glyph, size, gap, 0),
+                0, body > 0 ? body : styled.length(), Spanned.SPAN_PARAGRAPH);
+        if (body > 0) styled.setSpan(new android.text.style.LeadingMarginSpan.Standard(size + gap),
+                body, styled.length(), Spanned.SPAN_PARAGRAPH);
+        return styled;
+    }
+
+    // Keep both original views and their focus, listeners, sizing and accessibility roles.
+    // The DNS action can be reused for a different reason during the same visit.
+    private void emphasizeLoad(Context palette) {
+        if (restoreOfflineActions != null) return;
+        final ViewerWordButton load = root.findViewById(R.id.tor_load_page);
+        final TextView change = lookupFailure.view.findViewById(R.id.web_dns_failure_action);
+        final var fill = load.getBackgroundTintList();
+        final var label = load.getTextColors();
+        final var icon = load.getIconTint();
+        final int stroke = load.getStrokeWidth();
+        final var background = change.getBackground();
+        final var colors = change.getTextColors();
+        final var typeface = change.getTypeface();
+        final int flags = change.getPaintFlags();
+        final var animator = change.getStateListAnimator();
+        final var restorePanel = styleRecoveryPanel(palette);
+        final var restoreDock = alignRecoveryActions(palette);
+        final var strip = PrivateViewerStatusStrip.find(root);
+        if (strip != null) strip.showOfflineEdges(palette);
+        restoreOfflineActions = () -> {
+            restorePanel.run();
+            restoreDock.run();
+            if (strip != null) strip.showOfflineEdges(null);
+            load.setBackgroundTintList(fill);
+            load.setTextColor(label);
+            load.setIconTint(icon);
+            load.setStrokeWidth(stroke);
+            change.setBackground(background);
+            change.setTextColor(colors);
+            change.setTypeface(typeface);
+            change.setPaintFlags(flags);
+            change.setStateListAnimator(animator);
+        };
+
+        load.setBackgroundTintList(palette.getColorStateList(zorro ? R.color.e_btn_bg_primary : R.color.b_btn_filled_bg));
+        final var ink = palette.getColorStateList(zorro ? R.color.e_btn_text_primary : R.color.b_btn_filled_fg);
+        load.setTextColor(ink);
+        load.setIconTint(ink);
+        if (!zorro) load.setStrokeWidth(0);
+
+        final int link = palette.getColor(zorro ? R.color.e_primary_text : R.color.b_on_error_container);
+        final var focus = new android.graphics.drawable.GradientDrawable();
+        focus.setCornerRadius(dp(zorro ? 6 : 24));
+        focus.setStroke(dp(2), link);
+        final var states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, focus);
+        states.addState(new int[]{android.R.attr.state_pressed}, focus);
+        change.setStateListAnimator(null);
+        change.setBackground(states);
+        change.setTextColor(link);
+        change.setTypeface(android.graphics.Typeface.DEFAULT);
+        change.setPaintFlags(flags | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+    }
+
+    private Runnable alignRecoveryActions(Context palette) {
+        final View bar = root.findViewById(R.id.viewer_state_bar);
+        final int start = bar.getPaddingStart(), end = bar.getPaddingEnd();
+        final View load = root.findViewById(R.id.tor_load_page);
+        final var margins = (ViewGroup.MarginLayoutParams) load.getLayoutParams();
+        final int gutter = palette.getResources().getDimensionPixelSize(zorro ? R.dimen.e_gutter : R.dimen.b_gutter);
+        bar.setPaddingRelative(gutter - margins.getMarginStart(), bar.getPaddingTop(),
+                gutter - margins.getMarginEnd(), bar.getPaddingBottom());
+
+        // Clear's text-scaled request count grows above the other icon wells at 200%.
+        // Reserve that height for all four wells so all captions share a baseline.
+        final int[] ids = {R.id.action_reload_icon_pill, R.id.add_address_icon_pill,
+                R.id.advanced_icon_pill, R.id.viewer_network_details_toggle_icon_pill};
+        final int[] previous = new int[ids.length];
+        final boolean large = palette.getResources().getConfiguration().fontScale >= ViewerPresentation.LARGEST_TEXT;
+        if (!zorro && large) {
+            final TextView count = root.findViewById(R.id.request_counter_value);
+            final var metrics = count.getPaint().getFontMetricsInt();
+            final int height = metrics.bottom - metrics.top + count.getPaddingTop() + count.getPaddingBottom();
+            for (int i = 0; i < ids.length; i++) {
+                final View well = root.findViewById(ids[i]);
+                previous[i] = well.getMinimumHeight();
+                well.setMinimumHeight(Math.max(previous[i], height));
+            }
+        }
+        return () -> {
+            bar.setPaddingRelative(start, bar.getPaddingTop(), end, bar.getPaddingBottom());
+            if (!zorro && large) for (int i = 0; i < ids.length; i++)
+                root.findViewById(ids[i]).setMinimumHeight(previous[i]);
+        };
+    }
+
+    private Runnable styleRecoveryPanel(Context palette) {
+        final View card = lookupFailure.view;
+        final TextView message = card.findViewById(R.id.web_dns_failure_message);
+        final int oldBreaks = message.getBreakStrategy();
+        final int oldHyphenation = message.getHyphenationFrequency();
+        final var config = palette.getResources().getConfiguration();
+        final boolean balance = zorro && (config.screenWidthDp >= 600 || config.fontScale >= ViewerPresentation.LARGEST_TEXT);
+        if (balance) {
+            message.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
+            message.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        }
+        final View slot = lookupFailure.marker == null ? card : lookupFailure.marker;
+        final var layout = (LinearLayout.LayoutParams) slot.getLayoutParams();
+        final var originalLayout = new LinearLayout.LayoutParams(layout);
+        if (zorro) {
+            // This notice is app guidance, outside the padded column that owns Network details.
+            final int gutter = palette.getResources().getDimensionPixelSize(R.dimen.e_gutter);
+            layout.setMarginStart(gutter);
+            layout.setMarginEnd(gutter);
+            card.setPaddingRelative(dp(16), dp(14), dp(16), dp(14));
+        }
+        layout.topMargin = dp(8);
+        slot.setLayoutParams(layout);
+
+        // Keep the entire details action within its single outer card.
+        final View details = root.findViewById(R.id.viewer_state_details);
+        final var detailBackground = details.getBackground();
+        final var detailTint = details.getBackgroundTintList();
+        final var params = (LinearLayout.LayoutParams) details.getLayoutParams();
+        final int top = params.topMargin;
+        final var column = (View) details.getParent();
+        final int start = column.getPaddingStart(), end = column.getPaddingEnd();
+        final int above = column.getPaddingTop(), below = column.getPaddingBottom();
+        column.setPaddingRelative(0, 0, 0, 0);
+        params.topMargin = 0;
+        details.setLayoutParams(params);
+        final var selection = new android.util.TypedValue();
+        details.setBackgroundTintList(null);
+        if (palette.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, selection, true))
+            details.setBackgroundResource(selection.resourceId);
+        else details.setBackground(null);
+        return () -> {
+            card.setPadding(dp(12), dp(12), dp(12), dp(12));
+            final View currentSlot = lookupFailure.marker == null ? card : lookupFailure.marker;
+            currentSlot.setLayoutParams(originalLayout);
+            if (balance) {
+                message.setBreakStrategy(oldBreaks);
+                message.setHyphenationFrequency(oldHyphenation);
+            }
+            details.setBackground(detailBackground);
+            details.setBackgroundTintList(detailTint);
+            params.topMargin = top;
+            details.setLayoutParams(params);
+            column.setPaddingRelative(start, above, end, below);
+        };
+    }
+
+    private void restoreLookupActions() {
+        if (restoreOfflineActions == null) return;
+        restoreOfflineActions.run();
+        restoreOfflineActions = null;
+    }
+
     void clearLookupFailure() {
         if (lookupFailure == null) return;
+        restoreLookupActions();
         lookupFailure.place(false);
         ((ViewGroup) lookupFailure.view.getParent()).removeView(lookupFailure.view);
         lookupFailure = null;

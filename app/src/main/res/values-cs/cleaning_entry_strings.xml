@@ -9,9 +9,9 @@
   <string name="design_how_2_t">Zkontrolujte, co se ponechá</string>
   <string name="design_how_2_d">Ve výchozím stavu parametry odstraní. Uložená pravidla webu ponechají potřebné parametry. Každý parametr můžete ponechat nebo odstranit.</string>
   <string name="design_how_3_t">Použijte vyčištěný odkaz</string>
-  <string name="design_how_3_d">Sdílejte, kopírujte, ukládejte nebo otevřete v prohlížeči. Zpět vrací až 20 kroků.</string>
+  <string name="design_how_3_d">Sdílejte, kopírujte, ukládejte nebo navštivte přes Web, Tor, Nym či I2P. Zpět vrací až 20 kroků.</string>
   <string name="design_tip_title">Tip</string>
-  <string name="design_tip_empty">Vložte odkaz. Odstraním zbytečné parametry. Uložená pravidla webu ponechají potřebné parametry.</string>
+  <string name="design_tip_empty">Vložte odkaz k vyčištění parametrů. Pro otevření přes Přímo, Tor, Nym nebo I2P použijte Domů → Navštívit.</string>
   <string name="design_ways_in">Další cesty dovnitř</string>
   <string name="design_cleaned_link_editable">Vyčištěný odkaz (upravitelný)</string>
   <string name="design_nothing_to_cut">Není co ostřihnout</string>

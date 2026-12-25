@@ -9,9 +9,9 @@
   <string name="design_how_2_t">Review what is kept</string>
   <string name="design_how_2_d">Parameters are removed by default. Saved site rules keep the needed ones. You can keep or remove each parameter.</string>
   <string name="design_how_3_t">Use the cleaned link</string>
-  <string name="design_how_3_d">Share, copy, save or open it in the viewer. Undo goes back up to 20 steps.</string>
+  <string name="design_how_3_d">Share, copy, save, or visit via Web, Tor, Nym, or I2P. Undo goes back up to 20 steps.</string>
   <string name="design_tip_title">Tip</string>
-  <string name="design_tip_empty">Paste a link. I’ll remove unnecessary parameters. Saved site rules keep the needed ones.</string>
+  <string name="design_tip_empty">Paste a link to clean its parameters. To open via Direct, Tor, Nym, or I2P, use Home → Visit.</string>
   <string name="design_ways_in">Other ways in</string>
   <string name="design_cleaned_link_editable">Cleaned link (editable)</string>
   <string name="design_nothing_to_cut">Nothing to cut</string>

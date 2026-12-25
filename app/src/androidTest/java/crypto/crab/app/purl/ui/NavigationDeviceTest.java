@@ -249,7 +249,7 @@ public final class NavigationDeviceTest {
         } finally { assertTrue(SharedPreferencesUtils.setAppLanguage(context, original)); }
     }
 
-    @Test public void homeClearIconWipesDraftAndEmptyCleanOpensFreshEmptyEditor() {
+    @Test public void homeClearIconWipesDraftEmptyCleanStaysOnHomeAndCleaningClearReturnsHome() {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var children = new java.util.ArrayList<AppearanceActivity>();
         try (var home = ActivityScenario.launch(MainActivity.class)) {
@@ -257,23 +257,17 @@ public final class NavigationDeviceTest {
                 final com.google.android.material.textfield.TextInputLayout box =
                         activity.findViewById(R.id.home_route_field_box);
                 final EditText field = activity.findViewById(R.id.home_field);
+                final android.widget.TextView refusal = activity.findViewById(R.id.url_edit_refusal);
                 assertFalse("End clear icon hidden while Home field is empty", box.isEndIconVisible());
+                // Tapping Clean on empty Home stays on Home with inline empty-input refusal.
+                assertTrue(activity.findViewById(R.id.manual).performClick());
+                assertEquals(android.view.View.VISIBLE, activity.findViewById(R.id.url_edit_message).getVisibility());
+                assertEquals(activity.getString(R.string.design_entry_error_empty), refusal.getText().toString());
                 field.setText("https://example.invalid/old?utm_source=1");
+                assertEquals(android.view.View.GONE, activity.findViewById(R.id.url_edit_message).getVisibility());
                 assertTrue("End clear icon visible once Home field has text", box.isEndIconVisible());
                 assertEquals(activity.getString(R.string.home_clear_link), String.valueOf(box.getEndIconContentDescription()));
-                assertTrue(activity.findViewById(R.id.manual).performClick());
-            });
-            final var first = resumed(PurlActivity.class);
-            children.add(first);
-            instrumentation.runOnMainSync(() -> {
-                assertEquals("https://example.invalid/old", first.<EditText>findViewById(R.id.base_url).getText().toString());
-                first.startActivity(new Intent(first, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-            });
-            resumed(MainActivity.class);
-            home.onActivity(activity -> {
-                final com.google.android.material.textfield.TextInputLayout box =
-                        activity.findViewById(R.id.home_route_field_box);
-                final EditText field = activity.findViewById(R.id.home_field);
+                // Home end clear icon wipes unfocused non-empty draft and hides itself.
                 field.clearFocus();
                 assertTrue("End clear icon stays visible on unfocused non-empty Home draft", box.isEndIconVisible());
                 final android.view.View clearIcon = box.findViewById(com.google.android.material.R.id.text_input_end_icon);
@@ -282,31 +276,65 @@ public final class NavigationDeviceTest {
                 assertEquals("", field.getText().toString());
                 assertFalse("End clear icon hides after clearing Home draft", box.isEndIconVisible());
                 assertTrue(activity.findViewById(R.id.manual).performClick());
-            });
-            final var fresh = resumedAfter(PurlActivity.class, first);
-            children.add(fresh);
-            assertNotSame("Empty Home Clean opens a fresh empty editor instead of resurfacing stale draft", first, fresh);
-            instrumentation.runOnMainSync(() -> {
-                assertEquals(android.view.View.GONE, fresh.findViewById(R.id.clean_result_group).getVisibility());
-                assertEquals(android.view.View.VISIBLE, fresh.findViewById(R.id.clean_entry_panel).getVisibility());
-                assertEquals("", fresh.<EditText>findViewById(R.id.original_url).getText().toString());
-                // Type an uncommitted draft in empty entry mode, return to Home, and tap Clean while Home is still empty.
-                fresh.<EditText>findViewById(R.id.original_url).setText("https://example.invalid/uncommitted");
-                fresh.startActivity(new Intent(fresh, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
-            });
-            resumed(MainActivity.class);
-            home.onActivity(activity -> {
-                assertEquals("", activity.<EditText>findViewById(R.id.home_field).getText().toString());
+                assertEquals(android.view.View.VISIBLE, activity.findViewById(R.id.url_edit_message).getVisibility());
+                assertEquals(activity.getString(R.string.design_entry_error_empty), refusal.getText().toString());
+
+                // Enter a link and open Cleaning from Home.
+                field.setText("https://example.invalid/old?utm_source=1");
                 assertTrue(activity.findViewById(R.id.manual).performClick());
             });
-            final var secondEmpty = resumedAfter(PurlActivity.class, fresh);
-            children.add(secondEmpty);
-            assertNotSame("Empty Home Clean must not resurface an uncommitted empty-origin draft", fresh, secondEmpty);
+            final var editor = resumed(PurlActivity.class);
+            children.add(editor);
             instrumentation.runOnMainSync(() -> {
-                assertEquals(android.view.View.GONE, secondEmpty.findViewById(R.id.clean_result_group).getVisibility());
-                assertEquals(android.view.View.VISIBLE, secondEmpty.findViewById(R.id.clean_entry_panel).getVisibility());
-                assertEquals("", secondEmpty.<EditText>findViewById(R.id.original_url).getText().toString());
+                assertEquals("https://example.invalid/old", editor.<EditText>findViewById(R.id.base_url).getText().toString());
+                assertTrue(editor.findViewById(R.id.clear_link).performClick());
             });
+            // Confirming Clear on a Home-opened Cleaning screen returns straight to cleared Home.
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.click());
+            resumed(MainActivity.class);
+            home.onActivity(activity -> {
+                final com.google.android.material.textfield.TextInputLayout box =
+                        activity.findViewById(R.id.home_route_field_box);
+                final EditText field = activity.findViewById(R.id.home_field);
+                assertEquals("", field.getText().toString());
+                assertFalse("End clear icon hidden after Cleaning Clear returned to Home", box.isEndIconVisible());
+                assertEquals(android.view.View.GONE, activity.findViewById(R.id.url_edit_message).getVisibility());
+                assertTrue("Home-opened Cleaning finished after confirmed Clear", editor.isFinishing() || editor.isDestroyed());
+                // Typing a new link and recreating Home must keep the new link (CLEAR_DRAFT was consumed).
+                field.setText("https://example.invalid/fresh");
+                // Spoofed external CLEAR_DRAFT intent without matching Home token must be ignored.
+                activity.startActivity(new Intent(activity, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(MainActivity.HOME_CLEAR_TOKEN, "forged-token")
+                        .putExtra(MainActivity.CLEAR_DRAFT, "https://example.invalid/fresh"));
+            });
+            home.recreate();
+            home.onActivity(activity -> {
+                final EditText field = activity.findViewById(R.id.home_field);
+                assertEquals("https://example.invalid/fresh", field.getText().toString());
+                // Open Cleaning for draft A, return to Home and replace with competing draft B, then Clear A: B must survive.
+                assertTrue(activity.findViewById(R.id.manual).performClick());
+            });
+            final var oldEditor = resumed(PurlActivity.class);
+            children.add(oldEditor);
+            instrumentation.runOnMainSync(() -> oldEditor.startActivity(
+                    new Intent(oldEditor, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)));
+            resumed(MainActivity.class);
+            home.onActivity(activity -> activity.<EditText>findViewById(R.id.home_field)
+                    .setText("https://example.invalid/competing"));
+            instrumentation.runOnMainSync(() -> oldEditor.startActivity(
+                    new Intent(oldEditor, PurlActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)));
+            resumed(PurlActivity.class);
+            instrumentation.runOnMainSync(() -> assertTrue(oldEditor.findViewById(R.id.clear_link).performClick()));
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.click());
+            resumed(MainActivity.class);
+            home.onActivity(activity -> assertEquals("Clearing an older link must not clobber a newer Home draft",
+                    "https://example.invalid/competing",
+                    activity.<EditText>findViewById(R.id.home_field).getText().toString()));
         } finally {
             instrumentation.runOnMainSync(() -> {
                 for (var child : children) if (!child.isFinishing() && !child.isDestroyed()) child.finish();

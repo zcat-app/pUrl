@@ -26,14 +26,14 @@
     <string name="guide_b1_demo_after">youtube.​com/​watch?​v=​dQw4w9WgXcQ</string>
     <string name="guide_b1_demo_cd">Ejemplo. Antes: un enlace de YouTube con dos parámetros de seguimiento, si y utm_source. Después: el mismo enlace solo con el ID del vídeo.</string>
     <string name="guide_b1_s1_t">Trae un enlace</string>
-    <string name="guide_b1_s1_d">Comparte un enlace con pURL, usa su acción de selección de texto de Android o abre Limpiar y pégalo.</string>
+    <string name="guide_b1_s1_d">Comparte un enlace con pURL, usa su acción de selección de texto de Android o pégalo en Inicio y toca Limpiar.</string>
     <string name="guide_b1_s2_t">Revisa los parámetros</string>
     <string name="guide_b1_s2_d">Usa el interruptor para conservar o quitar un parámetro. Toca el motivo breve para ver los detalles. El botón «^1» deshace el último cambio.</string>
     <string name="guide_b1_s3_t">Usa el enlace limpio</string>
     <string name="guide_b1_s3_d">Compártelo, cópialo, guárdalo o ábrelo en el visor con la ruta que elijas.</string>
     <string name="guide_e1_intro">Cuatro pasos de un enlace rastreado a uno limpio.</string>
     <string name="guide_e1_s1_t">Envía un enlace</string>
-    <string name="guide_e1_s1_d">Comparte un enlace con pURL, selecciona texto y elige “pURL - edit”, o abre Limpiar desde Inicio.</string>
+    <string name="guide_e1_s1_d">Comparte un enlace con pURL, selecciona texto y elige “pURL - edit”, o pégalo en Inicio y toca Limpiar.</string>
     <string name="guide_e1_s2_t">Se recortan los parámetros</string>
     <string name="guide_e1_s2_d">Todos los parámetros se eliminan por defecto. Las reglas de cada sitio conservan lo esencial, como el ID de un vídeo de YouTube o una búsqueda.</string>
     <string name="guide_e1_s3_t">Revisas la lista</string>

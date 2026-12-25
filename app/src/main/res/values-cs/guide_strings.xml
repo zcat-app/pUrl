@@ -26,14 +26,14 @@
     <string name="guide_b1_demo_after">youtube.​com/​watch?​v=​dQw4w9WgXcQ</string>
     <string name="guide_b1_demo_cd">Příklad. Před: odkaz na YouTube se dvěma sledovacími parametry, si a utm_source. Po: stejný odkaz jen s ID videa.</string>
     <string name="guide_b1_s1_t">Přineste odkaz</string>
-    <string name="guide_b1_s1_d">Sdílejte odkaz do pURL, použijte jeho akci při výběru textu v Androidu nebo otevřete Čištění a vložte jej.</string>
+    <string name="guide_b1_s1_d">Sdílejte odkaz do pURL, použijte jeho akci při výběru textu v Androidu nebo jej vložte na obrazovce Domů a klepněte na Vyčistit.</string>
     <string name="guide_b1_s2_t">Zkontrolujte parametry</string>
     <string name="guide_b1_s2_d">Přepínačem parametr ponecháte nebo odeberete. Klepnutím na krátký důvod otevřete podrobnosti. Tlačítko „^1“ vrátí poslední úpravu.</string>
     <string name="guide_b1_s3_t">Použijte čistý odkaz</string>
     <string name="guide_b1_s3_d">Sdílejte jej, zkopírujte, uložte nebo otevřete v prohlížeči zvolenou trasou.</string>
     <string name="guide_e1_intro">Čtyři kroky od sledovaného odkazu k čistému.</string>
     <string name="guide_e1_s1_t">Pošlete odkaz</string>
-    <string name="guide_e1_s1_d">Sdílejte odkaz do pURL, vyberte text a zvolte „pURL - edit“ nebo z domovské stránky otevřete Čištění.</string>
+    <string name="guide_e1_s1_d">Sdílejte odkaz do pURL, vyberte text a zvolte „pURL - edit“ nebo jej vložte na obrazovce Domů a klepněte na Vyčistit.</string>
     <string name="guide_e1_s2_t">Parametry se odstraní</string>
     <string name="guide_e1_s2_d">Každý parametr se ve výchozím stavu vynechá. Pravidla webů ponechají podstatné, třeba ID videa na YouTube nebo hledaný dotaz.</string>
     <string name="guide_e1_s3_t">Zkontrolujete seznam</string>

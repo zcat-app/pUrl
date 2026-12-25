@@ -26,14 +26,14 @@
     <string name="guide_b1_demo_after">youtube.​com/​watch?​v=​dQw4w9WgXcQ</string>
     <string name="guide_b1_demo_cd">Пример. До: ссылка YouTube с двумя параметрами отслеживания, si и utm_source. После: та же ссылка только с ID видео.</string>
     <string name="guide_b1_s1_t">Передайте ссылку</string>
-    <string name="guide_b1_s1_d">Поделитесь ссылкой с pURL, используйте его действие выделения текста Android или откройте очистку и вставьте ссылку.</string>
+    <string name="guide_b1_s1_d">Поделитесь ссылкой с pURL, используйте его действие выделения текста Android или вставьте её на экране «Главная» и нажмите «Очистить».</string>
     <string name="guide_b1_s2_t">Проверьте параметры</string>
     <string name="guide_b1_s2_d">Переключатель сохраняет или удаляет параметр. Нажмите краткую причину, чтобы открыть подробности. Кнопка «^1» отменяет последнюю правку.</string>
     <string name="guide_b1_s3_t">Используйте чистую ссылку</string>
     <string name="guide_b1_s3_d">Поделитесь ею, скопируйте, сохраните или откройте в просмотре по выбранному маршруту.</string>
     <string name="guide_e1_intro">Четыре шага от отслеживаемой ссылки к чистой.</string>
     <string name="guide_e1_s1_t">Отправьте ссылку</string>
-    <string name="guide_e1_s1_d">Поделитесь ссылкой с pURL, выделите текст и выберите «pURL - edit» или откройте очистку с главного экрана.</string>
+    <string name="guide_e1_s1_d">Поделитесь ссылкой с pURL, выделите текст и выберите «pURL - edit» или вставьте её на экране «Главная» и нажмите «Очистить».</string>
     <string name="guide_e1_s2_t">Параметры вырезаются</string>
     <string name="guide_e1_s2_d">По умолчанию убирается каждый параметр. Правила сайтов сохраняют главное, например ID видео на YouTube или поисковый запрос.</string>
     <string name="guide_e1_s3_t">Вы проверяете список</string>

@@ -97,6 +97,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private int fieldIndex;
     private ViewGroup.LayoutParams fieldParams;
     private android.graphics.drawable.Drawable fieldBackground;
+    private android.content.res.ColorStateList fieldTextColors;
+    private android.content.res.ColorStateList fieldHintTextColors;
     private CharSequence fieldHint;
     private final int[] fieldPadding = new int[4];
     private int fieldMinHeight;
@@ -438,7 +440,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 .setTitle(R.string.clean_clear_confirm_title)
                 .setMessage(R.string.clean_clear_confirm_body)
                 .setPositiveButton(R.string.clean_clear_confirm_action, (d, which) -> {
-                    if (openSheet == d && isSafeContext(this)) resetToEmptyEntry();
+                    if (openSheet == d && isSafeContext(this)) clearAndLeaveOrReset();
                 })
                 .setNegativeButton(R.string.clean_clear_confirm_cancel, null)
                 .create();
@@ -459,6 +461,24 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         crypto.crab.app.purl.ui.web.ViewerPresentation.adaptDialog(dialog, this);
     }
 
+    /** When launched from Home, confirmed Clear clears Home's matching draft and returns straight to Home; standalone launches reset to the unified empty entry screen. */
+    private void clearAndLeaveOrReset() {
+        final String token = getIntent().getStringExtra(MainActivity.HOME_CLEAR_TOKEN);
+        final String typed = getIntent().getStringExtra(URL_TYPED_ENTRY);
+        if (!isTriggeredFromOutside && token != null && typed != null) {
+            nymOpen.dismiss();
+            session.clear();
+            cleared = true;
+            startActivity(new Intent(this, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(MainActivity.HOME_CLEAR_TOKEN, token)
+                    .putExtra(MainActivity.CLEAR_DRAFT, typed));
+            finish();
+            return;
+        }
+        resetToEmptyEntry();
+    }
+
     /** Confirmed Clear discards the current link and returns cleanly to the initial empty entry screen. */
     private void resetToEmptyEntry() {
         nymOpen.dismiss();
@@ -469,7 +489,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         isTriggeredFromOutside = false;
         final var cleanIntent = new Intent(getIntent());
         cleanIntent.removeExtra(URL_TO_PROCESS);
-        cleanIntent.removeExtra("home.entry");
+        cleanIntent.removeExtra(MainActivity.HOME_ENTRY);
+        cleanIntent.removeExtra(MainActivity.HOME_CLEAR_TOKEN);
         cleanIntent.putExtra(URL_TYPED_ENTRY, "");
         setIntent(cleanIntent);
         final View choose = findViewById(R.id.clean_choose_link);
@@ -1028,18 +1049,22 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         ((ViewGroup) originalUrlEditText.getParent()).removeView(originalUrlEditText);
         if (entry) {
             final var params = new FrameLayout.LayoutParams(-1, -2);
-            if (!zorro()) params.topMargin = dp(8);
             host.addView(originalUrlEditText, 0, params);
             originalUrlEditText.setBackgroundResource(zorro() ? R.drawable.e_bg_entry_field : R.drawable.b_bg_field_outline);
-            if (zorro()) { originalUrlEditText.setPadding(dp(12), dp(12), dp(12), dp(12)); originalUrlEditText.setHint(R.string.design_https); }
-            else { originalUrlEditText.setPadding(dp(52), dp(18), dp(44), dp(14)); originalUrlEditText.setHint(null); }
-            originalUrlEditText.setMinHeight(dp(zorro() ? 64 : 60));
+            final int pad = dp(zorro() ? 12 : 14);
+            originalUrlEditText.setPadding(pad, pad, pad, pad);
+            originalUrlEditText.setHint(R.string.design_https);
+            originalUrlEditText.setTextColor(getColor(zorro() ? R.color.e_ink : R.color.b_on_bg));
+            originalUrlEditText.setHintTextColor(getColor(zorro() ? R.color.e_ink_soft : R.color.b_on_surface_variant));
+            originalUrlEditText.setMinHeight(dp(52));
         } else {
             fieldHome.addView(originalUrlEditText, Math.min(fieldIndex, fieldHome.getChildCount()), fieldParams);
             originalUrlEditText.setBackground(fieldBackground);
             originalUrlEditText.setPadding(fieldPadding[0], fieldPadding[1], fieldPadding[2], fieldPadding[3]);
             originalUrlEditText.setMinHeight(fieldMinHeight);
             originalUrlEditText.setHint(fieldHint);
+            if (fieldTextColors != null) originalUrlEditText.setTextColor(fieldTextColors);
+            if (fieldHintTextColors != null) originalUrlEditText.setHintTextColor(fieldHintTextColors);
             originalUrlEditText.setActivated(false);
         }
         final var legend = findViewById(R.id.entry_legend);
@@ -1055,6 +1080,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         fieldIndex = fieldHome.indexOfChild(originalUrlEditText);
         fieldParams = originalUrlEditText.getLayoutParams();
         fieldBackground = originalUrlEditText.getBackground();
+        fieldTextColors = originalUrlEditText.getTextColors();
+        fieldHintTextColors = originalUrlEditText.getHintTextColors();
         fieldHint = originalUrlEditText.getHint();
         fieldPadding[0] = originalUrlEditText.getPaddingLeft(); fieldPadding[1] = originalUrlEditText.getPaddingTop();
         fieldPadding[2] = originalUrlEditText.getPaddingRight(); fieldPadding[3] = originalUrlEditText.getPaddingBottom();
@@ -1073,22 +1100,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final View clipNotice = findViewById(R.id.entry_clip_notice);
         if (clipNotice instanceof TextView notice && paste instanceof TextView label)
             notice.setText(getString(R.string.clean_clip_note, label.getText()));
-        if (!zorro()) {
-            // The section heading labels this EditText; its platform role communicates editability.
-            // No duplicate outline legend or extra top inset is needed.
-            bindLegendInset(findViewById(R.id.entry_legend), originalUrlEditText, 18, true,
-                    findViewById(R.id.entry_link_icon), findViewById(R.id.entry_error_icon));
-        }
     }
 
-    /** Clear locks Check parameters (with the reason beside it) until a link exists; Zorro's Clean link stays and refuses an empty field with the error. */
+    /** Clear locks Clean (with the reason beside it) until a link exists; Zorro's Clean stays enabled and refuses an empty field with the error. */
     private void updateEntry() {
         final boolean empty = CleaningInput.blank(session.state().source);
         final View check = findViewById(R.id.entry_check);
         if (check != null && !zorro()) {
             check.setEnabled(!empty);
-            if (check instanceof com.google.android.material.button.MaterialButton button)
-                button.setIconResource(empty ? R.drawable.b_ic_lock : R.drawable.b_ic_clean);
         }
         setShown(R.id.entry_reason_row, empty);
     }
@@ -1103,31 +1122,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         if (layout == null || field.getScrollY() == 0) return;
         final int visible = field.getHeight() - field.getExtendedPaddingTop() - field.getExtendedPaddingBottom();
         if (layout.getHeight() <= visible) field.scrollTo(field.getScrollX(), 0);
-    }
-
-    /**
-     * Clear's outlined fields carry their label on the border. At large text a label can take two lines, so the field's first line of text
-     * starts below the label instead of under it, the label stops short of the field's far corner (the outline stays visible there), and the
-     * field's leading/trailing icons stay centred on that first line. Appearance only: no text, selection or listener is touched.
-     */
-    private void bindLegendInset(final View legend, final EditText field, final int baseTopDp, final boolean onlyInEntry, final View... icons) {
-        if (legend == null) return;
-        legend.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (onlyInEntry && !(field.getParent() instanceof FrameLayout)) return;
-            final int need = Math.max(dp(baseTopDp), bottom - top - dp(4));
-            if (field.getPaddingTop() != need) field.setPadding(field.getPaddingLeft(), need, field.getPaddingRight(), field.getPaddingBottom());
-            if (legend.getParent() instanceof View frame && frame.getWidth() > 0) {
-                final int reach = frame.getWidth() - dp(12) - dp(40);
-                if (legend instanceof TextView label && label.getMaxWidth() != reach) label.setMaxWidth(reach);
-            }
-            final int fieldTop = field.getParent() == legend.getParent() ? ((ViewGroup.MarginLayoutParams) field.getLayoutParams()).topMargin : dp(8);
-            final int centre = fieldTop + need + field.getLineHeight() / 2 - dp(12);
-            for (final View icon : icons) {
-                if (icon == null || !(icon.getLayoutParams() instanceof FrameLayout.LayoutParams params) || params.topMargin == centre) continue;
-                params.topMargin = centre;
-                icon.setLayoutParams(params);
-            }
-        });
     }
 
     /** Leaves entry for the normal result; the typed text, selection and Undo history stay in the one session. */
@@ -1175,7 +1169,6 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final View group = findViewById(R.id.entry_error_group);
         if (group != null) group.setVisibility(on ? VISIBLE : GONE);
         else setShown(R.id.entry_error_text, on);
-        setShown(R.id.entry_error_icon, on);
         originalUrlEditText.setActivated(on);
     }
 

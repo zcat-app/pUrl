@@ -9,9 +9,9 @@
   <string name="design_how_2_t">Проверьте, что сохраняется</string>
   <string name="design_how_2_d">По умолчанию параметры удаляются. Сохранённые правила сайта оставляют нужные. Каждый параметр можно сохранить или удалить.</string>
   <string name="design_how_3_t">Используйте очищенную ссылку</string>
-  <string name="design_how_3_d">Поделитесь, скопируйте, сохраните или откройте в просмотрщике. «Отменить» возвращает до 20 шагов.</string>
+  <string name="design_how_3_d">Поделитесь, скопируйте, сохраните или откройте через Web, Tor, Nym или I2P. «Отменить» возвращает до 20 шагов.</string>
   <string name="design_tip_title">Совет</string>
-  <string name="design_tip_empty">Вставьте ссылку. Я удалю лишние параметры. Сохранённые правила сайта оставят нужные.</string>
+  <string name="design_tip_empty">Вставьте ссылку, чтобы очистить параметры. Чтобы открыть её через Напрямую, Tor, Nym или I2P, используйте Главная → Перейти.</string>
   <string name="design_ways_in">Другие способы</string>
   <string name="design_cleaned_link_editable">Очищенная ссылка (можно править)</string>
   <string name="design_nothing_to_cut">Нечего срезать</string>

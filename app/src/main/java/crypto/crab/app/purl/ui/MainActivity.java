@@ -23,6 +23,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     private HomeRoutePicker homeRoutes;
     private UrlDraftEditText field;
+    private String clearToken;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -30,6 +31,8 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         ScreenCapturePolicy.attachActivity(this);
 
         setContentView(R.layout.main_activity);
+        clearToken = savedInstanceState != null ? savedInstanceState.getString(HOME_CLEAR_TOKEN) : null;
+        if (clearToken == null) clearToken = java.util.UUID.randomUUID().toString();
         click(R.id.guide, v -> startActivity(new Intent(this, UserGuideActivity.class)));
         click(R.id.action_info, v -> startActivity(new Intent(this, UserGuideActivity.class)));
 
@@ -109,7 +112,27 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         click(R.id.exit, v->{
             finish();
         });
+        clearHomeDraftIfRequested(getIntent());
 
+    }
+
+    @Override
+    protected void onNewIntent(final Intent intent) {
+        super.onNewIntent(intent);
+        clearHomeDraftIfRequested(intent);
+    }
+
+    private void clearHomeDraftIfRequested(@Nullable final Intent intent) {
+        if (intent == null || clearToken == null) return;
+        final String token = intent.getStringExtra(HOME_CLEAR_TOKEN);
+        final String expected = intent.getStringExtra(CLEAR_DRAFT);
+        if (!clearToken.equals(token) || expected == null) return;
+        intent.removeExtra(HOME_CLEAR_TOKEN);
+        intent.removeExtra(CLEAR_DRAFT);
+        if (field != null && expected.equals(field.getText().toString())) {
+            field.setText("");
+            field.showRefusal(0);
+        }
     }
 
     private static final String TIPS_HIDDEN = "home.tipsHidden";
@@ -224,12 +247,13 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         if (card != null) state.putBoolean(TIPS_HIDDEN, card.getVisibility() == android.view.View.GONE);
         homeRoutes.save(state);
         field.saveDraft(state, "home.url");
+        state.putString(HOME_CLEAR_TOKEN, clearToken);
         super.onSaveInstanceState(state);
     }
 
     private void openEditor() {
         final var typed = field.getText().toString();
-        if (!typed.isEmpty() && CleaningInput.blank(typed)) {
+        if (CleaningInput.blank(typed)) {
             field.showRefusal(R.string.design_entry_error_empty);
             return;
         }
@@ -238,11 +262,8 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             return;
         }
         final var intent = new Intent(this, PurlActivity.class)
-                .putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, typed);
-        if (typed.isEmpty()) {
-            startActivity(intent);
-            return;
-        }
+                .putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, typed)
+                .putExtra(HOME_CLEAR_TOKEN, clearToken);
         enterDraft(intent, PurlActivity.class, crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY,
                 SharedPreferencesUtils.isAppUseTor(this) ? R.id.visit_route_tor : R.id.visit_route_direct);
     }
@@ -252,7 +273,9 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         private final String id = java.util.UUID.randomUUID().toString();
     }
 
-    private static final String HOME_ENTRY = "home.entry";
+    static final String HOME_ENTRY = "home.entry";
+    static final String HOME_CLEAR_TOKEN = "home.clearToken";
+    static final String CLEAR_DRAFT = "home.clearDraft";
     private static final String HOME_ROUTE = "home.route";
 
     void enterDraft(Intent intent, Class<? extends AppearanceActivity> target, String inputKey, int route) {

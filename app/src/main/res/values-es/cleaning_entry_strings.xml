@@ -9,9 +9,9 @@
   <string name="design_how_2_t">Revisa lo que se conserva</string>
   <string name="design_how_2_d">Los parámetros se eliminan de forma predeterminada. Las reglas guardadas del sitio conservan los necesarios. Puedes conservar o eliminar cada parámetro.</string>
   <string name="design_how_3_t">Usa el enlace limpio</string>
-  <string name="design_how_3_d">Compártelo, cópialo, guárdalo o ábrelo en el visor. Deshacer retrocede hasta 20 pasos.</string>
+  <string name="design_how_3_d">Compártelo, cópialo, guárdalo o ábrelo por Web, Tor, Nym o I2P. Deshacer retrocede hasta 20 pasos.</string>
   <string name="design_tip_title">Consejo</string>
-  <string name="design_tip_empty">Pega un enlace. Eliminaré los parámetros innecesarios. Las reglas guardadas del sitio conservan los necesarios.</string>
+  <string name="design_tip_empty">Pega un enlace para limpiar sus parámetros. Para abrirlo por Directa, Tor, Nym o I2P, usa Inicio → Visitar.</string>
   <string name="design_ways_in">Otras formas de entrar</string>
   <string name="design_cleaned_link_editable">Enlace limpio (editable)</string>
   <string name="design_nothing_to_cut">Nada que recortar</string>

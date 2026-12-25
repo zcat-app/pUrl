@@ -26,14 +26,14 @@
     <string name="guide_b1_demo_after">youtube.​com/​watch?​v=​dQw4w9WgXcQ</string>
     <string name="guide_b1_demo_cd">Example. Before: a YouTube link with two tracking parameters, si and utm_source. After: the same link with only the video ID.</string>
     <string name="guide_b1_s1_t">Bring a link in</string>
-    <string name="guide_b1_s1_d">Share a link to pURL, use its Android text-selection action, or open Clean and paste.</string>
+    <string name="guide_b1_s1_d">Share a link to pURL, use its Android text-selection action, or paste it on Home and tap Clean.</string>
     <string name="guide_b1_s2_t">Check the parameters</string>
     <string name="guide_b1_s2_d">Use the switch to keep or drop a parameter. Tap the short reason for details. The “^1” button reverses the last edit.</string>
     <string name="guide_b1_s3_t">Use the clean link</string>
     <string name="guide_b1_s3_d">Share it, copy it, save it, or open it in the viewer with the route you choose.</string>
     <string name="guide_e1_intro">Four steps from a tracked link to a clean one.</string>
     <string name="guide_e1_s1_t">Send a link in</string>
-    <string name="guide_e1_s1_d">Share a link to pURL, select text and choose “pURL - edit”, or open Clean from Home.</string>
+    <string name="guide_e1_s1_d">Share a link to pURL, select text and choose “pURL - edit”, or paste it on Home and tap Clean.</string>
     <string name="guide_e1_s2_t">Parameters get cut</string>
     <string name="guide_e1_s2_d">Every parameter is dropped by default. Site rules keep the essentials, like YouTube’s video ID or a search query.</string>
     <string name="guide_e1_s3_t">You check the list</string>

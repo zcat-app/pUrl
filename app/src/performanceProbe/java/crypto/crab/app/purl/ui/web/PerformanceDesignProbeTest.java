@@ -223,6 +223,11 @@ public class PerformanceDesignProbeTest {
     @Test public void captureDesignScreensAndIme() throws Exception {
         observe(new Intent(context, MainActivity.class), MainActivity.class, s -> {
             capture("main");
+            // Empty Clean stays on Home with inline empty-input refusal; populate a synthetic link before opening cleaner.
+            touch(s, a -> a.findViewById(R.id.manual));
+            assertEquals("Empty Clean stays on Home with inline refusal",
+                    View.VISIBLE, (int) read(s, a -> a.findViewById(R.id.url_edit_message).getVisibility()));
+            stage(s, "main-populate", a -> ((EditText) a.findViewById(R.id.home_field)).setText(NORMAL));
             // Menu entry is a real touch, then wait for/close the child through an Activity monitor.
             var monitor = instrumentation.addMonitor(PurlActivity.class.getName(), null, false);
             try {
@@ -252,7 +257,10 @@ public class PerformanceDesignProbeTest {
             Intent intent = new Intent(context, PurlActivity.class);
             if (incoming) intent.putExtra(URL_TO_PROCESS, NORMAL);
             observe(intent, PurlActivity.class, s -> {
-                if (!incoming) stage(s, "manual-populate", a -> ((EditText)a.findViewById(R.id.original_url)).setText(NORMAL));
+                if (!incoming) {
+                    capture("cleaner-standalone-empty");
+                    stage(s, "manual-populate", a -> ((EditText)a.findViewById(R.id.original_url)).setText(NORMAL));
+                }
                 capture(incoming ? "cleaner-incoming" : "cleaner-manual");
                 if (!incoming) touch(s, a -> a.findViewById(R.id.action_detail));
                 touch(s, PerformanceDesignProbeTest::firstAction);

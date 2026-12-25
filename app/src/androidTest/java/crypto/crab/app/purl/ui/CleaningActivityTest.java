@@ -755,6 +755,7 @@ public class CleaningActivityTest {
                         a -> a.select(skin).mode(Appearance.Mode.LIGHT)));
                 try (ActivityScenario<PurlActivity> scenario = launch("https://example.org/watch?utm_source=test&id=42")) {
                     awaitFocus(scenario);
+                    final int[] resultColors = new int[2];
                     scenario.onActivity(activity -> {
                         final View edit = activity.findViewById(R.id.edit_result);
                         final View clear = activity.findViewById(R.id.clear_link);
@@ -770,6 +771,9 @@ public class CleaningActivityTest {
                         clear.getLocationOnScreen(clearLoc);
                         assertTrue(skin + " clear_link sits at least 8dp past edit_result",
                                 clearLoc[0] - (editLoc[0] + edit.getWidth()) >= gapPx - 1);
+                        final EditText orig = activity.findViewById(R.id.original_url);
+                        resultColors[0] = orig.getCurrentTextColor();
+                        resultColors[1] = orig.getCurrentHintTextColor();
                         assertOutput(activity, "https://example.org/watch");
                     });
 
@@ -810,11 +814,17 @@ public class CleaningActivityTest {
                         final EditText source = activity.findViewById(R.id.original_url);
                         assertEquals("", source.getText().toString());
                         org.junit.Assert.assertSame(activity.findViewById(R.id.entry_field_host), source.getParent());
-                        assertTrue(activity.findViewById(R.id.entry_paste).isShown());
-                        assertTrue(activity.findViewById(R.id.entry_check).isShown());
+                        assertEquals(R.id.original_url, activity.findViewById(R.id.entry_legend).getLabelFor());
+                        final View paste = activity.findViewById(R.id.entry_paste);
+                        final View clean = activity.findViewById(R.id.entry_check);
+                        assertTrue(paste.isShown());
+                        assertTrue(clean.isShown());
+                        final int min48 = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+                        assertTrue(skin + " entry_paste height >= 48dp", paste.getHeight() >= min48);
+                        assertTrue(skin + " entry_check height >= 48dp", clean.getHeight() >= min48);
                     });
 
-                    // Recreation preserves the empty entry state, and entering a new link works cleanly.
+                    // Recreation preserves the empty entry state, and entering a new link restores result label and colors.
                     scenario.recreate();
                     awaitFocus(scenario);
                     scenario.onActivity(activity -> {
@@ -826,6 +836,11 @@ public class CleaningActivityTest {
                         assertTrue(activity.findViewById(R.id.entry_check).performClick());
                         assertEquals(View.VISIBLE, activity.findViewById(R.id.clean_result_group).getVisibility());
                         assertEquals(View.GONE, activity.findViewById(R.id.clean_entry_panel).getVisibility());
+                        assertEquals(R.id.original_url, activity.findViewById(R.id.cleaning_source_label).getLabelFor());
+                        assertEquals(skin + " text color restored on leaving entry mode",
+                                resultColors[0], source.getCurrentTextColor());
+                        assertEquals(skin + " hint color restored on leaving entry mode",
+                                resultColors[1], source.getCurrentHintTextColor());
                         assertOutput(activity, "https://seznam.cz/");
                     });
                 }

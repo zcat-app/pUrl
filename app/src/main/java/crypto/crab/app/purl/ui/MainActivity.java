@@ -21,9 +21,15 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
  */
 public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
+    private static final java.util.Set<String> FINISHED_TOKENS =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
     private HomeRoutePicker homeRoutes;
     private UrlDraftEditText field;
     private String clearToken;
+    private final androidx.activity.result.ActivityResultLauncher<Intent> cleanLauncher =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+                    this::onCleanResult);
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -112,23 +118,25 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         click(R.id.exit, v->{
             finish();
         });
-        clearHomeDraftIfRequested(getIntent());
 
     }
 
     @Override
-    protected void onNewIntent(final Intent intent) {
-        super.onNewIntent(intent);
-        clearHomeDraftIfRequested(intent);
+    protected void onDestroy() {
+        if (isFinishing() && clearToken != null) FINISHED_TOKENS.add(clearToken);
+        super.onDestroy();
     }
 
-    private void clearHomeDraftIfRequested(@Nullable final Intent intent) {
-        if (intent == null || clearToken == null) return;
-        final String token = intent.getStringExtra(HOME_CLEAR_TOKEN);
-        final String expected = intent.getStringExtra(CLEAR_DRAFT);
+    static boolean isHomeOriginGone(final android.app.Activity activity, @Nullable final String token) {
+        return token == null || FINISHED_TOKENS.contains(token) || activity.isTaskRoot();
+    }
+
+    private void onCleanResult(final androidx.activity.result.ActivityResult result) {
+        if (result.getResultCode() != RESULT_OK || result.getData() == null || clearToken == null) return;
+        final Intent data = result.getData();
+        final String token = data.getStringExtra(HOME_CLEAR_TOKEN);
+        final String expected = data.getStringExtra(CLEAR_DRAFT);
         if (!clearToken.equals(token) || expected == null) return;
-        intent.removeExtra(HOME_CLEAR_TOKEN);
-        intent.removeExtra(CLEAR_DRAFT);
         if (field != null && expected.equals(field.getText().toString())) {
             field.setText("");
             field.showRefusal(0);
@@ -265,7 +273,8 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 .putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, typed)
                 .putExtra(HOME_CLEAR_TOKEN, clearToken);
         enterDraft(intent, PurlActivity.class, crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY,
-                SharedPreferencesUtils.isAppUseTor(this) ? R.id.visit_route_tor : R.id.visit_route_direct);
+                SharedPreferencesUtils.isAppUseTor(this) ? R.id.visit_route_tor : R.id.visit_route_direct,
+                cleanLauncher);
     }
 
     /** Per live Home, including configuration changes. No identity survives process loss. */
@@ -279,15 +288,25 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private static final String HOME_ROUTE = "home.route";
 
     void enterDraft(Intent intent, Class<? extends AppearanceActivity> target, String inputKey, int route) {
+        enterDraft(intent, target, inputKey, route, null);
+    }
+
+    private void enterDraft(Intent intent, Class<? extends AppearanceActivity> target, String inputKey, int route,
+                            @Nullable androidx.activity.result.ActivityResultLauncher<Intent> launcher) {
         final String entry = new androidx.lifecycle.ViewModelProvider(this).get(HomeEntry.class).id;
         final Intent previous = foremostDraft(target);
         intent.putExtra(HOME_ENTRY, entry).putExtra(HOME_ROUTE, route);
-        if (previous != null && entry.equals(previous.getStringExtra(HOME_ENTRY))
+        final boolean reorder = previous != null && entry.equals(previous.getStringExtra(HOME_ENTRY))
                 && route == previous.getIntExtra(HOME_ROUTE, 0)
-                && intent.getStringExtra(inputKey).equals(previous.getStringExtra(inputKey))) {
+                && intent.getStringExtra(inputKey).equals(previous.getStringExtra(inputKey));
+        if (reorder) {
             intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(intent);
+        } else if (launcher != null) {
+            launcher.launch(intent);
+        } else {
+            startActivity(intent);
         }
-        startActivity(intent);
     }
 
     private boolean panesStacked;

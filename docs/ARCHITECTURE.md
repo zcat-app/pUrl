@@ -195,7 +195,7 @@ acceptance, and do not resolve the separate long-URL native text-layout cost.
 
 | Trigger | Activity | Behaviour |
 | --- | --- | --- |
-| Launcher | `ui.MainActivity` | Shared Home draft. Clean opens `PurlActivity`. Visit opens `VisitActivity` with the populated draft and its initial route. The Home Menu and navigation open their existing Activity owners. |
+| Launcher | `ui.MainActivity` | Shared Home draft. Clean requires a nonblank link (refusing blank input inline on Home) and opens `PurlActivity` via an Activity Result contract so confirmed Clear returns to and clears only the originating Home when its draft still matches. Visit opens `VisitActivity` with the populated draft and its initial route. The Home Menu and navigation open their existing Activity owners. |
 | Text selection ("pURL - cut") | `ui.preprocess.ClipboardActivity` | silent clean, result straight to clipboard + toast, no UI |
 | Text selection ("pURL - edit") | `ui.preprocess.ContextActivity` | forwards to `PurlActivity` for manual editing |
 | Share sheet (`ACTION_SEND`) | `ui.ShareActivity` | forwards the exact text and share action to `PurlActivity` |
@@ -1657,10 +1657,19 @@ return through their original recreation handoffs. This path never recreates a v
 
 Populated Home actions can resume the foremost live editor of that type in the same
 task when its Home identity, original link and initial route still match. The edited
-draft is retained and opening remains explicit. Empty navigation keeps the existing
-task reorder. External entry supplies no Home identity. Bookmark and sharing-server
-editors compare the editable values with their baseline on Back. Only changed drafts
-ask for confirmation. No draft file or new save authority is created.
+draft is retained and opening remains explicit. Empty Home Clean stays on Home with
+the inline empty-input refusal instead of launching an empty editor; empty Home Visit
+keeps its existing navigation. Home launches a new `PurlActivity` through an
+`ActivityResultLauncher` with a per-Home saved-state token (`home.clearToken`).
+Confirmed Clear in `PurlActivity` verifies the Android-authenticated calling
+`MainActivity` (`getCallingActivity()`) and that the originating Home is still alive
+in the task; when valid, it finishes with `RESULT_OK` carrying the token and original
+typed draft so only that originating Home clears its field if the draft still matches,
+preserving competing drafts, unrelated Home instances and Back order. External,
+standalone, forged or orphaned launches reset in place to the unified empty entry
+panel without returning to Home. External entry supplies no Home identity. Bookmark
+and sharing-server editors compare the editable values with their baseline on Back.
+Only changed drafts ask for confirmation. No draft file or new save authority is created.
 
 ## Product background
 

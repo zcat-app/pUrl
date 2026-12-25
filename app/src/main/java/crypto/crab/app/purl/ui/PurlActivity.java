@@ -461,16 +461,26 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         crypto.crab.app.purl.ui.web.ViewerPresentation.adaptDialog(dialog, this);
     }
 
-    /** When launched from Home, confirmed Clear clears Home's matching draft and returns straight to Home; standalone launches reset to the unified empty entry screen. */
-    private void clearAndLeaveOrReset() {
+    /** True only when Android authenticated MainActivity in this package as the caller and the originating Home is still present. */
+    private boolean canReturnClearToHome() {
+        if (isTriggeredFromOutside) return false;
+        final android.content.ComponentName caller = getCallingActivity();
+        if (caller == null || !getPackageName().equals(caller.getPackageName())
+                || !MainActivity.class.getName().equals(caller.getClassName())) return false;
         final String token = getIntent().getStringExtra(MainActivity.HOME_CLEAR_TOKEN);
         final String typed = getIntent().getStringExtra(URL_TYPED_ENTRY);
-        if (!isTriggeredFromOutside && token != null && typed != null) {
+        return token != null && typed != null && !MainActivity.isHomeOriginGone(this, token);
+    }
+
+    /** When launched from a live Home, confirmed Clear returns RESULT_OK to that originating Home; standalone or orphaned launches reset to empty entry. */
+    private void clearAndLeaveOrReset() {
+        if (canReturnClearToHome()) {
+            final String token = getIntent().getStringExtra(MainActivity.HOME_CLEAR_TOKEN);
+            final String typed = getIntent().getStringExtra(URL_TYPED_ENTRY);
             nymOpen.dismiss();
             session.clear();
             cleared = true;
-            startActivity(new Intent(this, MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            setResult(RESULT_OK, new Intent()
                     .putExtra(MainActivity.HOME_CLEAR_TOKEN, token)
                     .putExtra(MainActivity.CLEAR_DRAFT, typed));
             finish();
@@ -1113,7 +1123,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     /**
-     * A multi-line field scrolls vertically only to keep its caret line visible. When its padding grows after the first layout (Clear's legend inset) the
+     * A multi-line field scrolls vertically only to keep its caret line visible. If its padding grows after the first layout the
      * platform may have scrolled while the box was still too short, and it never scrolls back once the box is tall enough, so the first line stays hidden
      * under the padding. Whenever the whole text fits the visible box the offset is simply zero. No text, selection or listener is touched.
      */

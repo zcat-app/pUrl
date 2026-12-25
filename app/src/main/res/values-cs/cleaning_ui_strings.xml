@@ -37,4 +37,10 @@
     <string name="cleaning_empty_output_hint">Upravit text</string>
     <string name="feedback_edit_output">Upravit výstupní text</string>
     <string name="cleaning_empty_edit_warning">Úpravy nemusí odpovídat volbě parametrů.</string>
+    <string name="home_clear_link">Vymazat pole odkazu</string>
+    <string name="clean_clear_link">Vymazat odkaz</string>
+    <string name="clean_clear_confirm_title">Vymazat odkaz?</string>
+    <string name="clean_clear_confirm_body">Odstraní aktuální odkaz i úpravy parametrů a vrátí prázdnou obrazovku.</string>
+    <string name="clean_clear_confirm_action">Vymazat</string>
+    <string name="clean_clear_confirm_cancel">Zrušit</string>
 </resources>

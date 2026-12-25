@@ -37,4 +37,10 @@
     <string name="cleaning_empty_output_hint">Изменить текст</string>
     <string name="feedback_edit_output">Изменить выходной текст</string>
     <string name="cleaning_empty_edit_warning">Правки могут не совпадать с выбором параметров.</string>
+    <string name="home_clear_link">Очистить поле</string>
+    <string name="clean_clear_link">Удалить текущую ссылку</string>
+    <string name="clean_clear_confirm_title">Удалить ссылку?</string>
+    <string name="clean_clear_confirm_body">Удаляет текущую ссылку и изменения параметров и возвращает пустой экран.</string>
+    <string name="clean_clear_confirm_action">Удалить</string>
+    <string name="clean_clear_confirm_cancel">Отмена</string>
 </resources>

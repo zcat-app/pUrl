@@ -745,4 +745,225 @@ public class CleaningActivityTest {
         assertEquals(View.VISIBLE, action.getVisibility());
         assertTrue(action.performClick());
     }
+
+    @Test
+    public void clearLinkConfirmationRestoresEmptyEntryAndReacceptsNewLinkInBothSkins() {
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (var skin : new Appearance.Skin[]{Appearance.Skin.CLEAR, Appearance.Skin.ZORRO}) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context,
+                        a -> a.select(skin).mode(Appearance.Mode.LIGHT)));
+                try (ActivityScenario<PurlActivity> scenario = launch("https://example.org/watch?utm_source=test&id=42")) {
+                    awaitFocus(scenario);
+                    scenario.onActivity(activity -> {
+                        final View edit = activity.findViewById(R.id.edit_result);
+                        final View clear = activity.findViewById(R.id.clear_link);
+                        assertNotNull(skin + " clear_link present", clear);
+                        assertTrue(skin + " clear_link shown", clear.isShown());
+                        final int minPx = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+                        final int gapPx = Math.round(8 * activity.getResources().getDisplayMetrics().density);
+                        assertTrue(skin + " clear_link width >= 48dp", clear.getWidth() >= minPx);
+                        assertTrue(skin + " clear_link height >= 48dp", clear.getHeight() >= minPx);
+                        assertEquals(activity.getString(R.string.clean_clear_link), String.valueOf(clear.getContentDescription()));
+                        final int[] editLoc = new int[2], clearLoc = new int[2];
+                        edit.getLocationOnScreen(editLoc);
+                        clear.getLocationOnScreen(clearLoc);
+                        assertTrue(skin + " clear_link sits at least 8dp past edit_result",
+                                clearLoc[0] - (editLoc[0] + edit.getWidth()) >= gapPx - 1);
+                        assertOutput(activity, "https://example.org/watch");
+                    });
+
+                    // Toggle a parameter, then tap Clear -> Cancel preserves both the link and manual parameter choice.
+                    scenario.onActivity(activity -> {
+                        toggle(activity, 0);
+                        assertOutput(activity, "https://example.org/watch?utm_source=test");
+                    });
+                    androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(R.id.clear_link))
+                            .perform(androidx.test.espresso.action.ViewActions.scrollTo(),
+                                    androidx.test.espresso.action.ViewActions.click());
+                    androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(R.string.clean_clear_confirm_title))
+                            .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                            .check(androidx.test.espresso.assertion.ViewAssertions.matches(
+                                    androidx.test.espresso.matcher.ViewMatchers.isDisplayed()));
+                    androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button2))
+                            .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                            .perform(androidx.test.espresso.action.ViewActions.click());
+                    awaitFocus(scenario);
+                    scenario.onActivity(activity -> {
+                        assertEquals(View.VISIBLE, activity.findViewById(R.id.clean_result_group).getVisibility());
+                        assertOutput(activity, "https://example.org/watch?utm_source=test");
+                    });
+
+                    // Tap Clear -> Confirm returns to the initial empty entry screen.
+                    androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(R.id.clear_link))
+                            .perform(androidx.test.espresso.action.ViewActions.scrollTo(),
+                                    androidx.test.espresso.action.ViewActions.click());
+                    androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1))
+                            .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                            .perform(androidx.test.espresso.action.ViewActions.click());
+                    awaitFocus(scenario);
+                    scenario.onActivity(activity -> {
+                        assertEquals(View.GONE, activity.findViewById(R.id.clean_result_group).getVisibility());
+                        final View entryPanel = activity.findViewById(R.id.clean_entry_panel);
+                        assertNotNull(skin + " entry panel inflated on demand", entryPanel);
+                        assertEquals(View.VISIBLE, entryPanel.getVisibility());
+                        final EditText source = activity.findViewById(R.id.original_url);
+                        assertEquals("", source.getText().toString());
+                        org.junit.Assert.assertSame(activity.findViewById(R.id.entry_field_host), source.getParent());
+                        assertTrue(activity.findViewById(R.id.entry_paste).isShown());
+                        assertTrue(activity.findViewById(R.id.entry_check).isShown());
+                    });
+
+                    // Recreation preserves the empty entry state, and entering a new link works cleanly.
+                    scenario.recreate();
+                    awaitFocus(scenario);
+                    scenario.onActivity(activity -> {
+                        assertEquals(View.GONE, activity.findViewById(R.id.clean_result_group).getVisibility());
+                        assertEquals(View.VISIBLE, activity.findViewById(R.id.clean_entry_panel).getVisibility());
+                        final EditText source = activity.findViewById(R.id.original_url);
+                        assertEquals("", source.getText().toString());
+                        source.setText("https://seznam.cz/?utm_medium=social");
+                        assertTrue(activity.findViewById(R.id.entry_check).performClick());
+                        assertEquals(View.VISIBLE, activity.findViewById(R.id.clean_result_group).getVisibility());
+                        assertEquals(View.GONE, activity.findViewById(R.id.clean_entry_panel).getVisibility());
+                        assertOutput(activity, "https://seznam.cz/");
+                    });
+                }
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, ignored -> previous));
+        }
+    }
+
+    @Test
+    public void clearLinkCancelPreservesFocusAndSelectionAndConfirmWipesNativeUndoAndSharedState() {
+        final Intent sharedIntent = new Intent(context, PurlActivity.class)
+                .setAction(Intent.ACTION_SEND)
+                .putExtra(URL_TO_PROCESS, "Check https://example.org/a?utm_source=1&id=2 and https://example.org/b?x=9");
+        try (ActivityScenario<PurlActivity> scenario = ActivityScenario.launch(sharedIntent)) {
+            awaitFocus(scenario);
+            scenario.onActivity(activity -> {
+                assertEquals(View.VISIBLE, activity.findViewById(R.id.clean_choose_link).getVisibility());
+                // Edit output directly with a manual selection, then trigger Clear via accessibility ACTION_CLICK.
+                final EditText output = activity.findViewById(R.id.base_url);
+                output.requestFocus();
+                output.setText("https://example.org/edited");
+                output.setSelection(8, 15);
+                assertTrue(activity.findViewById(R.id.clear_link)
+                        .performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+            });
+
+            // Cancel preserves focused field, selection, edited output, and closed C-4 Undo step.
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button2))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.click());
+            awaitFocus(scenario);
+            scenario.onActivity(activity -> {
+                final EditText output = activity.findViewById(R.id.base_url);
+                assertTrue("Cancel must keep editing focus on base_url", output.isFocused());
+                assertEquals("https://example.org/edited", output.getText().toString());
+                assertEquals(8, output.getSelectionStart());
+                assertEquals(15, output.getSelectionEnd());
+                assertTrue("C-4 field step remains undoable after Cancel",
+                        activity.findViewById(R.id.action_undo).isEnabled());
+                // Also verify Back dismissal preserves focus and selection.
+                assertTrue(activity.findViewById(R.id.clear_link)
+                        .performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+            });
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.isRoot())
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.pressBack());
+            awaitFocus(scenario);
+            scenario.onActivity(activity -> {
+                final EditText output = activity.findViewById(R.id.base_url);
+                assertTrue("Back dismissal must keep editing focus on base_url", output.isFocused());
+                assertEquals(8, output.getSelectionStart());
+                assertEquals(15, output.getSelectionEnd());
+
+                // Delete Original completely via Editable so native TextView Undo has a queued step while already empty.
+                final View origToggle = activity.findViewById(R.id.original_toggle);
+                if (origToggle != null && !activity.findViewById(R.id.original_edit).isShown()) origToggle.performClick();
+                assertTrue(activity.findViewById(R.id.original_edit).performClick());
+                final EditText source = activity.findViewById(R.id.original_url);
+                source.requestFocus();
+                source.getText().delete(0, source.length());
+                assertEquals("", source.getText().toString());
+            });
+
+            // Confirm Clear while Original is already empty -> native Ctrl+Z Undo must NOT restore discarded text.
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(R.id.clear_link))
+                    .perform(androidx.test.espresso.action.ViewActions.scrollTo(),
+                            androidx.test.espresso.action.ViewActions.click());
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.click());
+            awaitFocus(scenario);
+
+            final android.os.Bundle repopulatedBundle = new android.os.Bundle();
+            scenario.onActivity(activity -> {
+                assertEquals(View.GONE, activity.findViewById(R.id.clean_choose_link).getVisibility());
+                final EditText source = activity.findViewById(R.id.original_url);
+                assertEquals("", source.getText().toString());
+                source.onTextContextMenuItem(android.R.id.undo);
+                assertEquals("Native Undo must not recover discarded source after Clear",
+                        "", source.getText().toString());
+
+                // Enter an unrelated URL, commit, collapse Parameters, and verify Reset does not auto-expand it.
+                source.setText("https://seznam.cz/?utm_source=1");
+                assertTrue(activity.findViewById(R.id.entry_check).performClick());
+                assertEquals(View.GONE, activity.findViewById(R.id.clean_choose_link).getVisibility());
+                assertOutput(activity, "https://seznam.cz/");
+                assertTrue(activity.findViewById(R.id.action_detail).performClick());
+                assertEquals(View.GONE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+                assertTrue(activity.findViewById(R.id.action_refresh).performClick());
+                assertEquals("Reset after clearing external share must keep collapsed Parameters collapsed",
+                        View.GONE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+            });
+
+            // Live recreation preserves cleared state, hides Choose link, and keeps Reset behavior identical.
+            scenario.recreate();
+            awaitFocus(scenario);
+            scenario.onActivity(activity -> {
+                assertEquals(View.GONE, activity.findViewById(R.id.clean_choose_link).getVisibility());
+                assertOutput(activity, "https://seznam.cz/");
+                assertEquals(View.GONE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+                assertTrue(activity.findViewById(R.id.action_refresh).performClick());
+                assertEquals(View.GONE, activity.findViewById(R.id.dynamicLayout).getVisibility());
+
+                // Save repopulated cleared state and verify process-death restore with original ACTION_SEND intent.
+                InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(activity, repopulatedBundle);
+                assertTrue(repopulatedBundle.getBoolean("cleaning.cleared"));
+                final var restoredPopulated = PurlActivity.restoreEditor(sharedIntent, repopulatedBundle, null);
+                assertTrue(restoredPopulated.cleared());
+                org.junit.Assert.assertNull(restoredPopulated.message());
+                assertTrue(restoredPopulated.links().isEmpty());
+                assertEquals("https://seznam.cz/?utm_source=1", restoredPopulated.session().state().source);
+                activity.finish();
+            });
+        }
+
+        // Separately verify empty cleared state survives process-death restore with original ACTION_SEND intent.
+        final android.os.Bundle emptyBundle = new android.os.Bundle();
+        try (ActivityScenario<PurlActivity> emptyScenario = ActivityScenario.launch(sharedIntent)) {
+            awaitFocus(emptyScenario);
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(R.id.clear_link))
+                    .perform(androidx.test.espresso.action.ViewActions.scrollTo(),
+                            androidx.test.espresso.action.ViewActions.click());
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withId(android.R.id.button1))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.click());
+            awaitFocus(emptyScenario);
+            emptyScenario.onActivity(activity -> {
+                InstrumentationRegistry.getInstrumentation().callActivityOnSaveInstanceState(activity, emptyBundle);
+                assertTrue(emptyBundle.getBoolean("cleaning.cleared"));
+                assertTrue(emptyBundle.getBoolean("cleaning.entry"));
+                final var restoredEmpty = PurlActivity.restoreEditor(sharedIntent, emptyBundle, null);
+                assertTrue(restoredEmpty.cleared());
+                org.junit.Assert.assertNull(restoredEmpty.message());
+                assertTrue(restoredEmpty.links().isEmpty());
+                assertEquals("", restoredEmpty.session().state().source);
+                activity.finish();
+            });
+        }
+    }
 }

@@ -81,7 +81,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private boolean originalOpen;
     private boolean originalEditing;
     private boolean isTriggeredFromOutside = false;
-    private record Editor(CleaningSession session, String message, java.util.List<String> links) { }
+    private boolean cleared;
+    record Editor(CleaningSession session, String message, java.util.List<String> links, boolean cleared) { }
     private Editor editor;
 
     private boolean automaticSwitch;
@@ -89,7 +90,9 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     // Empty manual entry (clean_empty): the existing original_url field is hosted in the entry panel until Check/Clean is chosen.
     private static final String ENTRY_MODE = "cleaning.entry";
+    private static final String CLEARED_STATE = "cleaning.cleared";
     private boolean entryMode;
+    private boolean entryBound;
     private ViewGroup fieldHome;
     private int fieldIndex;
     private ViewGroup.LayoutParams fieldParams;
@@ -113,21 +116,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         context = this;
         dynamicLayout = findViewById(R.id.dynamicLayout);
 
-        final Object retained = getLastCustomNonConfigurationInstance();
-        if (retained instanceof Editor existing) {
-            editor = existing;
-        } else {
-            final String input = initialUrl();
-            final java.util.List<String> links = Intent.ACTION_SEND.equals(getIntent().getAction())
-                    && getIntent().hasExtra(URL_TO_PROCESS) ? RawSharedLinks.candidates(input) : java.util.List.of();
-            final String message = links.isEmpty() ? null : input;
-            final CleaningSession owner;
-            if (savedInstanceState != null) owner = new CleaningSession(readDraft(savedInstanceState), message);
-            else if (message != null) owner = new CleaningSession(
-                    CleaningSession.messageDraft(message, message, false, false), message);
-            else owner = new CleaningSession(input);
-            editor = new Editor(owner, message, links);
-        }
+        editor = restoreEditor(getIntent(), savedInstanceState, getLastCustomNonConfigurationInstance());
+        cleared = editor.cleared();
         session = editor.session();
         if (!editor.links().isEmpty()) {
             final View choose = findViewById(R.id.clean_choose_link);
@@ -140,7 +130,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         originalEditing = savedInstanceState != null && savedInstanceState.getBoolean("cleaning.originalEditing");
         // External text remains available for explicit Copy and Share even if it is all whitespace.
         if (savedInstanceState != null) entryMode = savedInstanceState.getBoolean(ENTRY_MODE);
-        else if (getIntent().hasExtra(URL_TO_PROCESS)) entryMode = session.state().source.isEmpty();
+        else if (!cleared && getIntent().hasExtra(URL_TO_PROCESS)) entryMode = session.state().source.isEmpty();
         else entryMode = CleaningInput.blank(session.state().source);
         rendering = true;
         bindCountLine(findViewById(R.id.cleaning_counts));
@@ -152,13 +142,9 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         processIntent();
         initButtons();
         // The entry panel carries a mascot and is inflated only when entry is needed.
-        if (entryMode) inflateStub(R.id.clean_entry_stub);
         initEntry();
-        if (!zorro()) {
-            // The section heading labels this EditText; its platform role communicates editability.
-            // No duplicate outline legend or extra top inset is needed.
-            bindLegendInset(findViewById(R.id.entry_legend), originalUrlEditText, 18, true, findViewById(R.id.entry_link_icon), findViewById(R.id.entry_error_icon));
-        }
+        if (entryMode) ensureEntryInflated();
+        applyEntryMode();
         cleaningDesign = new CleaningDesign(this, zorro());
         rendering = false;
         renderState(true);
@@ -378,9 +364,26 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     /** External shares arrive as URL_TO_PROCESS; text typed on the home screen is internal manual entry. */
-    private String initialUrl() {
-        final var shared = getIntent().getStringExtra(URL_TO_PROCESS);
-        return shared != null ? shared : getIntent().getStringExtra(URL_TYPED_ENTRY);
+    private static String initialUrl(final Intent intent) {
+        final var shared = intent.getStringExtra(URL_TO_PROCESS);
+        return shared != null ? shared : intent.getStringExtra(URL_TYPED_ENTRY);
+    }
+
+    /** Restore editor ownership from retained instance, saved draft after process loss, or fresh intent. */
+    static Editor restoreEditor(final Intent intent, final Bundle savedInstanceState, final Object retained) {
+        if (retained instanceof Editor existing) return existing;
+        final boolean wasCleared = savedInstanceState != null && savedInstanceState.getBoolean(CLEARED_STATE);
+        final String input = wasCleared ? "" : initialUrl(intent);
+        final java.util.List<String> links = !wasCleared
+                && Intent.ACTION_SEND.equals(intent.getAction())
+                && intent.hasExtra(URL_TO_PROCESS) ? RawSharedLinks.candidates(input) : java.util.List.of();
+        final String message = links.isEmpty() ? null : input;
+        final CleaningSession owner;
+        if (savedInstanceState != null) owner = new CleaningSession(readDraft(savedInstanceState), message);
+        else if (message != null) owner = new CleaningSession(
+                CleaningSession.messageDraft(message, message, false, false), message);
+        else owner = new CleaningSession(input);
+        return new Editor(owner, message, links, wasCleared);
     }
 
     private boolean zorro() {
@@ -414,6 +417,77 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         });
         final var edit = findViewById(R.id.edit_result);
         if (edit != null) edit.setOnClickListener(view -> { session.closeField(); focusAndShowKeyboard(editedURLEditText); });
+        final var clear = findViewById(R.id.clear_link);
+        if (clear != null) {
+            clear.setTooltipText(getString(R.string.clean_clear_link));
+            clear.setOnClickListener(this::confirmClearLink);
+        }
+    }
+
+    private void confirmClearLink(final View trigger) {
+        if (entryMode || hasPendingEditorSheet() || !isSafeContext(this)) return;
+        final View previousFocus = getCurrentFocus();
+        final View returnFocus = previousFocus != null ? previousFocus : trigger;
+        final int focusStart = previousFocus instanceof EditText et ? et.getSelectionStart() : -1;
+        final int focusEnd = previousFocus instanceof EditText et ? et.getSelectionEnd() : -1;
+        captureSelections();
+        session.closeField();
+        nymOpen.dismiss();
+        final int style = zorro() ? R.style.E_Dialog_Pinned : R.style.B_Dialog_Pinned;
+        final var dialog = new androidx.appcompat.app.AlertDialog.Builder(this, style)
+                .setTitle(R.string.clean_clear_confirm_title)
+                .setMessage(R.string.clean_clear_confirm_body)
+                .setPositiveButton(R.string.clean_clear_confirm_action, (d, which) -> {
+                    if (openSheet == d && isSafeContext(this)) resetToEmptyEntry();
+                })
+                .setNegativeButton(R.string.clean_clear_confirm_cancel, null)
+                .create();
+        openSheet = dialog;
+        dialog.setOnDismissListener(d -> {
+            if (openSheet != d) return;
+            openSheet = null;
+            if (!entryMode && returnFocus != null && ViewUtils.isSafeContext(this)
+                    && returnFocus.isAttachedToWindow() && returnFocus.isShown()) {
+                returnFocus.requestFocus();
+                if (returnFocus instanceof EditText et && focusStart >= 0 && focusEnd >= 0
+                        && focusStart <= et.length() && focusEnd <= et.length()) {
+                    et.setSelection(focusStart, focusEnd);
+                }
+            }
+        });
+        ScreenCapturePolicy.showDialog(dialog, this);
+        crypto.crab.app.purl.ui.web.ViewerPresentation.adaptDialog(dialog, this);
+    }
+
+    /** Confirmed Clear discards the current link and returns cleanly to the initial empty entry screen. */
+    private void resetToEmptyEntry() {
+        nymOpen.dismiss();
+        session.clear();
+        cleared = true;
+        editor = new Editor(new CleaningSession(""), null, java.util.List.of(), true);
+        session = editor.session();
+        isTriggeredFromOutside = false;
+        final var cleanIntent = new Intent(getIntent());
+        cleanIntent.removeExtra(URL_TO_PROCESS);
+        cleanIntent.removeExtra("home.entry");
+        cleanIntent.putExtra(URL_TYPED_ENTRY, "");
+        setIntent(cleanIntent);
+        final View choose = findViewById(R.id.clean_choose_link);
+        if (choose != null) choose.setVisibility(GONE);
+        setNotice(historyNotice, R.id.cleaning_history_box, false);
+        // Unconditionally replace widget text so Android's native TextView Undo history is also wiped.
+        rendering = true;
+        originalUrlEditText.setText("");
+        editedURLEditText.setText("");
+        rendering = false;
+        entryMode = true;
+        originalOpen = getResources().getBoolean(R.bool.clean_original_expanded);
+        originalEditing = false;
+        detailsVisible = true;
+        ensureEntryInflated();
+        setEntryErrorVisible(false);
+        renderState(true);
+        originalUrlEditText.requestFocus();
     }
 
     private void bindOutputWarning() {
@@ -485,8 +559,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         findViewById(R.id.original_removed_note).setVisibility(!originalEditing && hasRemoved ? VISIBLE : GONE);
         // The label states only what the entry itself shows: another app handed the link over, it was entered here, or neither is known.
         ((TextView) findViewById(R.id.cleaning_source_label)).setText(originalEditing ? R.string.design_original_editing
-                : getIntent().hasExtra(URL_TO_PROCESS) ? R.string.design_original_from_app
-                : getIntent().hasExtra(URL_TYPED_ENTRY) ? R.string.design_original_entered : R.string.design_original_readonly);
+                : isTriggeredFromOutside ? R.string.design_original_from_app
+                : (cleared || getIntent().hasExtra(URL_TYPED_ENTRY)) ? R.string.design_original_entered : R.string.design_original_readonly);
         final TextView edit = findViewById(R.id.original_edit);
         edit.setText(originalEditing ? R.string.design_original_done : R.string.ux_cleaning_edit);
         edit.setContentDescription(getString(originalEditing
@@ -570,7 +644,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         dialog.setOnDismissListener(d -> {
             if (openSheet != d) return;
             openSheet = null;
-            if (returnFocus != null && ViewUtils.isSafeContext(this) && returnFocus.isAttachedToWindow())
+            if (returnFocus != null && ViewUtils.isSafeContext(this)
+                    && returnFocus.isAttachedToWindow() && returnFocus.isShown())
                 returnFocus.requestFocus();
         });
     }
@@ -706,21 +781,20 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     private void processIntent() {
-        isTriggeredFromOutside = getIntent().hasExtra(URL_TO_PROCESS);
+        isTriggeredFromOutside = !cleared && getIntent().hasExtra(URL_TO_PROCESS);
         if (isTriggeredFromOutside) {
             originalUrlEditText.setEnabled(true);
-            refreshImageView.setOnClickListener(v -> {
-                captureSelections();
-                session.reset();
-                detailsVisible = true;
-                renderState(false);
-            });
             // Fresh editors start expanded; recreation keeps the saved disclosure choice.
         } else {
             editedURLEditText.setEnabled(true);
             originalUrlEditText.setHint(R.string.insert_url);
-            refreshImageView.setOnClickListener(view -> { captureSelections(); session.reset(); renderState(false); });
         }
+        refreshImageView.setOnClickListener(v -> {
+            captureSelections();
+            session.reset();
+            if (isTriggeredFromOutside) detailsVisible = true;
+            renderState(false);
+        });
     }
 
     private void captureSelections() {
@@ -932,7 +1006,14 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         placeOriginalField(entryMode);
         setShown(R.id.clean_entry_panel, entryMode);
         setShown(R.id.clean_entry_scroll, entryMode);
-        setShown(R.id.clean_result_group, !entryMode);
+        final View resultGroup = findViewById(R.id.clean_result_group);
+        final View entryScroll = findViewById(R.id.clean_entry_scroll);
+        if (resultGroup != null) resultGroup.setVisibility(entryMode ? GONE : VISIBLE);
+        // Wide Zorro wraps clean_result_group in its own sibling ColumnLayout; hide it in entry mode so entry gets full height.
+        if (resultGroup != null && resultGroup.getParent() instanceof ColumnLayout column
+                && (entryScroll == null || entryScroll.getParent() != column)) {
+            column.setVisibility(entryMode ? GONE : VISIBLE);
+        }
         setShown(R.id.clean_dock, !entryMode);
         if (pinnedBar != null) pinnedBar.setVisibility(entryMode ? GONE : VISIBLE);
     }
@@ -978,13 +1059,26 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         fieldPadding[0] = originalUrlEditText.getPaddingLeft(); fieldPadding[1] = originalUrlEditText.getPaddingTop();
         fieldPadding[2] = originalUrlEditText.getPaddingRight(); fieldPadding[3] = originalUrlEditText.getPaddingBottom();
         fieldMinHeight = originalUrlEditText.getMinHeight();
+    }
+
+    /** Inflate and bind the entry panel lazily once so populated editors can also return cleanly to empty entry. */
+    private void ensureEntryInflated() {
+        inflateStub(R.id.clean_entry_stub);
+        if (entryBound) return;
         final View paste = findViewById(R.id.entry_paste), check = findViewById(R.id.entry_check);
+        if (paste == null && check == null) return;
+        entryBound = true;
         if (paste != null) paste.setOnClickListener(v -> pasteFromClipboard());
         if (check != null) check.setOnClickListener(v -> commitEntry());
         final View clipNotice = findViewById(R.id.entry_clip_notice);
         if (clipNotice instanceof TextView notice && paste instanceof TextView label)
             notice.setText(getString(R.string.clean_clip_note, label.getText()));
-        applyEntryMode();
+        if (!zorro()) {
+            // The section heading labels this EditText; its platform role communicates editability.
+            // No duplicate outline legend or extra top inset is needed.
+            bindLegendInset(findViewById(R.id.entry_legend), originalUrlEditText, 18, true,
+                    findViewById(R.id.entry_link_icon), findViewById(R.id.entry_error_icon));
+        }
     }
 
     /** Clear locks Check parameters (with the reason beside it) until a link exists; Zorro's Clean link stays and refuses an empty field with the error. */
@@ -1674,6 +1768,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         state.putBoolean("cleaning.originalOpen", originalOpen);
         state.putBoolean("cleaning.originalEditing", originalEditing);
         state.putBoolean(ENTRY_MODE, entryMode);
+        state.putBoolean(CLEARED_STATE, cleared);
         super.onSaveInstanceState(state);
     }
 

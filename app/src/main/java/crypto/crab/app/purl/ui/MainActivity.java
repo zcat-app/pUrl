@@ -51,6 +51,23 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) openEditor();
                 return true;
             });
+            final com.google.android.material.textfield.TextInputLayout fieldBox = findViewById(R.id.home_route_field_box);
+            if (fieldBox != null) {
+                fieldBox.setEndIconMode(com.google.android.material.textfield.TextInputLayout.END_ICON_CUSTOM);
+                fieldBox.setEndIconDrawable(isZorro(this) ? R.drawable.e_ic_close : R.drawable.b_ic_close);
+                fieldBox.setEndIconTintList(android.content.res.ColorStateList.valueOf(
+                        getColor(isZorro(this) ? R.color.e_ink : R.color.b_on_surface_variant)));
+                fieldBox.setEndIconContentDescription(R.string.home_clear_link);
+                fieldBox.setEndIconVisible(field.length() > 0);
+                fieldBox.setEndIconOnClickListener(v -> field.setText(""));
+                field.addTextChangedListener(new android.text.TextWatcher() {
+                    @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+                    @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+                    @Override public void afterTextChanged(android.text.Editable s) {
+                        fieldBox.setEndIconVisible(s != null && s.length() > 0);
+                    }
+                });
+            }
         }
         final var clipboardNote = (android.widget.TextView) findViewById(R.id.home_clip_note);
         if (clipboardNote != null) clipboardNote.setText(getString(R.string.home_clip_summary, getString(R.string.paste_clip)));
@@ -223,7 +240,7 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         final var intent = new Intent(this, PurlActivity.class)
                 .putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, typed);
         if (typed.isEmpty()) {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            startActivity(intent);
             return;
         }
         enterDraft(intent, PurlActivity.class, crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY,

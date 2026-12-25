@@ -38,4 +38,10 @@
     <string name="cleaning_empty_output_hint">Edit text</string>
     <string name="feedback_edit_output">Edit output text</string>
     <string name="cleaning_empty_edit_warning">Edits may not match your parameter choices.</string>
+    <string name="home_clear_link">Clear link field</string>
+    <string name="clean_clear_link">Clear link</string>
+    <string name="clean_clear_confirm_title">Clear this link?</string>
+    <string name="clean_clear_confirm_body">Removes the current link and parameter edits, returning to the empty screen.</string>
+    <string name="clean_clear_confirm_action">Clear</string>
+    <string name="clean_clear_confirm_cancel">Cancel</string>
 </resources>

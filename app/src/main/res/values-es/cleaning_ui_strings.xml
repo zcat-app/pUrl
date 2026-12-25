@@ -37,4 +37,10 @@
     <string name="cleaning_empty_output_hint">Editar texto</string>
     <string name="feedback_edit_output">Editar texto de salida</string>
     <string name="cleaning_empty_edit_warning">Los cambios pueden no coincidir con los parámetros elegidos.</string>
+    <string name="home_clear_link">Borrar campo de enlace</string>
+    <string name="clean_clear_link">Borrar enlace</string>
+    <string name="clean_clear_confirm_title">¿Borrar este enlace?</string>
+    <string name="clean_clear_confirm_body">Elimina el enlace actual y los cambios de parámetros, y vuelve a la pantalla vacía.</string>
+    <string name="clean_clear_confirm_action">Borrar</string>
+    <string name="clean_clear_confirm_cancel">Cancelar</string>
 </resources>

@@ -248,4 +248,69 @@ public final class NavigationDeviceTest {
             });
         } finally { assertTrue(SharedPreferencesUtils.setAppLanguage(context, original)); }
     }
+
+    @Test public void homeClearIconWipesDraftAndEmptyCleanOpensFreshEmptyEditor() {
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var children = new java.util.ArrayList<AppearanceActivity>();
+        try (var home = ActivityScenario.launch(MainActivity.class)) {
+            home.onActivity(activity -> {
+                final com.google.android.material.textfield.TextInputLayout box =
+                        activity.findViewById(R.id.home_route_field_box);
+                final EditText field = activity.findViewById(R.id.home_field);
+                assertFalse("End clear icon hidden while Home field is empty", box.isEndIconVisible());
+                field.setText("https://example.invalid/old?utm_source=1");
+                assertTrue("End clear icon visible once Home field has text", box.isEndIconVisible());
+                assertEquals(activity.getString(R.string.home_clear_link), String.valueOf(box.getEndIconContentDescription()));
+                assertTrue(activity.findViewById(R.id.manual).performClick());
+            });
+            final var first = resumed(PurlActivity.class);
+            children.add(first);
+            instrumentation.runOnMainSync(() -> {
+                assertEquals("https://example.invalid/old", first.<EditText>findViewById(R.id.base_url).getText().toString());
+                first.startActivity(new Intent(first, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            });
+            resumed(MainActivity.class);
+            home.onActivity(activity -> {
+                final com.google.android.material.textfield.TextInputLayout box =
+                        activity.findViewById(R.id.home_route_field_box);
+                final EditText field = activity.findViewById(R.id.home_field);
+                field.clearFocus();
+                assertTrue("End clear icon stays visible on unfocused non-empty Home draft", box.isEndIconVisible());
+                final android.view.View clearIcon = box.findViewById(com.google.android.material.R.id.text_input_end_icon);
+                assertNotNull(clearIcon);
+                assertTrue(clearIcon.performClick());
+                assertEquals("", field.getText().toString());
+                assertFalse("End clear icon hides after clearing Home draft", box.isEndIconVisible());
+                assertTrue(activity.findViewById(R.id.manual).performClick());
+            });
+            final var fresh = resumedAfter(PurlActivity.class, first);
+            children.add(fresh);
+            assertNotSame("Empty Home Clean opens a fresh empty editor instead of resurfacing stale draft", first, fresh);
+            instrumentation.runOnMainSync(() -> {
+                assertEquals(android.view.View.GONE, fresh.findViewById(R.id.clean_result_group).getVisibility());
+                assertEquals(android.view.View.VISIBLE, fresh.findViewById(R.id.clean_entry_panel).getVisibility());
+                assertEquals("", fresh.<EditText>findViewById(R.id.original_url).getText().toString());
+                // Type an uncommitted draft in empty entry mode, return to Home, and tap Clean while Home is still empty.
+                fresh.<EditText>findViewById(R.id.original_url).setText("https://example.invalid/uncommitted");
+                fresh.startActivity(new Intent(fresh, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            });
+            resumed(MainActivity.class);
+            home.onActivity(activity -> {
+                assertEquals("", activity.<EditText>findViewById(R.id.home_field).getText().toString());
+                assertTrue(activity.findViewById(R.id.manual).performClick());
+            });
+            final var secondEmpty = resumedAfter(PurlActivity.class, fresh);
+            children.add(secondEmpty);
+            assertNotSame("Empty Home Clean must not resurface an uncommitted empty-origin draft", fresh, secondEmpty);
+            instrumentation.runOnMainSync(() -> {
+                assertEquals(android.view.View.GONE, secondEmpty.findViewById(R.id.clean_result_group).getVisibility());
+                assertEquals(android.view.View.VISIBLE, secondEmpty.findViewById(R.id.clean_entry_panel).getVisibility());
+                assertEquals("", secondEmpty.<EditText>findViewById(R.id.original_url).getText().toString());
+            });
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                for (var child : children) if (!child.isFinishing() && !child.isDestroyed()) child.finish();
+            });
+        }
+    }
 }

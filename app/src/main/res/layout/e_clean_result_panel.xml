@@ -4,6 +4,7 @@
       <TextView style="@style/E.Purl.Text.Label" android:text="@string/design_cleaned_link" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/cleaning_output_label" android:labelFor="@id/base_url" android:accessibilityHeading="true" />
     </LinearLayout>
     <ImageButton style="@style/E.Purl.IconButton" android:src="@drawable/e_ic_edit" android:contentDescription="@string/design_edit_result" android:layout_marginStart="8dp" android:id="@+id/edit_result" />
+    <ImageButton style="@style/E.Purl.IconButton" android:src="@drawable/e_ic_close" android:contentDescription="@string/clean_clear_link" android:layout_marginStart="8dp" android:id="@+id/clear_link" />
   </LinearLayout>
   <crypto.crab.app.purl.ui.UrlEditText style="@style/E.Purl.Text.Mono" android:layout_marginTop="6dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:id="@+id/base_url" android:maxLines="5" android:scrollbars="vertical" android:background="@drawable/e_bg_clean_output" android:inputType="textUri|textMultiLine|textNoSuggestions" android:imeOptions="flagNoExtractUi|flagNoFullscreen" android:textSize="16sp" />
   <LinearLayout android:orientation="horizontal" android:gravity="top" android:baselineAligned="false" android:layout_width="match_parent" android:layout_height="wrap_content">

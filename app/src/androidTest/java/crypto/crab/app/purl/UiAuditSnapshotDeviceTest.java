@@ -16,6 +16,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.appcompat.widget.SwitchCompat;
+import androidx.core.widget.NestedScrollView;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
@@ -593,6 +595,142 @@ public final class UiAuditSnapshotDeviceTest {
             }
         } finally {
             SharedPreferencesUtils.updateAppearance(context, ignored -> previous);
+        }
+    }
+
+    @Test
+    public void hintFitAndNestedScrollMarginRegression() throws Exception {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        var context = instrumentation.getTargetContext();
+        final String build = apkSha256(context);
+        final File snapshotDir = new File(context.getExternalFilesDir(null), "ui-audit");
+        try (ActivityScenario<SettingsActivity> scenario = ActivityScenario.launch(SettingsActivity.class)) {
+            instrumentation.waitForIdleSync();
+            final EditText[] hintViews = new EditText[2];
+            final SwitchCompat[] switchRef = new SwitchCompat[1];
+            final NestedScrollView[] nestedRefs = new NestedScrollView[2];
+            final View[] nestedTargets = new View[2];
+            scenario.onActivity(a -> {
+                final float d = a.getResources().getDisplayMetrics().density;
+                final int px = Math.round(48 * d);
+                final var root = new LinearLayout(a);
+                root.setOrientation(LinearLayout.VERTICAL);
+
+                // 1. Empty EditText with a short hint that fits inside its box.
+                final var fittingHint = new EditText(a);
+                fittingHint.setSingleLine(true);
+                fittingHint.setHint("https://");
+                fittingHint.setTextSize(14f);
+                root.addView(fittingHint, new LinearLayout.LayoutParams(Math.round(240 * d), px));
+                hintViews[0] = fittingHint;
+
+                // 2. Empty EditText with a long single-line hint that overflows a narrow box.
+                final var crampedHint = new EditText(a);
+                crampedHint.setSingleLine(true);
+                crampedHint.setHint("https://very-long-placeholder-address.example/path/to/page");
+                crampedHint.setTextSize(16f);
+                root.addView(crampedHint, new LinearLayout.LayoutParams(Math.round(96 * d), px));
+                hintViews[1] = crampedHint;
+
+                // 3. Empty SwitchCompat (no text, no hint) must still report textFits=true.
+                final var sw = new SwitchCompat(a);
+                sw.setText("");
+                root.addView(sw, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px));
+                switchRef[0] = sw;
+
+                // 4. NestedScrollView (120dp viewport) with 130dp content + 18dp topMargin:
+                // NestedScrollView.getScrollRange() includes topMargin (maxScrollY=28dp), so
+                // the 48dp target at [100dp..148dp] IS reachable by scrolling (clipped=false).
+                final var nestedMargin = new NestedScrollView(a);
+                final var marginContent = new LinearLayout(a);
+                marginContent.setOrientation(LinearLayout.VERTICAL);
+                marginContent.addView(new View(a), new LinearLayout.LayoutParams(px * 4, Math.round(82 * d)));
+                final var marginTarget = new TextView(a);
+                marginTarget.setText("Reachable");
+                marginTarget.setClickable(true);
+                marginTarget.setFocusable(true);
+                marginContent.addView(marginTarget, new LinearLayout.LayoutParams(px * 4, px));
+                final var marginLp = new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                marginLp.topMargin = Math.round(18 * d);
+                nestedMargin.addView(marginContent, marginLp);
+                root.addView(nestedMargin, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, Math.round(120 * d)));
+                nestedRefs[0] = nestedMargin;
+                nestedTargets[0] = marginTarget;
+
+                // 5. NestedScrollView (120dp viewport) with 130dp content shifted +18dp via
+                // translationY (NOT part of getScrollRange(); maxScrollY=10dp < 28dp needed):
+                // target remains permanently clipped at max scroll (clipped=true).
+                final var nestedTranslated = new NestedScrollView(a);
+                final var transContent = new LinearLayout(a);
+                transContent.setOrientation(LinearLayout.VERTICAL);
+                transContent.addView(new View(a), new LinearLayout.LayoutParams(px * 4, Math.round(82 * d)));
+                final var transTarget = new TextView(a);
+                transTarget.setText("Clipped");
+                transTarget.setClickable(true);
+                transTarget.setFocusable(true);
+                transContent.addView(transTarget, new LinearLayout.LayoutParams(px * 4, px));
+                transContent.setTranslationY(Math.round(18 * d));
+                nestedTranslated.addView(transContent, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                root.addView(nestedTranslated, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, Math.round(120 * d)));
+                nestedRefs[1] = nestedTranslated;
+                nestedTargets[1] = transTarget;
+
+                a.setContentView(root);
+            });
+            instrumentation.waitForIdleSync();
+            scenario.onActivity(a -> {
+                final float d = a.getResources().getDisplayMetrics().density;
+                var meta = new UiAuditSnapshot.Meta(build, "hint-nested-regression", "sess-hn", "shown", "device");
+                var snap = UiAuditSnapshot.begin(a, meta, "clear", "light", "settings", "hint_nested_check")
+                        .interactive("fitting_hint", hintViews[0])
+                        .interactive("cramped_hint", hintViews[1])
+                        .interactive("empty_switch", switchRef[0])
+                        .interactive("nested_margin_reachable", nestedTargets[0])
+                        .interactive("nested_translation_clipped", nestedTargets[1]);
+                writeSnapshot(snapshotDir, "hint-nested-regression.json", snap);
+
+                // Verify on real Android that NestedScrollView scrolls all 28dp and reveals the target.
+                nestedRefs[0].scrollTo(0, 100_000);
+                final int nestedMaxY = nestedRefs[0].getScrollY();
+                assertTrue("NestedScrollView includes topMargin in scroll range (~28dp), got " + nestedMaxY,
+                        nestedMaxY >= Math.round(26 * d));
+                final var reachableVis = new android.graphics.Rect();
+                assertTrue(nestedTargets[0].getGlobalVisibleRect(reachableVis));
+                assertEquals("NestedScrollView margin target becomes fully visible at max scroll",
+                        nestedTargets[0].getHeight(), reachableVis.height());
+
+                // Verify on real Android that translationY is not part of scroll range (clamps ~10dp).
+                nestedRefs[1].scrollTo(0, 100_000);
+                final int transMaxY = nestedRefs[1].getScrollY();
+                assertTrue("NestedScrollView clamps translated child near 10dp, got " + transMaxY,
+                        transMaxY <= Math.round(12 * d));
+                final var clippedVis = new android.graphics.Rect();
+                assertTrue(nestedTargets[1].getGlobalVisibleRect(clippedVis));
+                assertTrue("Translated NestedScrollView target remains clipped at max scroll",
+                        clippedVis.height() < nestedTargets[1].getHeight());
+
+                try {
+                    JSONObject nodes = new JSONObject(snap.toCompactJson()).getJSONObject("nodes");
+                    assertTrue("Fitting empty-EditText hint must report textFits=true",
+                            nodes.getJSONObject("fitting_hint").getBoolean("textFits"));
+                    assertFalse("Fitting empty-EditText hint must not report ellipsized",
+                            nodes.getJSONObject("fitting_hint").getBoolean("ellipsized"));
+                    assertFalse("Overflowing empty-EditText hint must report textFits=false",
+                            nodes.getJSONObject("cramped_hint").getBoolean("textFits"));
+                    assertTrue("Empty SwitchCompat without hint must report textFits=true",
+                            nodes.getJSONObject("empty_switch").getBoolean("textFits"));
+                    assertFalse("NestedScrollView child-margin target is reachable and must not report clipped",
+                            nodes.getJSONObject("nested_margin_reachable").getBoolean("clipped"));
+                    assertTrue("NestedScrollView translated target exceeds scroll range and must report clipped",
+                            nodes.getJSONObject("nested_translation_clipped").getBoolean("clipped"));
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            });
         }
     }
 

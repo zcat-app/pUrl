@@ -186,4 +186,9 @@ It cannot prove that an unlisted screen element is absent, replace whole-screen
 visual judgment, or grant owner approval. Contradictions against approved rules
 cap the affected review dimension at 9.2; exit `1` means unresolved checks
 remain, exit `2` means invalid input, and exit `0` means only the submitted
-checks passed.
+checks passed. The report also emits `resolution_summary` (`fail`,
+`approved_measured_gaps`, `pending_authority_gaps`, `manual_review_gaps`,
+`review_problems`) and `approved_measured_unresolved`; pass
+`--approved-measured-only` to exit `0` when all approved measured checks and
+review checks pass while proposed-authority or missing manual-observation gaps
+remain.

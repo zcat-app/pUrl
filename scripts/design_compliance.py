@@ -1288,11 +1288,36 @@ def run(args):
         fields = summary.setdefault(row['capture'], {})
         field = row['field']
         fields[field] = max(fields.get(field, 'PASS'), row['status'], key=LEVEL.get)
+    fail_count = 0
+    approved_measured_gaps = 0
+    pending_authority_gaps = 0
+    manual_review_gaps = 0
+    for row in rows:
+        status = row['status']
+        if status == 'FAIL':
+            fail_count += 1
+        elif status == 'GAP':
+            if row.get('reason') == 'pending authority':
+                pending_authority_gaps += 1
+            elif row.get('verification') == 'manual' and row.get('reason') == 'missing observation':
+                manual_review_gaps += 1
+            else:
+                approved_measured_gaps += 1
+    resolution_summary = dict(
+        fail=fail_count,
+        approved_measured_gaps=approved_measured_gaps,
+        pending_authority_gaps=pending_authority_gaps,
+        manual_review_gaps=manual_review_gaps,
+        review_problems=len(problems),
+    )
+    approved_measured_unresolved = bool(problems or fail_count or approved_measured_gaps)
     return dict(pilot=True, schema_version=2, catalogue=plan['catalogue'], inventory=packet['inventory'],
                 build=plan['build'], observations=digest(args.observations),
                 score_caps=caps, review_checked=bool(args.review), review_problems=problems,
                 provenance_summary={k: dict(v) for k, v in provenance_summary.items()},
+                resolution_summary=resolution_summary,
                 checks=rows, summary=summary,
+                approved_measured_unresolved=approved_measured_unresolved,
                 unresolved=bool(problems or any(r['status'] != 'PASS' for r in rows)))
 
 
@@ -1302,6 +1327,9 @@ if __name__ == '__main__':
     parser.add_argument('observations', nargs='?', type=Path)
     parser.add_argument('--rules', type=Path, default=ROOT / 'docs/design/contracts.json')
     parser.add_argument('--review', nargs=2, type=Path, metavar=('IDS', 'TSV'))
+    parser.add_argument('--approved-measured-only', action='store_true',
+                        help='Exit 0 when all approved measured checks and review checks pass, '
+                             'even if proposed-authority or missing manual-observation gaps remain')
     parser.add_argument('--render-reference', action='store_true',
                         help='Print generated Markdown reference table from the contracts catalogue')
     try:
@@ -1312,6 +1340,7 @@ if __name__ == '__main__':
         require(parsed.inventory is not None, 'inventory path is required unless --render-reference is set')
         report = run(parsed)
         print(json.dumps(report, indent=2, allow_nan=False))
-        sys.exit(int(report.get('unresolved', False)))
+        exit_flag = 'approved_measured_unresolved' if parsed.approved_measured_only else 'unresolved'
+        sys.exit(int(report.get(exit_flag, False)))
     except (OSError, ValueError, TypeError, KeyError, AttributeError, InvalidOperation) as error:
         parser.error(str(error))

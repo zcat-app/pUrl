@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.text.Layout;
+import android.text.StaticLayout;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -565,7 +566,42 @@ public final class UiAuditSnapshot {
             collectVisibleTextViews(view, texts);
             for (TextView tv : texts) {
                 if (isClipped(tv)) clipped = true;
-                if (tv.length() == 0) continue;
+                if (tv.length() == 0) {
+                    CharSequence hint = tv.getHint();
+                    if (hint == null || hint.length() == 0) continue;
+                    int availW = tv.getWidth() - tv.getTotalPaddingLeft() - tv.getTotalPaddingRight();
+                    int availH = tv.getHeight() - tv.getTotalPaddingTop() - tv.getTotalPaddingBottom();
+                    if (availW <= 0 || availH <= 0) {
+                        textFits = false;
+                        continue;
+                    }
+                    StaticLayout.Builder builder = StaticLayout.Builder
+                            .obtain(hint, 0, hint.length(), tv.getPaint(), availW)
+                            .setLineSpacing(tv.getLineSpacingExtra(), tv.getLineSpacingMultiplier())
+                            .setIncludePad(tv.getIncludeFontPadding())
+                            .setBreakStrategy(tv.getBreakStrategy())
+                            .setHyphenationFrequency(tv.getHyphenationFrequency());
+                    int maxLines = tv.getMaxLines();
+                    if (maxLines > 0 && maxLines < Integer.MAX_VALUE) builder.setMaxLines(maxLines);
+                    if (tv.getEllipsize() != null) builder.setEllipsize(tv.getEllipsize());
+                    StaticLayout hintLayout = builder.build();
+                    if (hintLayout.getHeight() > availH) textFits = false;
+                    int lineCount = hintLayout.getLineCount();
+                    for (int i = 0; i < lineCount; i++) {
+                        if (hintLayout.getEllipsisCount(i) > 0) ellipsized = true;
+                        if (hintLayout.getLineWidth(i) > availW + 0.5f) textFits = false;
+                    }
+                    if (lineCount == 0) {
+                        textFits = false;
+                    } else {
+                        int renderedEnd = hintLayout.getLineEnd(lineCount - 1);
+                        if (renderedEnd < hint.length()
+                                && !hint.subSequence(renderedEnd, hint.length()).toString().trim().isEmpty()) {
+                            textFits = false;
+                        }
+                    }
+                    continue;
+                }
                 Layout layout = tv.getLayout();
                 if (layout == null) {
                     textFits = false;
@@ -735,10 +771,15 @@ public final class UiAuditSnapshot {
             }
             if (scroller.getChildCount() == 0) return false;
             View content = scroller.getChildAt(0);
-            // Match Android ScrollView.getScrollRange(): child height minus padded viewport
-            // height, excluding child margins (conservative for NestedScrollView with child margins).
+            // Match Android ScrollView.getScrollRange() (excludes child margins) vs
+            // androidx NestedScrollView.getScrollRange() (includes child topMargin + bottomMargin).
+            int childSize = content.getHeight();
+            if (scroller instanceof NestedScrollView
+                    && content.getLayoutParams() instanceof ViewGroup.MarginLayoutParams lp) {
+                childSize += lp.topMargin + lp.bottomMargin;
+            }
             int viewport = Math.max(0, scroller.getHeight() - scroller.getPaddingTop() - scroller.getPaddingBottom());
-            int maxScrollY = Math.max(0, content.getHeight() - viewport);
+            int maxScrollY = Math.max(0, childSize - viewport);
             int remainDown = Math.max(0, maxScrollY - scroller.getScrollY());
             return remainDown + 0.5f >= neededPx;
         }

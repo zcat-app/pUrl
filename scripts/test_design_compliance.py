@@ -595,6 +595,96 @@ class ComplianceTest(unittest.TestCase):
         })
         self.assertEqual('unknown', self.check()['checks'][0].get('proposed_comparison'))
 
+    def test_resolution_summary_splits_approved_proposed_and_manual_gaps(self):
+        # 1. Approved measured PASS + pending-authority GAP + missing manual observation GAP:
+        # unresolved stays True (default exit 1), while approved_measured_unresolved is False
+        # (--approved-measured-only exits 0).
+        self.plan.update(role='interactive_target', screen='settings', skin='clear', mode='light',
+                         state='browsing', instance='tor_switch')
+        proposed_plan = dict(self.plan, role='header_icon', screen='saved', state='populated',
+                             instance='back_arrow')
+        self.write_snapshot(density=2.0, nodes={
+            'tor_switch': dict(kind='interactive', shown=True, widthPx=96, heightPx=96,
+                               clipped=False, ellipsized=False, textFits=True),
+            'back_arrow': dict(kind='header_icon', shown=True, widthPx=96, heightPx=96,
+                               tintArgb='FF46484F'),
+        })
+        # Override snapshot screen/state so both components live on separate captures.
+        snap_interactive = self.root / 'snap-interactive.json'
+        snap_header = self.root / 'snap-header.json'
+        snap_interactive.write_text(json.dumps(make_snapshot(
+            capture='cap-int', session=self.plan['session'], transition=self.plan['transition'],
+            profile=self.plan['profile'], skin='clear', mode='light', screen='settings',
+            state='browsing', density=2.0,
+            nodes={'tor_switch': dict(kind='interactive', shown=True, widthPx=96, heightPx=96,
+                                      clipped=False, ellipsized=False, textFits=True,
+                                      checkedTextCount=1)})))
+        snap_header.write_text(json.dumps(make_snapshot(
+            capture='cap-hdr', session=self.plan['session'], transition=self.plan['transition'],
+            profile=self.plan['profile'], skin='clear', mode='light', screen='saved',
+            state='populated', density=2.0,
+            nodes={'back_arrow': dict(kind='header_icon', shown=True, widthPx=96, heightPx=96,
+                                      tintArgb='FF46484F')})))
+        p_int = dict(self.plan, capture='cap-int')
+        p_hdr = dict(proposed_plan, capture='cap-hdr')
+        inv = self.root / 'split-inv.json'
+        obs = self.root / 'split-obs.json'
+        inv.write_text(json.dumps(dict(build=BUILD, catalogue=dc.digest(self.rules),
+                                       components=[p_int, p_hdr])))
+        obs.write_text(json.dumps(dict(build=BUILD, inventory=dc.digest(inv), components=[
+            dict(p_int, evidence=snap_interactive.name, sha256=dc.digest(snap_interactive), values={}),
+            dict(p_hdr, evidence=snap_header.name, sha256=dc.digest(snap_header), values={}),
+        ])))
+        default_proc = subprocess.run([sys.executable, '-B', str(dc.ROOT / 'scripts/design_compliance.py'),
+                                       str(inv), str(obs)], capture_output=True, text=True)
+        self.assertEqual(1, default_proc.returncode, default_proc.stderr)
+        report = json.loads(default_proc.stdout)
+        self.assertTrue(report['unresolved'])
+        self.assertFalse(report['approved_measured_unresolved'])
+        self.assertEqual(dict(fail=0, approved_measured_gaps=0, pending_authority_gaps=2,
+                              manual_review_gaps=1, review_problems=0),
+                         report['resolution_summary'])
+
+        scoped_proc = subprocess.run([sys.executable, '-B', str(dc.ROOT / 'scripts/design_compliance.py'),
+                                      '--approved-measured-only', str(inv), str(obs)],
+                                     capture_output=True, text=True)
+        self.assertEqual(0, scoped_proc.returncode, scoped_proc.stderr)
+
+        # 2. Explicit FAIL on a manual rule MUST trip approved_measured_unresolved and exit 1.
+        obs_manual_fail = self.root / 'split-obs-manual-fail.json'
+        obs_manual_fail.write_text(json.dumps(dict(build=BUILD, inventory=dc.digest(inv), components=[
+            dict(p_int, evidence=snap_interactive.name, sha256=dc.digest(snap_interactive),
+                 values={'visibleFocus': False}),
+            dict(p_hdr, evidence=snap_header.name, sha256=dc.digest(snap_header), values={}),
+        ])))
+        fail_proc = subprocess.run([sys.executable, '-B', str(dc.ROOT / 'scripts/design_compliance.py'),
+                                    '--approved-measured-only', str(inv), str(obs_manual_fail)],
+                                   capture_output=True, text=True)
+        self.assertEqual(1, fail_proc.returncode, fail_proc.stderr)
+        fail_report = json.loads(fail_proc.stdout)
+        self.assertTrue(fail_report['approved_measured_unresolved'])
+        self.assertEqual(1, fail_report['resolution_summary']['fail'])
+
+        # 3. Missing approved measurement MUST trip approved_measured_unresolved and exit 1.
+        snap_missing = self.root / 'snap-missing.json'
+        snap_missing.write_text(json.dumps(make_snapshot(
+            capture='cap-int', session=self.plan['session'], transition=self.plan['transition'],
+            profile=self.plan['profile'], skin='clear', mode='light', screen='settings',
+            state='browsing', density=2.0,
+            nodes={'tor_switch': dict(kind='interactive', shown=True, widthPx=96, heightPx=96)})))
+        obs_gap = self.root / 'split-obs-gap.json'
+        obs_gap.write_text(json.dumps(dict(build=BUILD, inventory=dc.digest(inv), components=[
+            dict(p_int, evidence=snap_missing.name, sha256=dc.digest(snap_missing), values={}),
+            dict(p_hdr, evidence=snap_header.name, sha256=dc.digest(snap_header), values={}),
+        ])))
+        gap_proc = subprocess.run([sys.executable, '-B', str(dc.ROOT / 'scripts/design_compliance.py'),
+                                   '--approved-measured-only', str(inv), str(obs_gap)],
+                                  capture_output=True, text=True)
+        self.assertEqual(1, gap_proc.returncode, gap_proc.stderr)
+        gap_report = json.loads(gap_proc.stdout)
+        self.assertTrue(gap_report['approved_measured_unresolved'])
+        self.assertGreater(gap_report['resolution_summary']['approved_measured_gaps'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

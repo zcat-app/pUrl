@@ -139,6 +139,16 @@ unchanged.
 5. Each reviewer reports all reachable blockers together, with evidence and
    checks. Separate optional improvements and unrelated issues. Consolidate
    both reports before corrections. Existing round limits still apply.
+   When a corrective delta modifies only tests or audit harnesses while
+   `app/src/main` and `docs/SPEC.md` remain byte-identical to a candidate that
+   already has zero shipped-code blockers across all required reviewers, do not
+   re-run a reviewer who already approved that identical shipped candidate
+   unless their prior approval depended on the changed test, and keep
+   verification scoped to the changed test methods. If only test-fixture or
+   assertion refinements remain after a corrective pass on that zero-blocker
+   shipped candidate, present the exact remaining test-only items to the user
+   for a targeted fix or explicit recorded waiver rather than entering
+   unbounded test-only review loops.
 6. For multi-slice work perform one final integrated review of the combined
    changes, cross-slice interactions and original acceptance. For v2.0.0 this
    covers all seven slices, all 42 findings and Web DNS with both reviewers.

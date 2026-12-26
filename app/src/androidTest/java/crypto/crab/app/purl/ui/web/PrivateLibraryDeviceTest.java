@@ -356,6 +356,14 @@ public class PrivateLibraryDeviceTest {
             }), "Back returned keyboard focus to warning card without test-driven requestFocus");
 
             // 3. Verify Hide dismissal persists across recreation and resets on scope change.
+            // API 36 can restore focus while the closing dialog's dim layer still blocks input.
+            // Wait for the window transition before injecting the single touch. Keep the focus
+            // assertion above independent of this wait and never retry a dropped tap.
+            instrumentation.getUiAutomation().waitForIdle(1_000, 10_000);
+            ViewTapReadiness.await(screen, a -> {
+                final View focused = a.getCurrentFocus();
+                return focused != null && card.matches(focused) ? focused : null;
+            }, "Restored warning card after Back");
             onView(card).perform(click());
             onView(withId(R.id.library_warning_dismiss_action)).inRoot(isDialog())
                     .check(matches(withText(R.string.live_limit_hide_warning))).perform(click());

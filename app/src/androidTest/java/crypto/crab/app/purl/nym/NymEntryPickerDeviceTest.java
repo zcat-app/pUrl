@@ -19,7 +19,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 import crypto.crab.app.purl.R;
+import crypto.crab.app.purl.ViewTapReadiness;
 
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
+import static org.hamcrest.Matchers.sameInstance;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 
 /** Offline picker checks. Supply an in-flight directory only while the UI subscribes. */
@@ -369,8 +375,8 @@ public final class NymEntryPickerDeviceTest {
                         for (int i = 0; i < 4 && !isFullyVisibleIn(decor, apply); i++) {
                             dragVertical(decor, scroller, -160);
                         }
-                        tapView(decor, apply);
                     });
+                    tapAction(screen, current.get(), skin + " picker action after scrolling");
                     InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                     screen.onActivity(owner -> {
                         final var picker = current.get();
@@ -435,8 +441,8 @@ public final class NymEntryPickerDeviceTest {
                             dragVertical(decor, list, -160);
                         }
                         assertTrue(skin + " Apply visible after list-edge handoff", isFullyVisibleIn(decor, apply));
-                        tapView(decor, apply);
                     });
+                    tapAction(screen, current.get(), skin + " picker action after scrolling");
                     InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                     screen.onActivity(owner -> {
                         assertEquals(1, accepted.size());
@@ -478,8 +484,8 @@ public final class NymEntryPickerDeviceTest {
                             dragVertical(decor, scroller, -160);
                         }
                         assertTrue(apply.isEnabled());
-                        tapView(decor, apply);
                     });
+                    tapAction(screen, exitCurrent.get(), skin + " picker action after scrolling");
                     InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                     screen.onActivity(owner -> {
                         assertFalse(exitCurrent.get().isShowing());
@@ -667,6 +673,13 @@ public final class NymEntryPickerDeviceTest {
                 downTime, downTime + (steps + 4) * 24L, android.view.MotionEvent.ACTION_MOVE, x, startY + deltaY, 0));
         decor.dispatchTouchEvent(android.view.MotionEvent.obtain(
                 downTime, downTime + (steps + 6) * 24L, android.view.MotionEvent.ACTION_UP, x, startY + deltaY, 0));
+    }
+
+    private static void tapAction(ActivityScenario<?> screen, android.app.Dialog dialog, String description) {
+        // Inject through the focused Android window after the drag, with real event times.
+        ViewTapReadiness.await(screen, a -> dialog.findViewById(R.id.nym_exit_apply), description);
+        onView(withId(R.id.nym_exit_apply))
+                .inRoot(withDecorView(sameInstance(dialog.getWindow().getDecorView()))).perform(click());
     }
 
     private static void tapView(android.view.View decor, android.view.View target) {

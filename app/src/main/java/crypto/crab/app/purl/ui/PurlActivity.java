@@ -472,7 +472,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         return token != null && typed != null && !MainActivity.isHomeOriginGone(this, token);
     }
 
-    /** When launched from a live Home, confirmed Clear returns RESULT_OK to that originating Home; standalone or orphaned launches reset to empty entry. */
+    /** When launched from a live Home, confirmed Clear returns RESULT_OK to that originating Home (reordering it to front when it is the foremost Home in this task); standalone or orphaned launches reset to empty entry. */
     private void clearAndLeaveOrReset() {
         if (canReturnClearToHome()) {
             final String token = getIntent().getStringExtra(MainActivity.HOME_CLEAR_TOKEN);
@@ -483,6 +483,10 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             setResult(RESULT_OK, new Intent()
                     .putExtra(MainActivity.HOME_CLEAR_TOKEN, token)
                     .putExtra(MainActivity.CLEAR_DRAFT, typed));
+            if (MainActivity.isForemostHome(this, token)) {
+                startActivity(new Intent(this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+            }
             finish();
             return;
         }

@@ -261,7 +261,7 @@ public final class NavigationDeviceTest {
                 final var children = new java.util.ArrayList<AppearanceActivity>();
                 try (var home = ActivityScenario.launch(MainActivity.class)) {
                     final var homeRef = new java.util.concurrent.atomic.AtomicReference<MainActivity>();
-                    final var noLaunch = instrumentation.addMonitor(PurlActivity.class.getName(), null, false);
+                    final var emptyMonitor = instrumentation.addMonitor(PurlActivity.class.getName(), null, false);
                     try {
                         home.onActivity(activity -> {
                             assertEquals(skin, activity.presentation().skin());
@@ -277,7 +277,13 @@ public final class NavigationDeviceTest {
                             assertEquals(activity.getString(R.string.design_entry_error_empty), refusal.getText().toString());
                         });
                         assertNull(skin + " empty Home Clean must not launch PurlActivity",
-                                instrumentation.waitForMonitorWithTimeout(noLaunch, 300));
+                                instrumentation.waitForMonitorWithTimeout(emptyMonitor, 300));
+                    } finally {
+                        instrumentation.removeMonitor(emptyMonitor);
+                    }
+
+                    final var clearedMonitor = instrumentation.addMonitor(PurlActivity.class.getName(), null, false);
+                    try {
                         home.onActivity(activity -> {
                             final com.google.android.material.textfield.TextInputLayout box =
                                     activity.findViewById(R.id.home_route_field_box);
@@ -300,10 +306,24 @@ public final class NavigationDeviceTest {
                             assertEquals(activity.getString(R.string.design_entry_error_empty), refusal.getText().toString());
                         });
                         assertNull(skin + " cleared Home Clean must not launch PurlActivity",
-                                instrumentation.waitForMonitorWithTimeout(noLaunch, 300));
+                                instrumentation.waitForMonitorWithTimeout(clearedMonitor, 300));
                     } finally {
-                        instrumentation.removeMonitor(noLaunch);
+                        instrumentation.removeMonitor(clearedMonitor);
                     }
+
+                    // Genuine Back from Cleaning returns to the originating Home with its original draft preserved.
+                    home.onActivity(activity -> {
+                        activity.<EditText>findViewById(R.id.home_field).setText("https://example.invalid/back-keep?utm=1");
+                        assertTrue(activity.findViewById(R.id.manual).performClick());
+                    });
+                    final var backEditor = resumed(PurlActivity.class);
+                    children.add(backEditor);
+                    androidx.test.espresso.Espresso.pressBack();
+                    assertSame(skin + " genuine Back must return to originating Home",
+                            homeRef.get(), resumed(MainActivity.class));
+                    home.onActivity(activity -> assertEquals("Genuine Back must preserve Home draft",
+                            "https://example.invalid/back-keep?utm=1",
+                            activity.<EditText>findViewById(R.id.home_field).getText().toString()));
 
                     // Enter a link and open Cleaning from Home, then confirm Clear -> returns to the SAME Home cleared.
                     home.onActivity(activity -> {
@@ -370,9 +390,34 @@ public final class NavigationDeviceTest {
                     home.onActivity(activity -> assertEquals("Clearing an older link must not clobber a newer Home draft",
                             "https://example.invalid/competing",
                             activity.<EditText>findViewById(R.id.home_field).getText().toString()));
+
+                    // Clear skin: Home -> Cleaning -> Saved -> Clean (reordered above Saved) -> Confirm Clear immediately resumes cleared Home.
+                    if (skin == crypto.crab.app.purl.utils.Appearance.Skin.CLEAR) {
+                        home.onActivity(activity -> {
+                            activity.<EditText>findViewById(R.id.home_field).setText("https://example.invalid/via-saved?utm=1");
+                            assertTrue(activity.findViewById(R.id.manual).performClick());
+                        });
+                        final var viaSavedEditor = resumed(PurlActivity.class);
+                        children.add(viaSavedEditor);
+                        instrumentation.runOnMainSync(() -> assertTrue(viaSavedEditor.findViewById(R.id.nav_saved).performClick()));
+                        final var saved = resumed(crypto.crab.app.purl.ui.addressbook.AddressBookActivity.class);
+                        children.add(saved);
+                        instrumentation.runOnMainSync(() -> assertTrue(saved.findViewById(R.id.nav_clean).performClick()));
+                        assertSame(viaSavedEditor, resumed(PurlActivity.class));
+                        instrumentation.runOnMainSync(() -> assertTrue(viaSavedEditor.findViewById(R.id.clear_link).performClick()));
+                        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
+                        assertSame("Clear from Home -> Saved -> Cleaning must immediately resume originating Home",
+                                homeRef.get(), resumed(MainActivity.class));
+                        home.onActivity(activity -> assertEquals("Home draft must be cleared after returning over Saved",
+                                "", activity.<EditText>findViewById(R.id.home_field).getText().toString()));
+                    }
                 } finally {
                     instrumentation.runOnMainSync(() -> {
                         for (var child : children) if (!child.isFinishing() && !child.isDestroyed()) child.finish();
+                    });
+                    awaitCondition("Child activities destroyed before next skin", () -> {
+                        for (var child : children) if (!child.isDestroyed()) return false;
+                        return true;
                     });
                 }
             }
@@ -442,46 +487,71 @@ public final class NavigationDeviceTest {
             instrumentation.runOnMainSync(() -> assertEquals("Originating Home A must clear its discarded link",
                     "", homeARef.get().<EditText>findViewById(R.id.home_field).getText().toString()));
 
-            // 3. Originating Home recreated while editor is open -> recreated Home restores clearToken/registry and clears its draft.
+            // 3. Originating Home recreated before Clear -> verify restored draft survives recreation without Clear, then clears on Clear.
             final var recreatedPrior = new java.util.concurrent.atomic.AtomicReference<MainActivity>();
             instrumentation.runOnMainSync(() -> {
                 final var homeA = homeARef.get();
                 recreatedPrior.set(homeA);
                 homeA.<EditText>findViewById(R.id.home_field).setText("https://example.invalid/restored?utm=1");
-                assertTrue(homeA.findViewById(R.id.manual).performClick());
+                homeA.recreate();
+            });
+            final var recreatedPreClear = (MainActivity) resumedAfter(MainActivity.class, recreatedPrior.get());
+            assertNotSame("Home recreated before opening Editor R", recreatedPrior.get(), recreatedPreClear);
+            awaitCondition("Prior Home destroyed by pre-launch recreation", () -> recreatedPrior.get().isDestroyed());
+            instrumentation.runOnMainSync(() -> {
+                assertEquals("Recreated Home preserved its draft prior to Clear",
+                        "https://example.invalid/restored?utm=1",
+                        recreatedPreClear.<EditText>findViewById(R.id.home_field).getText().toString());
+                homeARef.set(recreatedPreClear);
+                assertTrue(recreatedPreClear.findViewById(R.id.manual).performClick());
             });
             final var editorR = resumed(PurlActivity.class);
             children.add(editorR);
-            instrumentation.runOnMainSync(() -> recreatedPrior.get().recreate());
+            instrumentation.runOnMainSync(() -> recreatedPreClear.recreate());
             instrumentation.runOnMainSync(() -> assertTrue(editorR.findViewById(R.id.clear_link).performClick()));
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
-            final var recreatedHome = (MainActivity) resumedAfter(MainActivity.class, recreatedPrior.get());
-            assertNotSame("Originating Home was recreated before Clear delivered", recreatedPrior.get(), recreatedHome);
-            awaitCondition("Prior Home instance destroyed by recreation", () -> recreatedPrior.get().isDestroyed());
+            final var recreatedHome = (MainActivity) resumedAfter(MainActivity.class, recreatedPreClear);
+            assertNotSame("Originating Home was recreated while Editor R was open", recreatedPreClear, recreatedHome);
+            awaitCondition("Prior Home instance destroyed by recreation", () -> recreatedPreClear.isDestroyed());
             instrumentation.runOnMainSync(() -> {
                 assertEquals("Recreated originating Home must clear its restored draft",
                         "", recreatedHome.<EditText>findViewById(R.id.home_field).getText().toString());
                 homeARef.set(recreatedHome);
             });
 
-            // 4. Absent originating Home (finished while editor stays alive) -> Clear stays on editor in standalone empty entry.
+            // 4. Non-root absent originating Home after cache clear (process-restart simulation): [Editor A, Editor B] with Home finished.
             instrumentation.runOnMainSync(() -> {
                 final var homeNow = homeARef.get();
-                homeNow.<EditText>findViewById(R.id.home_field).setText("https://example.invalid/orphan?utm=1");
+                homeNow.<EditText>findViewById(R.id.home_field).setText("https://example.invalid/orphan-a?utm=1");
                 assertTrue(homeNow.findViewById(R.id.manual).performClick());
             });
-            final var orphanEditor = resumed(PurlActivity.class);
-            children.add(orphanEditor);
+            final var orphanA = resumed(PurlActivity.class);
+            children.add(orphanA);
+            instrumentation.runOnMainSync(() -> orphanA.startActivity(
+                    new Intent(orphanA, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)));
+            assertSame(homeARef.get(), resumed(MainActivity.class));
+            instrumentation.runOnMainSync(() -> {
+                final var homeNow = homeARef.get();
+                homeNow.<EditText>findViewById(R.id.home_field).setText("https://example.invalid/orphan-b?utm=1");
+                assertTrue(homeNow.findViewById(R.id.manual).performClick());
+            });
+            final var orphanB = resumedAfter(PurlActivity.class, orphanA);
+            children.add(orphanB);
             instrumentation.runOnMainSync(() -> homeARef.get().finish());
             awaitCondition("Originating Home finished before Clear", () -> homeARef.get().isDestroyed());
-            instrumentation.runOnMainSync(() -> assertTrue(orphanEditor.findViewById(R.id.clear_link).performClick()));
+            // Clear in-memory cache to prove disk-persisted finished-token detection for a non-root editor.
+            MainActivity.resetFinishedTokensCacheForTest();
+            instrumentation.runOnMainSync(() -> {
+                assertFalse("Editor B must not be task root because Editor A remains below it", orphanB.isTaskRoot());
+                assertTrue(orphanB.findViewById(R.id.clear_link).performClick());
+            });
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click());
-            awaitCondition("Orphaned editor stays in standalone empty entry after Clear", () -> {
+            awaitCondition("Non-root orphaned editor stays in standalone empty entry after Clear", () -> {
                 final var ok = new java.util.concurrent.atomic.AtomicBoolean();
-                instrumentation.runOnMainSync(() -> ok.set(!orphanEditor.isFinishing()
-                        && orphanEditor.findViewById(R.id.clean_entry_panel) != null
-                        && orphanEditor.findViewById(R.id.clean_entry_panel).getVisibility() == android.view.View.VISIBLE
-                        && "".equals(orphanEditor.<EditText>findViewById(R.id.original_url).getText().toString())));
+                instrumentation.runOnMainSync(() -> ok.set(!orphanB.isFinishing()
+                        && orphanB.findViewById(R.id.clean_entry_panel) != null
+                        && orphanB.findViewById(R.id.clean_entry_panel).getVisibility() == android.view.View.VISIBLE
+                        && "".equals(orphanB.<EditText>findViewById(R.id.original_url).getText().toString())));
                 return ok.get();
             });
         } finally {

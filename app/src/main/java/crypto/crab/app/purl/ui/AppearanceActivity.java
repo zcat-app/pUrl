@@ -86,13 +86,18 @@ public abstract class AppearanceActivity extends AppCompatActivity {
     private static long foregroundSequence;
     private long foregroundOrder;
 
-    final Intent foremostDraft(Class<? extends AppearanceActivity> target) {
+    final AppearanceActivity foremostWindow(Class<? extends AppearanceActivity> target) {
         AppearanceActivity latest = null;
         for (var window : WINDOWS) {
             if (window.getClass() != target || window.getTaskId() != getTaskId()) continue;
             if (window.isFinishing() || window.isDestroyed() || window.foregroundOrder == 0) return null;
             if (latest == null || latest.foregroundOrder < window.foregroundOrder) latest = window;
         }
+        return latest;
+    }
+
+    final Intent foremostDraft(Class<? extends AppearanceActivity> target) {
+        final AppearanceActivity latest = foremostWindow(target);
         return latest == null ? null : latest.getIntent();
     }
 

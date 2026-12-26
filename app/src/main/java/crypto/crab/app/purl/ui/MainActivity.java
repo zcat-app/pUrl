@@ -21,8 +21,11 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
  */
 public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
-    private static final java.util.Set<String> FINISHED_TOKENS =
-            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    private static final String FINISHED_PREFS = "purl_home_clear_state";
+    private static final String FINISHED_KEY = "finished_tokens";
+    private static final int MAX_FINISHED_TOKENS = 16;
+    private static final Object TOKEN_LOCK = new Object();
+    private static java.util.ArrayDeque<String> finishedTokensCache;
 
     private HomeRoutePicker homeRoutes;
     private UrlDraftEditText field;
@@ -123,12 +126,57 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     @Override
     protected void onDestroy() {
-        if (isFinishing() && clearToken != null) FINISHED_TOKENS.add(clearToken);
+        if (isFinishing() && clearToken != null) recordFinishedToken(getApplicationContext(), clearToken);
         super.onDestroy();
     }
 
+    private static java.util.ArrayDeque<String> loadFinishedTokensLocked(final Context appContext) {
+        if (finishedTokensCache != null) return finishedTokensCache;
+        final var loaded = new java.util.ArrayDeque<String>(MAX_FINISHED_TOKENS);
+        final String saved = appContext.getSharedPreferences(FINISHED_PREFS, MODE_PRIVATE)
+                .getString(FINISHED_KEY, "");
+        if (saved != null && !saved.isEmpty()) {
+            for (final String part : saved.split(",")) {
+                if (!part.isEmpty() && !loaded.contains(part)) {
+                    while (loaded.size() >= MAX_FINISHED_TOKENS) loaded.removeFirst();
+                    loaded.addLast(part);
+                }
+            }
+        }
+        finishedTokensCache = loaded;
+        return loaded;
+    }
+
+    private static void recordFinishedToken(final Context appContext, final String token) {
+        synchronized (TOKEN_LOCK) {
+            final var tokens = loadFinishedTokensLocked(appContext);
+            tokens.remove(token);
+            while (tokens.size() >= MAX_FINISHED_TOKENS) tokens.removeFirst();
+            tokens.addLast(token);
+            appContext.getSharedPreferences(FINISHED_PREFS, MODE_PRIVATE)
+                    .edit()
+                    .putString(FINISHED_KEY, String.join(",", tokens))
+                    .commit();
+        }
+    }
+
     static boolean isHomeOriginGone(final android.app.Activity activity, @Nullable final String token) {
-        return token == null || FINISHED_TOKENS.contains(token) || activity.isTaskRoot();
+        if (token == null || activity.isTaskRoot()) return true;
+        synchronized (TOKEN_LOCK) {
+            return loadFinishedTokensLocked(activity.getApplicationContext()).contains(token);
+        }
+    }
+
+    static boolean isForemostHome(final AppearanceActivity from, @Nullable final String token) {
+        if (token == null) return false;
+        final AppearanceActivity latest = from.foremostWindow(MainActivity.class);
+        return latest instanceof MainActivity home && token.equals(home.clearToken);
+    }
+
+    static void resetFinishedTokensCacheForTest() {
+        synchronized (TOKEN_LOCK) {
+            finishedTokensCache = null;
+        }
     }
 
     private void onCleanResult(final androidx.activity.result.ActivityResult result) {

@@ -483,7 +483,7 @@ public final class NavigationDeviceTest {
                         homeB.<EditText>findViewById(R.id.home_field).getText().toString());
                 homeB.finish();
             });
-            assertSame("Finishing Home B resumes originating Home A", homeARef.get(), resumed(MainActivity.class));
+            assertSame("Finishing Home B resumes originating Home A", homeARef.get(), resumedAfter(MainActivity.class, homeB));
             instrumentation.runOnMainSync(() -> assertEquals("Originating Home A must clear its discarded link",
                     "", homeARef.get().<EditText>findViewById(R.id.home_field).getText().toString()));
 
@@ -519,7 +519,7 @@ public final class NavigationDeviceTest {
                 homeARef.set(recreatedHome);
             });
 
-            // 4. Non-root absent originating Home after cache clear (process-restart simulation): [Editor A, Editor B] with Home finished.
+            // 4. Non-root absent originating Home after 16 unrelated Home exits: [Editor A, Editor B] with Home finished.
             instrumentation.runOnMainSync(() -> {
                 final var homeNow = homeARef.get();
                 homeNow.<EditText>findViewById(R.id.home_field).setText("https://example.invalid/orphan-a?utm=1");
@@ -537,10 +537,23 @@ public final class NavigationDeviceTest {
             });
             final var orphanB = resumedAfter(PurlActivity.class, orphanA);
             children.add(orphanB);
-            instrumentation.runOnMainSync(() -> homeARef.get().finish());
+            instrumentation.runOnMainSync(() -> {
+                assertNotNull(orphanB.getCallingActivity());
+                assertNotNull(androidx.core.content.IntentCompat.getParcelableExtra(
+                        orphanB.getIntent(), MainActivity.HOME_OWNER, android.app.PendingIntent.class));
+                homeARef.get().finish();
+            });
             awaitCondition("Originating Home finished before Clear", () -> homeARef.get().isDestroyed());
-            // Clear in-memory cache to prove disk-persisted finished-token detection for a non-root editor.
-            MainActivity.resetFinishedTokensCacheForTest();
+            // Reproduce the old 16-token eviction boundary without finishing either editor.
+            for (int i = 0; i < 16; i++) {
+                instrumentation.runOnMainSync(() -> orphanB.startActivity(new Intent(orphanB, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)));
+                final var unrelated = resumed(MainActivity.class);
+                children.add(unrelated);
+                instrumentation.runOnMainSync(unrelated::finish);
+                assertSame(orphanB, resumed(PurlActivity.class));
+                awaitCondition("Unrelated Home finished", unrelated::isDestroyed);
+            }
             instrumentation.runOnMainSync(() -> {
                 assertFalse("Editor B must not be task root because Editor A remains below it", orphanB.isTaskRoot());
                 assertTrue(orphanB.findViewById(R.id.clear_link).performClick());

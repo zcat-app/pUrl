@@ -469,7 +469,18 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
                 || !MainActivity.class.getName().equals(caller.getClassName())) return false;
         final String token = getIntent().getStringExtra(MainActivity.HOME_CLEAR_TOKEN);
         final String typed = getIntent().getStringExtra(URL_TYPED_ENTRY);
-        return token != null && typed != null && !MainActivity.isHomeOriginGone(this, token);
+        if (token == null || typed == null || isTaskRoot()) return false;
+        // Home cancels this empty result sender on finish. The system keeps it
+        // across process loss without persisting any draft data in the sender.
+        final android.app.PendingIntent owner = androidx.core.content.IntentCompat.getParcelableExtra(
+                getIntent(), MainActivity.HOME_OWNER, android.app.PendingIntent.class);
+        if (owner == null || owner.getCreatorUid() != android.os.Process.myUid()) return false;
+        try {
+            owner.send(); // RESULT_CANCELED on a separate, unused request code
+            return true;
+        } catch (android.app.PendingIntent.CanceledException gone) {
+            return false;
+        }
     }
 
     /** When launched from a live Home, confirmed Clear returns RESULT_OK to that originating Home (reordering it to front when it is the foremost Home in this task); standalone or orphaned launches reset to empty entry. */
@@ -483,7 +494,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             setResult(RESULT_OK, new Intent()
                     .putExtra(MainActivity.HOME_CLEAR_TOKEN, token)
                     .putExtra(MainActivity.CLEAR_DRAFT, typed));
-            if (MainActivity.isForemostHome(this, token)) {
+            if (MainActivity.mayReorderHome(this, token)) {
                 startActivity(new Intent(this, MainActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
             }
@@ -505,6 +516,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         cleanIntent.removeExtra(URL_TO_PROCESS);
         cleanIntent.removeExtra(MainActivity.HOME_ENTRY);
         cleanIntent.removeExtra(MainActivity.HOME_CLEAR_TOKEN);
+        cleanIntent.removeExtra(MainActivity.HOME_OWNER);
         cleanIntent.putExtra(URL_TYPED_ENTRY, "");
         setIntent(cleanIntent);
         final View choose = findViewById(R.id.clean_choose_link);

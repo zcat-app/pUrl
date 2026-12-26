@@ -1663,13 +1663,15 @@ keeps its existing navigation. Home launches a new `PurlActivity` through an
 `ActivityResultLauncher` with a per-Home saved-state token (`home.clearToken`).
 Confirmed Clear in `PurlActivity` verifies the Android-authenticated calling
 `MainActivity` (`getCallingActivity()`) and that the originating Home is still alive
-in the task (checking a bounded persisted ring of finished Home tokens as well as
-`isTaskRoot()` so non-root orphans stay detected across process restart); when valid,
-it sets `RESULT_OK` carrying the token and original typed draft, reorders the
-originating Home to front when it is the foremost `MainActivity` in the task (for
-example after `Home → Cleaning → Saved → Clean`), and finishes so only that originating
-Home clears its field if the draft still matches, preserving competing drafts and
-unrelated Home instances. External, standalone, forged or orphaned launches reset in
+in the task. Root editors are refused. Home supplies an immutable, empty
+`createPendingResult` sender for a separate unused request code. Home cancels it
+on finish. Android retains it across process loss. Only a successful send
+after caller and creator checks allows the real `RESULT_OK` with token and original
+typed draft. No history of finished Homes is stored. After a detour such as
+`Home → Cleaning → Saved → Clean`, Cleaning brings Home forward even before
+Android recreates its Java instance. If a different live Home is foremost,
+Cleaning leaves the stack order intact. Only the originating Home clears its
+field, and only if the draft still matches. External, standalone, forged or orphaned launches reset in
 place to the unified empty entry panel without returning to Home. External entry
 supplies no Home identity. Bookmark and sharing-server editors compare the editable
 values with their baseline on Back. Only changed drafts ask for confirmation. No draft

@@ -21,15 +21,14 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
  */
 public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
-    private static final String FINISHED_PREFS = "purl_home_clear_state";
-    private static final String FINISHED_KEY = "finished_tokens";
-    private static final int MAX_FINISHED_TOKENS = 16;
-    private static final Object TOKEN_LOCK = new Object();
-    private static java.util.ArrayDeque<String> finishedTokensCache;
+    static final String HOME_OWNER = "home.owner";
+    // Dedicated no-op result below the AndroidX ActivityResultRegistry request-code range.
+    private static final int OWNER_CHECK = 41;
 
     private HomeRoutePicker homeRoutes;
     private UrlDraftEditText field;
     private String clearToken;
+    private android.app.PendingIntent homeOwner;
     private final androidx.activity.result.ActivityResultLauncher<Intent> cleanLauncher =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
                     this::onCleanResult);
@@ -42,6 +41,8 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         setContentView(R.layout.main_activity);
         clearToken = savedInstanceState != null ? savedInstanceState.getString(HOME_CLEAR_TOKEN) : null;
         if (clearToken == null) clearToken = java.util.UUID.randomUUID().toString();
+        // Same Activity record and request code retrieve the same sender after recreation.
+        homeOwner = createPendingResult(OWNER_CHECK, new Intent(), android.app.PendingIntent.FLAG_IMMUTABLE);
         click(R.id.guide, v -> startActivity(new Intent(this, UserGuideActivity.class)));
         click(R.id.action_info, v -> startActivity(new Intent(this, UserGuideActivity.class)));
 
@@ -125,58 +126,24 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     }
 
     @Override
+    public void finish() {
+        // Revoke before the next editor can resume. A stale resultTo alone can still
+        // accept a send after the original Activity has disappeared.
+        if (homeOwner != null) homeOwner.cancel();
+        super.finish();
+    }
+
+    @Override
     protected void onDestroy() {
-        if (isFinishing() && clearToken != null) recordFinishedToken(getApplicationContext(), clearToken);
+        if (isFinishing() && homeOwner != null) homeOwner.cancel();
         super.onDestroy();
     }
 
-    private static java.util.ArrayDeque<String> loadFinishedTokensLocked(final Context appContext) {
-        if (finishedTokensCache != null) return finishedTokensCache;
-        final var loaded = new java.util.ArrayDeque<String>(MAX_FINISHED_TOKENS);
-        final String saved = appContext.getSharedPreferences(FINISHED_PREFS, MODE_PRIVATE)
-                .getString(FINISHED_KEY, "");
-        if (saved != null && !saved.isEmpty()) {
-            for (final String part : saved.split(",")) {
-                if (!part.isEmpty() && !loaded.contains(part)) {
-                    while (loaded.size() >= MAX_FINISHED_TOKENS) loaded.removeFirst();
-                    loaded.addLast(part);
-                }
-            }
-        }
-        finishedTokensCache = loaded;
-        return loaded;
-    }
-
-    private static void recordFinishedToken(final Context appContext, final String token) {
-        synchronized (TOKEN_LOCK) {
-            final var tokens = loadFinishedTokensLocked(appContext);
-            tokens.remove(token);
-            while (tokens.size() >= MAX_FINISHED_TOKENS) tokens.removeFirst();
-            tokens.addLast(token);
-            appContext.getSharedPreferences(FINISHED_PREFS, MODE_PRIVATE)
-                    .edit()
-                    .putString(FINISHED_KEY, String.join(",", tokens))
-                    .commit();
-        }
-    }
-
-    static boolean isHomeOriginGone(final android.app.Activity activity, @Nullable final String token) {
-        if (token == null || activity.isTaskRoot()) return true;
-        synchronized (TOKEN_LOCK) {
-            return loadFinishedTokensLocked(activity.getApplicationContext()).contains(token);
-        }
-    }
-
-    static boolean isForemostHome(final AppearanceActivity from, @Nullable final String token) {
-        if (token == null) return false;
+    static boolean mayReorderHome(final AppearanceActivity from, final String token) {
         final AppearanceActivity latest = from.foremostWindow(MainActivity.class);
-        return latest instanceof MainActivity home && token.equals(home.clearToken);
-    }
-
-    static void resetFinishedTokensCacheForTest() {
-        synchronized (TOKEN_LOCK) {
-            finishedTokensCache = null;
-        }
+        // After process loss the system may still own Home without a live Java instance.
+        // Only called after the originating Activity's result sender has been checked.
+        return latest == null || (latest instanceof MainActivity home && token.equals(home.clearToken));
     }
 
     private void onCleanResult(final androidx.activity.result.ActivityResult result) {
@@ -319,7 +286,8 @@ public class MainActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         }
         final var intent = new Intent(this, PurlActivity.class)
                 .putExtra(crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY, typed)
-                .putExtra(HOME_CLEAR_TOKEN, clearToken);
+                .putExtra(HOME_CLEAR_TOKEN, clearToken)
+                .putExtra(HOME_OWNER, homeOwner);
         enterDraft(intent, PurlActivity.class, crypto.crab.app.purl.utils.ViewUtils.URL_TYPED_ENTRY,
                 SharedPreferencesUtils.isAppUseTor(this) ? R.id.visit_route_tor : R.id.visit_route_direct,
                 cleanLauncher);

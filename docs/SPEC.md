@@ -40,9 +40,9 @@ planning list does not make them requirements.
 | [AGENTS.md](../AGENTS.md) | Shared engineering instructions and build conventions |
 | This specification | Required product behavior and privacy boundaries |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Current code structure, entry points, and implementation limitations |
-| [Design notes](design/README.md) | Proposed approaches, alternatives, unresolved decisions, and verification plans |
-| [Planning index](plan/README.md) | Candidate improvements and their dependencies |
-| [Workflow](process/workflow.md) and tickets | How selected work is scoped, verified, reviewed, and completed |
+| Design notes (local `design/README.md`) | Proposed approaches, alternatives, unresolved decisions, and verification plans |
+| Planning index (local `plan/README.md`) | Candidate improvements and their dependencies |
+| Workflow (local `process/workflow.md`) and tickets | How selected work is scoped, verified, reviewed, and completed |
 
 Change this specification when an accepted product commitment changes. Change a
 design note when its implementation approach changes. A ticket references the
@@ -87,7 +87,7 @@ and distinction between a valueless flag and an empty value. Ordinary fragments
 are preserved verbatim, including ones containing `?` or `=`. Only explicit
 host-specific rules interpret fragment content as parameters; kept fragment
 parameters remain after `#`, separate from any server query. The current Novinky.cz
-exception and extension criteria are in the [cleaning design](design/cleaning.md).
+exception and extension criteria are in the cleaning design (local `design/cleaning.md`).
 
 ### C-4 Cleaning explanations and Undo
 
@@ -438,7 +438,7 @@ the absence of replay.
 The in-app viewer must honor the selected JavaScript and Safe Browsing settings.
 Request-inspection features must not silently override those choices. Preserve
 request-body support when changing the current interception path; any capability
-tradeoff requires an explicit decision. The [viewer design](design/browsing.md)
+tradeoff requires an explicit decision. The viewer design (local `design/browsing.md`)
 records the JavaScript/inspection conflict and proposed resolutions.
 Imported archives use B-4's script, image, form and navigation policy. The selected
 Safe Browsing setting and B-2's routing requirements still apply.
@@ -684,7 +684,7 @@ inspection surface; its retention/redaction policy is separate work.
 This covers normal supported browsing and application request-failure paths. It is
 not a guarantee of browser-wide log silence: page console output, WebView/OS
 logging, and dependency diagnostics for malformed JavaScript bridge input remain
-outside the verified boundary. See the [viewer design](design/browsing.md).
+outside the verified boundary. See the viewer design (local `design/browsing.md`).
 
 These diagnostic restrictions apply to routine Nym startup, request and
 failure paths in both the main app and Nym worker in debug and release.
@@ -1620,4 +1620,4 @@ Verify each affected requirement using the evidence appropriate to it: JVM
 regressions for pure helpers, Android checks for framework behavior, and controlled
 traffic observations for routing promises. Record what passed and what remains
 unverified. Build success and the existing template tests are insufficient evidence
-for product behavior; see the [workflow](process/workflow.md#verification).
+for product behavior; see the workflow (local `process/workflow.md#verification`).

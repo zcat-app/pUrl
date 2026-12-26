@@ -58,7 +58,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private CleaningSession session;
     private boolean rendering;
     private TextView undoAction;
-    private final java.util.List<Runnable> restoreActionStyles = new java.util.ArrayList<>();
+    private final java.util.Map<Integer, Runnable> restoreActionStyles = new java.util.HashMap<>();
     private TextView outputExplanation;
     private TextView historyNotice;
     //UI
@@ -624,23 +624,37 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         if (urlWithParams == null || urlWithParams.parameters == null) return text;
         final int fragment = source.indexOf('#');
         final int query = source.indexOf('?');
-        final int queryEnd = fragment < 0 ? source.length() : fragment;
-        int queryCursor = query >= 0 && query < queryEnd ? query + 1 : -1;
-        int fragmentCursor = fragment < 0 ? -1 : fragment + 1;
-        for (final Parameter parameter : urlWithParams.parameters) {
-            final String token = (parameter.key == null ? "" : parameter.key)
-                    + (parameter.value == null ? "" : "=" + parameter.value);
-            // The parser retains every raw token, including empty occurrences. Walk its own
-            // component in order; equal text in a path or opaque fragment is never a match.
-            final int at = parameter.inFragment ? fragmentCursor : queryCursor;
-            final int end = parameter.inFragment ? source.length() : queryEnd;
-            if (at < 0 || at + token.length() > end || !source.regionMatches(at, token, 0, token.length())) continue;
-            if (!token.isEmpty() && !parameter.shouldBeAdded)
-                text.setSpan(new StrikethroughSpan(), at, at + token.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            if (parameter.inFragment) fragmentCursor = at + token.length() + 1;
-            else queryCursor = at + token.length() + 1;
-        }
+        int end = source.length();
+        while (end > 0 && CleaningAddress.space(source.charAt(end - 1))) end--;
+        // Literal drafts have no parsed components. An opaque fragment, including its
+        // punctuation, must never be treated as a second query.
+        if (query >= 0 && (fragment < 0 || query < fragment) && urlWithParams.baseUrl.indexOf('?') < 0)
+            markComponent(text, query, fragment < 0 ? end : fragment, false);
+        if (fragment >= 0 && urlWithParams.fragmentSuffix.isEmpty() && urlWithParams.baseUrl.indexOf('#') < 0)
+            markComponent(text, fragment, end, true);
         return text;
+    }
+
+    /** Mirror rebuildURL's separators by occurrence. Keep the introducer for the first
+     * surviving token and the ampersand immediately before each subsequent survivor. */
+    private void markComponent(SpannableString text, int marker, int end, boolean fragment) {
+        int cursor = marker + 1;
+        int keptEnd = marker;
+        for (final Parameter parameter : urlWithParams.parameters) {
+            if (parameter.inFragment != fragment) continue;
+            final int length = parameter.key.length() + (parameter.value == null ? 0 : 1 + parameter.value.length());
+            if (parameter.shouldBeAdded) {
+                if (keptEnd == marker) strike(text, marker + 1, cursor);
+                else strike(text, keptEnd, cursor - 1);
+                keptEnd = cursor + length;
+            }
+            cursor += length + 1;
+        }
+        strike(text, keptEnd, end);
+    }
+
+    private static void strike(SpannableString text, int start, int end) {
+        if (start < end) text.setSpan(new StrikethroughSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private static int cleaningFeedback(String source) {
@@ -669,6 +683,10 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             session.chooseLink(link);
             renderState(true);
         });
+    }
+
+    private boolean canSaveOutput() {
+        return !wholeMessage() && crypto.crab.app.purl.utils.BookmarkUrlValidator.isValid(resultUrl);
     }
 
     private OpeningPresentation openingPresentation() {
@@ -888,17 +906,17 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
 
     private int dp(final int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
-    // Clear keeps the actions reachable for the inline correction. Raw whitespace is still shareable.
-    private void renderActionEmphasis(boolean empty) {
+    // Raw Copy and Share keep their inline empty-output correction. Save has its
+    // own admission rule, independent of both clipboard text and viewer eligibility.
+    private void renderActionEmphasis(boolean empty, boolean canSave) {
         if (zorro()) return;
-        if (!empty) {
-            if (restoreActionStyles.isEmpty()) return;
-            restoreActionStyles.forEach(Runnable::run);
-            restoreActionStyles.clear();
-            return;
-        }
-        if (!restoreActionStyles.isEmpty()) return;
         for (int id : new int[]{R.id.action_share, R.id.action_copy, R.id.action_save}) {
+            if (id == R.id.action_save ? canSave : !empty) {
+                Runnable restore = restoreActionStyles.remove(id);
+                if (restore != null) restore.run();
+                continue;
+            }
+            if (restoreActionStyles.containsKey(id)) continue;
             final com.google.android.material.button.MaterialButton action = findViewById(id);
             // Material resolves outlined fills differently across themes. Restore the
             // actual selectors when text returns, including raw whitespace.
@@ -906,7 +924,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
             final var background = action.getBackgroundTintList();
             final var stroke = action.getStrokeColor();
             final int width = action.getStrokeWidth();
-            restoreActionStyles.add(() -> {
+            restoreActionStyles.put(id, () -> {
                 action.setTextColor(text);
                 action.setBackgroundTintList(background);
                 action.setStrokeColor(stroke);
@@ -923,7 +941,8 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private void renderStates() {
         applyEntryMode();
         final var state = session.state();
-        renderActionEmphasis(state.output.isEmpty());
+        final boolean canSave = canSaveOutput();
+        renderActionEmphasis(state.output.isEmpty(), canSave);
         if (zorro() && state.output.isEmpty()) setShown(R.id.clean_dock, false);
         if (entryMode) {
             if (!CleaningInput.blank(state.source)) setEntryErrorVisible(false);
@@ -949,7 +968,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         renderOutputWarning(state);
         for (int id : new int[]{R.id.action_save, R.id.action_save_round}) {
             final var action = findViewById(id);
-            if (action != null) action.setEnabled(!message);
+            if (action != null) action.setEnabled(canSave);
         }
         feedback.setText(message ? R.string.clean_shared_hint
                 : state.output.isEmpty() ? R.string.feedback_output_empty
@@ -1373,7 +1392,7 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
         });
         bindCommand(R.id.action_save, R.id.action_save_round, view -> {
             session.closeField();
-            if (wholeMessage() || !hasOutputForAction()) return;
+            if (!hasOutputForAction() || !canSaveOutput()) return;
             startActivity(new Intent(this, crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity.class)
                     .putExtra(crypto.crab.app.purl.ui.addressbook.AddressBookDetailActivity.EDIT_URL_DETAIL, resultUrl));
         });
@@ -1744,21 +1763,21 @@ public class PurlActivity extends crypto.crab.app.purl.ui.AppearanceActivity {
     private void openExplicitViewer(final boolean tor) {
         session.closeField();
         nymOpen.dismiss();
-        if (wholeMessage() || !hasOutputForAction()) return;
+        if (!hasOutputForAction() || !openingPresentation().supported()) return;
         if (isSafeContext(this)) startActivity(RequestUtils.viewerIntent(this, resultUrl, tor));
     }
 
     private void openNym() {
         session.closeField();
         final String target = resultUrl;
-        if (wholeMessage() || isFinishing() || !isSafeContext(this) || !NymDestinationPolicy.permitsExplicitVisit(target)) return;
+        if (!openingPresentation().supported() || isFinishing() || !isSafeContext(this) || !NymDestinationPolicy.permitsExplicitVisit(target)) return;
         nymOpen.open(target, zorro(), () -> target.equals(resultUrl) && !isFinishing() && isSafeContext(this));
     }
 
     /** Browser discovery is explicit and local; the shared dispatcher retains special-route gates. */
     private void dispatchBrowser() {
         nymOpen.dismiss();
-        if (wholeMessage() || !hasOutputForAction()) return;
+        if (!hasOutputForAction() || !openingPresentation().supported()) return;
         if (isSafeContext(context)) RequestUtils.websiteVisitRequest(
                 this, resultUrl, false);
     }

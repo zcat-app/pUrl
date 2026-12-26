@@ -29,6 +29,43 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 /** Exercise the real Settings header and Help button, with controlled preference failures. */
 @RunWith(AndroidJUnit4.class)
 public final class SettingsGeometryDeviceTest {
+    @Test public void pendingAppearanceKeepsNavigationInPlace() {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        var context = instrumentation.getTargetContext();
+        var original = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (var skin : Appearance.Skin.values()) {
+                var active = original.select(skin).mode(Appearance.Mode.LIGHT);
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, a -> active));
+                try (var scenario = ActivityScenario.launch(SettingsActivity.class)) {
+                    var before = new int[2];
+                    scenario.onActivity(a -> a.findViewById(R.id.settings_sections_menu).getLocationOnScreen(before));
+                    for (boolean pending : new boolean[]{true, false}) {
+                        assertTrue(SharedPreferencesUtils.updateAppearance(context, a ->
+                                pending ? active.mode(Appearance.Mode.DARK) : active));
+                        scenario.onActivity(a -> AppearanceActivity.appearanceSaved());
+                        instrumentation.waitForIdleSync();
+                        scenario.onActivity(a -> {
+                            var current = new int[2];
+                            View menu = a.findViewById(R.id.settings_sections_menu);
+                            menu.getLocationOnScreen(current);
+                            assertArrayEquals(before, current);
+                            assertTrue(menu.isShown() && menu.isClickable());
+                            View notice = a.findViewById(R.id.appearance_pending_notice);
+                            assertEquals(pending, notice.isShown());
+                            if (pending) {
+                                notice.getLocationOnScreen(current);
+                                assertTrue(current[1] >= before[1] + menu.getHeight());
+                            }
+                        });
+                    }
+                }
+            }
+        } finally {
+            assertTrue(SharedPreferencesUtils.updateAppearance(context, a -> original));
+        }
+    }
+
     @Test public void measureSettingsRoles() throws Exception {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         var context = instrumentation.getTargetContext();

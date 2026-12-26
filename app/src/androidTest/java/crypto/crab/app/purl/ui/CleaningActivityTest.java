@@ -355,7 +355,8 @@ public class CleaningActivityTest {
                 assertEquals(activity.getColor(R.color.b_on_disabled), nym.getIconTint().getDefaultColor());
                 for (int id : new int[]{R.id.action_share, R.id.action_copy, R.id.action_save}) {
                     final com.google.android.material.button.MaterialButton action = activity.findViewById(id);
-                    assertTrue(action.isEnabled() && action.isFocusable());
+                    assertEquals(id != R.id.action_save, action.isEnabled());
+                    assertTrue(action.isFocusable());
                     assertEquals(activity.getColor(R.color.b_on_disabled), action.getCurrentTextColor());
                     assertEquals(activity.getColor(R.color.b_disabled_outline), action.getStrokeColor().getDefaultColor());
                     assertEquals(activity.getColor(R.color.b_disabled_container), action.getBackgroundTintList().getDefaultColor());
@@ -372,6 +373,11 @@ public class CleaningActivityTest {
                 assertOutput(activity, "  ");
                 assertEquals(activity.getString(R.string.cleaning_direct_output_warning), warning.getText().toString());
                 assertEquals(copyTint, activity.findViewById(R.id.action_copy).getBackgroundTintList());
+                assertTrue(!activity.findViewById(R.id.action_save).isEnabled());
+                assertEquals(activity.getColor(R.color.b_on_disabled),
+                        activity.<TextView>findViewById(R.id.action_save).getCurrentTextColor());
+                output.setText("https://example.org/");
+                assertTrue(activity.findViewById(R.id.action_save).isEnabled());
                 assertEquals(saveTint, activity.findViewById(R.id.action_save).getBackgroundTintList());
                 for (int id : new int[]{R.id.action_share, R.id.action_copy, R.id.action_save}) {
                     final TextView action = activity.findViewById(id);
@@ -464,6 +470,90 @@ public class CleaningActivityTest {
                 assertOutput(activity, "https://example.org/?flag&a=1&empty=");
             });
         }
+    }
+
+    private static void assertMarked(PurlActivity activity, String source, String expected) {
+        final CharSequence shown = activity.<TextView>findViewById(R.id.original_view).getText();
+        assertEquals(source, shown.toString());
+        StringBuilder remaining = new StringBuilder();
+        for (int i = 0; i < shown.length(); i++) {
+            if (!(shown instanceof Spanned spans) || spans.getSpans(i, i + 1,
+                    android.text.style.StrikethroughSpan.class).length == 0) remaining.append(shown.charAt(i));
+        }
+        assertEquals(expected, remaining.toString());
+        assertOutput(activity, expected);
+    }
+
+    @Test public void originalMarksOnlySeparatorsRemovedByTheSelectedOccurrences() {
+        String base = "https://example.org/p";
+        String link = base + "?tag=one&tag=two&utm_source=ad#keep";
+        try (var scenario = launch(link)) {
+            scenario.onActivity(a -> {
+                assertMarked(a, link, base + "#keep");
+                toggle(a, 1);
+                assertMarked(a, link, base + "?tag=two#keep");
+                toggle(a, 0);
+                assertMarked(a, link, base + "?tag=one&tag=two#keep");
+                toggle(a, 1);
+                toggle(a, 2);
+                assertMarked(a, link, base + "?tag=one&utm_source=ad#keep");
+                a.<EditText>findViewById(R.id.base_url).setText("https://example.org/custom");
+                assertOutput(a, "https://example.org/custom");
+                a.findViewById(R.id.action_undo).performClick();
+                assertMarked(a, link, base + "?tag=one&utm_source=ad#keep");
+            });
+        }
+        try (var scenario = launch(base + "?&flag&&x=%26%3F&")) {
+            scenario.onActivity(a -> {
+                String original = base + "?&flag&&x=%26%3F&";
+                toggle(a, 0);
+                assertMarked(a, original, base + "?");
+                toggle(a, 3);
+                toggle(a, 4);
+                assertMarked(a, original, base + "?&x=%26%3F&");
+            });
+        }
+        String both = "https://www.novinky.cz/p?x=query#x=fragment&y=2";
+        try (var scenario = launch(both)) {
+            scenario.onActivity(a -> {
+                assertMarked(a, both, "https://www.novinky.cz/p");
+                toggle(a, 2);
+                assertMarked(a, both, "https://www.novinky.cz/p#y=2");
+            });
+        }
+        for (String[] pair : new String[][]{
+                {base + "?#chapter", base + "#chapter"}, {base + "#?x=1&y=2", base + "#?x=1&y=2"},
+                {"  " + base + "?x=1  ", "  " + base + "  "}, {"hello?foo#bar", "hello?foo#bar"}}) {
+            try (var scenario = launch(pair[0])) {
+                scenario.onActivity(a -> assertMarked(a, pair[0], pair[1]));
+            }
+        }
+    }
+
+    @Test public void plainTextCanBeCopiedButNeedsCorrectionToSaveOrVisit() {
+        final var previous = SharedPreferencesUtils.getAppearance(context);
+        try {
+            for (var skin : Appearance.Skin.values()) {
+                assertTrue(SharedPreferencesUtils.updateAppearance(context, a -> a.select(skin)));
+                try (var scenario = launch("hello")) {
+                    scenario.onActivity(a -> {
+                        assertTrue(a.findViewById(R.id.action_share).isEnabled());
+                        assertTrue(a.findViewById(R.id.action_copy).isEnabled());
+                        for (int id : new int[]{R.id.action_save, R.id.action_preview, R.id.clean_open_tor,
+                                R.id.clean_open_nym, R.id.action_open_link}) assertTrue(!a.findViewById(id).isEnabled());
+                        EditText out = a.findViewById(R.id.base_url);
+                        out.setText("https://example.org/p");
+                        for (int id : new int[]{R.id.action_save, R.id.action_preview, R.id.clean_open_tor,
+                                R.id.clean_open_nym, R.id.action_open_link}) assertTrue(a.findViewById(id).isEnabled());
+                        out.setText("http://example.org:0/");
+                        assertTrue(a.findViewById(R.id.action_save).isEnabled());
+                        assertTrue(!a.findViewById(R.id.action_preview).isEnabled());
+                        out.setText("hello");
+                        assertTrue(!a.findViewById(R.id.action_save).isEnabled());
+                    });
+                }
+            }
+        } finally { assertTrue(SharedPreferencesUtils.updateAppearance(context, a -> previous)); }
     }
 
     @Test

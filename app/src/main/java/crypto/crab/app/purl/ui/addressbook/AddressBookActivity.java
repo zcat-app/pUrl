@@ -118,10 +118,24 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         // Restore only the position matched to the actual query, topic selection and sort.
         addressRecyclerView.setSaveEnabled(false);
         // Local search over the already-loaded records; nothing is stored or sent.
-        ((android.widget.EditText) findViewById(R.id.address_search)).addTextChangedListener(new android.text.TextWatcher() {
+        final android.widget.EditText query = findViewById(R.id.address_search);
+        final View clear = findViewById(R.id.address_clear_search);
+        final int originalEnd = query.getPaddingEnd();
+        final int buttonSpace = clear.getLayoutParams().width
+                + ((android.view.ViewGroup.MarginLayoutParams) clear.getLayoutParams()).getMarginEnd();
+        clear.setOnClickListener(v -> query.getText().clear());
+        query.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
-            @Override public void afterTextChanged(android.text.Editable text) { searchChanged(); }
+            @Override public void afterTextChanged(android.text.Editable text) {
+                final boolean hasQuery = text.length() != 0;
+                if (hasQuery != (clear.getVisibility() == View.VISIBLE)) {
+                    clear.setVisibility(hasQuery ? View.VISIBLE : View.GONE);
+                    query.setPaddingRelative(query.getPaddingStart(), query.getPaddingTop(),
+                            hasQuery ? buttonSpace : originalEnd, query.getPaddingBottom());
+                }
+                searchChanged();
+            }
         });
         final View.OnClickListener openTransfer = view -> startActivity(new Intent(this, BookmarkTransferActivity.class));
         findViewById(R.id.bookmark_transfer).setOnClickListener(openTransfer);
@@ -385,7 +399,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         setVisible(R.id.address_error_card, false);
         setVisible(R.id.address_error_actions, false);
         setVisible(R.id.address_empty, false);
-        setVisible(R.id.address_search, true);
+        setVisible(R.id.address_search_box, true);
         addressListInfo.setVisibility(GONE);
     }
 
@@ -400,7 +414,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         setVisible(R.id.address_empty, bookIsEmpty);
         setVisible(R.id.saved_no_match_card, !bookIsEmpty);
         setVisible(R.id.topic_layout, !bookIsEmpty && !topics.choices(selectedTopics).isEmpty());
-        setVisible(R.id.address_search, !bookIsEmpty);
+        setVisible(R.id.address_search_box, !bookIsEmpty);
         // Empty Zorro already offers the same Add command as a labelled button.
         // Keep Transfer: it is also the separate entry to Export.
         if (isZorro(this)) setVisible(R.id.add_address, !bookIsEmpty);
@@ -452,7 +466,7 @@ public class AddressBookActivity extends crypto.crab.app.purl.ui.AppearanceActiv
         findViewById(R.id.topic_layout).setVisibility(GONE);
         setVisible(R.id.address_empty, false);
         setVisible(R.id.saved_no_match_card, false);
-        setVisible(R.id.address_search, false);
+        setVisible(R.id.address_search_box, false);
         setVisible(R.id.address_error_card, true);
         setVisible(R.id.address_error_actions, true);
         showDetail(null);

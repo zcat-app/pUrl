@@ -105,6 +105,26 @@ public class SavedMeasurementTest {
                 + " count=" + list.getAdapter().getItemCount());
     }
 
+    @Test public void clearSearchAfterNoMatchesRestoresExistingBook() {
+        assertEquals(UrlRecordDao.ImportResult.IMPORTED, UrlRecordDao.importNew(List.of(row(1, "Topic"))));
+        try (var scenario = ActivityScenario.launch(AddressBookActivity.class)) {
+            scenario.onActivity(a -> {
+                assertEquals(View.GONE, a.findViewById(R.id.address_clear_search).getVisibility());
+                a.<EditText>findViewById(R.id.address_search).setText("Weekend");
+            });
+            scenario.recreate();
+            scenario.onActivity(a -> {
+                assertTrue(a.findViewById(R.id.saved_no_match_card).isShown());
+                View clear = a.findViewById(R.id.address_clear_search);
+                assertTrue(clear.isShown());
+                assertTrue(clear.performClick());
+                assertEquals("", a.<EditText>findViewById(R.id.address_search).getText().toString());
+                assertEquals(View.GONE, clear.getVisibility());
+                assertEquals(1, a.<RecyclerView>findViewById(R.id.address_list).getAdapter().getItemCount());
+            });
+        }
+    }
+
     @Test public void searchToDrawAndReturn() throws Exception {
         final var rows = new ArrayList<BookmarkTransferRecord>();
         for (int i = 0; i < 2000; i++) rows.add(row(i, "Topic " + i % 20));

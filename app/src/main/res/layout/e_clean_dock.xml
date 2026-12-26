@@ -13,10 +13,10 @@
       <TextView style="@style/E.Purl.Text.Label" android:text="@string/share_url" android:gravity="center" android:layout_marginTop="2dp" android:textSize="13sp" android:layout_width="wrap_content" android:layout_gravity="center_horizontal" android:breakStrategy="simple" android:layout_height="wrap_content" />
     </LinearLayout>
     <LinearLayout android:orientation="vertical" android:clickable="true" android:focusable="true" android:contentDescription="@string/design_save" android:paddingTop="2dp" android:paddingBottom="2dp" android:paddingStart="6dp" android:paddingEnd="6dp" android:layout_width="wrap_content" android:layout_gravity="fill_horizontal" android:minHeight="48dp" android:layout_height="wrap_content" android:id="@+id/action_save">
-      <FrameLayout android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/e_bg_icon_button" android:layout_gravity="center_horizontal" android:importantForAccessibility="no">
-        <ImageView android:src="@drawable/e_ic_bookmark" android:layout_gravity="center" android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" app:tint="@color/e_ink" />
+      <FrameLayout android:duplicateParentState="true" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/e_bg_icon_button" android:layout_gravity="center_horizontal" android:importantForAccessibility="no">
+        <ImageView android:duplicateParentState="true" android:src="@drawable/e_ic_bookmark" android:layout_gravity="center" android:layout_width="24dp" android:layout_height="24dp" android:importantForAccessibility="no" app:tint="@color/e_btn_text_ink" />
       </FrameLayout>
-      <TextView style="@style/E.Purl.Text.Label" android:text="@string/design_save" android:gravity="center" android:layout_marginTop="2dp" android:textSize="13sp" android:layout_width="wrap_content" android:layout_gravity="center_horizontal" android:breakStrategy="simple" android:layout_height="wrap_content" />
+      <TextView android:duplicateParentState="true" android:textColor="@color/e_btn_text_ink" style="@style/E.Purl.Text.Label" android:text="@string/design_save" android:gravity="center" android:layout_marginTop="2dp" android:textSize="13sp" android:layout_width="wrap_content" android:layout_gravity="center_horizontal" android:breakStrategy="simple" android:layout_height="wrap_content" />
     </LinearLayout>
   </crypto.crab.app.purl.ui.CleaningDockLayout>
 </LinearLayout>

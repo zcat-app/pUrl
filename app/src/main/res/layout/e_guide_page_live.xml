@@ -23,7 +23,6 @@
 <TextView style="@style/E.Purl.Text.Caption" android:text="@string/guide_n4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:importantForAccessibility="no" />
 <TextView style="@style/E.Purl.Text.Section" android:tag="guide_step" android:text="@string/guide_e4_s4_t" android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_height="wrap_content" android:accessibilityHeading="true" /></LinearLayout>
 <TextView style="@style/E.Purl.Text.Body" android:text="@string/guide_e4_s4_d" android:layout_marginTop="8dp" android:layout_width="match_parent" android:layout_height="wrap_content" /></LinearLayout>
-<include layout="@layout/e_guide_dots" />
 <LinearLayout style="@style/E.Purl.Panel" android:orientation="vertical"
     android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
 <TextView style="@style/E.Purl.Text.Section"

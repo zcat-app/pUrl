@@ -101,10 +101,10 @@ final class HomeRoutePicker implements TextWatcher {
     }
 
     void restore(Bundle state) {
-        if (state == null || !isOrdinary(field.getText().toString())) return;
+        if (state == null || field.length() == 0) return;
         final int saved = state.getInt(CHOICE, View.NO_ID);
         if (saved == R.id.visit_route_direct || saved == R.id.visit_route_tor || saved == R.id.visit_route_nym) override = saved;
-        expanded = state.getBoolean(EXPANDED);
+        expanded = state.getBoolean(EXPANDED) && isOrdinary(field.getText().toString());
         render();
     }
 
@@ -266,7 +266,11 @@ final class HomeRoutePicker implements TextWatcher {
     @Override public void onTextChanged(CharSequence text, int start, int before, int count) { }
     @Override public void afterTextChanged(Editable text) {
         if (TextUtils.equals(renderedAddress, text)) return;
-        resetChoice();
+        // A one-visit choice belongs to the draft, including incomplete edits. A fixed
+        // destination always takes precedence and open() still consumes the choice.
+        if (text.length() == 0) resetChoice();
+        else expanded = override == R.id.visit_route_nym && isOrdinary(text.toString())
+                && !nymSelectable(text.toString());
         render();
     }
 }

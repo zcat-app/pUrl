@@ -104,7 +104,8 @@ public class SettingsSectionsHostTest {
             configure("cs",skin,Appearance.Mode.LIGHT,1);var controller=Robolectric.buildActivity(SettingsActivity.class).setup();
             try{var a=controller.get();var p=settings(a);p.show(SettingsPresentation.Page.APPEARANCE);a.findViewById(skin==Appearance.Skin.CLEAR?R.id.skin_zorro:R.id.skin_clear).performClick();await(a,"savingAppearance");
                 String warning=a.getString(R.string.appearance_deferred),all=visibleText(root(a));assertEquals("One deferred-change message on Appearance",1,all.split(java.util.regex.Pattern.quote(warning),-1).length-1);
-                p.show(SettingsPresentation.Page.HOME);assertEquals(View.VISIBLE,a.findViewById(R.id.appearance_pending_notice).getVisibility());
+                p.show(SettingsPresentation.Page.HOME);
+                assertTrue(a.findViewById(R.id.appearance_pending_notice).isShown());
             }finally{controller.pause().stop().destroy();}
         }
     }

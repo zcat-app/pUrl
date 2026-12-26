@@ -1997,8 +1997,10 @@ scroll. Exit finishes Home.
 `HomeRoutePicker` shows Direct, Tor and eligible Nym for ordinary web addresses,
 with fixed Tor for onion and fixed I2P for I2P addresses. It uses the saved
 Direct/Tor preference as the ordinary default. A Home choice belongs to the next
-Visit for the exact draft. It survives recreation, clears when that draft changes
-or launches Visit, and does not write the saved route preference. Home passes the
+Visit. It survives edits and recreation until the field is emptied or Visit is
+launched. Fixed destinations still take precedence. An unavailable Nym choice
+blocks ordinary Visit until the user corrects the address or changes route.
+The choice does not write the saved route preference. Home passes the
 exact draft to `VisitActivity`, where the user still has to press Open. The
 existing route owners retain their confirmation, readiness and load controls.
 Editing, pasting or choosing a route in Home starts no request.

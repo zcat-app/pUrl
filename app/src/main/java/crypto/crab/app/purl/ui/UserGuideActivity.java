@@ -257,6 +257,8 @@ public class UserGuideActivity extends crypto.crab.app.purl.ui.AppearanceActivit
             topic.setPadding(0, Math.round(16 * getResources().getDisplayMetrics().density), 0, 0);
             ((LinearLayout) view).addView(topic, new LinearLayout.LayoutParams(-1, -2));
         }
+        // Supplementary instructions can follow the four overview panels on every page.
+        if (zorro) getLayoutInflater().inflate(R.layout.e_guide_dots, (LinearLayout) view, true);
         nameSteps(view);
         hyphenateWhereNeeded(view);
 

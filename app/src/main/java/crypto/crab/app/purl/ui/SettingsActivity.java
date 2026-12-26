@@ -187,6 +187,23 @@ public class SettingsActivity extends AppearanceActivity implements ScreenCaptur
     boolean isAppearancePage() {
         return sections != null && sections.page == SettingsPresentation.Page.APPEARANCE;
     }
+    @Override protected View attachAppearanceNotice(android.widget.LinearLayout outer, TextView notice) {
+        // Keep Back, Menu and the wide rail stationary. Long translations must leave room
+        // for the active page, even in a short window with large text.
+        var banner = new android.widget.ScrollView(this) {
+            @Override protected void onMeasure(int width, int height) {
+                if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED) {
+                    height = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(height) / 2, MeasureSpec.AT_MOST);
+                }
+                super.onMeasure(width, height);
+            }
+        };
+        banner.addView(notice);
+        sections.root.addView(banner, sections.root.indexOfChild(sections.header) + 1,
+                new android.widget.LinearLayout.LayoutParams(-1, -2));
+        return banner;
+    }
+
     @Override protected boolean usesGlobalAppearanceNotice() {
         return !isAppearancePage();
     }

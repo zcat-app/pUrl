@@ -64,7 +64,7 @@ public final class AppearanceSettingsHostTest {
                 assertEquals(Appearance.Mode.DARK, expected.mode());
                 assertSame(settings, owner.get());
                 assertEquals(pinned, settings.presentation());
-                assertEquals(View.VISIBLE, settings.findViewById(R.id.appearance_pending_notice).getVisibility());
+                assertTrue(settings.findViewById(R.id.appearance_pending_notice).isShown());
                 assertEquals(globalTor, SharedPreferencesUtils.isAppUseTor(application));
                 assertNull(Shadows.shadowOf(settings).getNextStartedActivity());
             } finally { owner.pause().stop().destroy(); }
@@ -86,7 +86,7 @@ public final class AppearanceSettingsHostTest {
             assertEquals(R.id.mode_system, ((RadioGroup) settings.findViewById(R.id.appearance_mode)).getCheckedRadioButtonId());
             assertEquals(settings.getString(R.string.appearance_failed),
                     ((TextView) settings.findViewById(R.id.appearance_status)).getText().toString());
-            assertEquals(View.GONE, settings.findViewById(R.id.appearance_pending_notice).getVisibility());
+            assertFalse(settings.findViewById(R.id.appearance_pending_notice).isShown());
             assertNull(Shadows.shadowOf(settings).getNextStartedActivity());
         } finally {
             owner.pause().stop().destroy();

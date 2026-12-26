@@ -104,7 +104,7 @@ public abstract class AppearanceActivity extends AppCompatActivity {
     private boolean stopped;
     private boolean postCreated;
     private boolean resumed;
-    private TextView pendingNotice;
+    private View pendingNotice;
     private View statusInset;
     private static boolean systemDark;
     private static boolean systemObserverInstalled;
@@ -430,6 +430,11 @@ public abstract class AppearanceActivity extends AppCompatActivity {
         }
         super.onDestroy();
     }
+    protected View attachAppearanceNotice(LinearLayout outer, TextView notice) {
+        outer.addView(notice);
+        return notice;
+    }
+
     protected boolean usesGlobalAppearanceNotice() {
         return true;
     }
@@ -487,15 +492,15 @@ public abstract class AppearanceActivity extends AppCompatActivity {
         statusInset.setBackgroundColor(presentation.skin() == Appearance.Skin.ZORRO
                 ? getColor(R.color.e_header_band) : AppearanceResources.color(this, R.attr.purlBackground));
         outer.addView(statusInset, new LinearLayout.LayoutParams(-1, 0));
-        pendingNotice = new TextView(this);
-        pendingNotice.setId(R.id.appearance_pending_notice);
-        pendingNotice.setText(R.string.appearance_deferred);
-        pendingNotice.setTextSize(14);
-        pendingNotice.setTextColor(AppearanceResources.color(this, R.attr.purlText));
-        pendingNotice.setBackgroundColor(AppearanceResources.color(this, R.attr.purlTonal));
-        pendingNotice.setPadding(dp(12), dp(8), dp(12), dp(8));
-        pendingNotice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        outer.addView(pendingNotice);
+        var notice = new TextView(this);
+        notice.setId(R.id.appearance_pending_notice);
+        notice.setText(R.string.appearance_deferred);
+        notice.setTextSize(14);
+        notice.setTextColor(AppearanceResources.color(this, R.attr.purlText));
+        notice.setBackgroundColor(AppearanceResources.color(this, R.attr.purlTonal));
+        notice.setPadding(dp(12), dp(8), dp(12), dp(8));
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        pendingNotice = attachAppearanceNotice(outer, notice);
         outer.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         bindCommands(content);
         scrollShortRails(content);

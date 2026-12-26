@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/address_search_box" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:layout_marginTop="12dp">
+    <EditText style="@style/E.Purl.Text.Body" android:id="@+id/address_search" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" android:padding="14dp" android:inputType="text" android:imeOptions="actionSearch" android:maxLines="1" android:ellipsize="end" android:hint="@string/address_search_hint" android:background="@drawable/e_bg_panel_flat" android:drawableStart="@drawable/e_ic_search" android:drawablePadding="12dp" android:drawableTint="@color/e_ink_soft" />
+    <ImageButton android:id="@+id/address_clear_search"
+        android:layout_width="48dp" android:layout_height="48dp"
+        android:layout_gravity="end|center_vertical" android:layout_marginEnd="4dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/e_ic_close" app:tint="@color/e_ink_soft"
+        android:contentDescription="@string/i2p_names_clear_search" android:visibility="gone" />
+</FrameLayout>

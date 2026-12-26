@@ -72,6 +72,13 @@ public final class UserGuideDeviceTest {
                 TextView body = screen.findViewById(bodyId);
                 assertNotNull(cell, body);
                 assertLastLineReachable(body, cell);
+                if (zorro) {
+                    View dots = screen.findViewById(R.id.guide_dots);
+                    android.view.ViewGroup content = (android.view.ViewGroup) dots.getParent();
+                    assertSame(cell, dots, content.getChildAt(content.getChildCount() - 1));
+                    assertSame(cell, content, ((android.view.ViewGroup) screen.findViewById(
+                            R.id.dynamic_guide_layout)).getChildAt(0));
+                }
                 if (bodyId == R.id.guide_received_body) {
                     String instructions = body.getText().toString();
                     assertTrue(cell, instructions.contains(screen.getString(R.string.library_keep)));

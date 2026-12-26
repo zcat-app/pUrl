@@ -32,6 +32,82 @@ import crypto.crab.app.purl.utils.SharedPreferencesUtils;
 
 @RunWith(AndroidJUnit4.class)
 public final class NavigationDeviceTest {
+    @Test public void restoredNymChoiceCannotFallBackWhenEditedToHttp() {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(a -> {
+                EditText field = a.findViewById(R.id.home_field);
+                field.setText("https://example.org/");
+                // Restore a prior selection even on emulator ABIs without a usable Nym service.
+                var state = new android.os.Bundle();
+                state.putInt("home.visitRoute", R.id.visit_route_nym);
+                try {
+                    var picker = MainActivity.class.getDeclaredField("homeRoutes");
+                    picker.setAccessible(true);
+                    ((HomeRoutePicker) picker.get(a)).restore(state);
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                field.setText("http://example.org/");
+                assertFalse(a.findViewById(R.id.home_visit).isEnabled());
+                assertTrue(a.<android.widget.RadioButton>findViewById(R.id.visit_route_nym).isChecked());
+                assertTrue(a.findViewById(R.id.home_route_reason).isShown());
+                assertTrue(a.findViewById(R.id.visit_route_direct).isShown());
+                a.findViewById(R.id.visit_route_direct).performClick();
+                assertTrue(a.findViewById(R.id.home_visit).isEnabled());
+                assertTrue(a.<android.widget.RadioButton>findViewById(R.id.visit_route_direct).isChecked());
+            });
+        }
+    }
+
+    @Test public void homeChoiceSurvivesEditsButNotClearOrLaunch() {
+        var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        boolean saved = SharedPreferencesUtils.isAppUseTor(context);
+        try {
+            for (boolean torDefault : new boolean[]{false, true}) {
+                assertTrue(SharedPreferencesUtils.setAppUseTor(context, torDefault));
+                int choice = torDefault ? R.id.visit_route_direct : R.id.visit_route_tor;
+                int fallback = torDefault ? R.id.visit_route_tor : R.id.visit_route_direct;
+                try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+                    scenario.onActivity(a -> {
+                        EditText field = a.findViewById(R.id.home_field);
+                        field.setText("https://example.org/?item=1");
+                        a.findViewById(R.id.home_route_toggle).performClick();
+                        a.findViewById(choice).performClick();
+                        field.getText().replace(field.length() - 1, field.length(), "2");
+                        assertTrue(a.<android.widget.RadioButton>findViewById(choice).isChecked());
+                        field.setText("https://?");
+                        assertFalse(a.findViewById(R.id.home_visit).isEnabled());
+                    });
+                    scenario.recreate();
+                    scenario.onActivity(a -> {
+                        EditText field = a.findViewById(R.id.home_field);
+                        field.setText("http://example.i2p/");
+                        assertTrue(a.<TextView>findViewById(R.id.home_visit).getText().toString()
+                                .endsWith(a.getString(R.string.home_visit_via_i2p)));
+                        field.setText("https://example.org/");
+                        assertTrue(a.<android.widget.RadioButton>findViewById(choice).isChecked());
+                        field.setText("");
+                        field.setText("https://example.org/");
+                        assertTrue(a.<android.widget.RadioButton>findViewById(fallback).isChecked());
+                        a.findViewById(R.id.home_route_toggle).performClick();
+                        a.findViewById(choice).performClick();
+                        field.append("edited");
+                        a.findViewById(R.id.home_visit).performClick();
+                        assertTrue(a.<android.widget.RadioButton>findViewById(fallback).isChecked());
+                    });
+                    var visit = resumed(VisitActivity.class);
+                    InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                        try {
+                            assertTrue(visit.<com.google.android.material.button.MaterialButton>findViewById(choice).isChecked());
+                            assertEquals("https://example.org/edited", visit.<EditText>findViewById(R.id.visit_url).getText().toString());
+                        } finally { visit.finish(); }
+                    });
+                }
+                assertEquals(torDefault, SharedPreferencesUtils.isAppUseTor(context));
+            }
+        } finally { assertTrue(SharedPreferencesUtils.setAppUseTor(context, saved)); }
+    }
+
     @Test public void disabledVisitAndGoRefuseSameInputsAndPreserveValidControls() {
         final var instrumentation = InstrumentationRegistry.getInstrumentation();
         final var opens = new AtomicInteger();

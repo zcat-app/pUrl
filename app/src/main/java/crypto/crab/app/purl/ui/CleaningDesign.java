@@ -59,6 +59,41 @@ final class CleaningDesign {
         title.setCompoundDrawablesRelative(null,null,arrow,null);title.setCompoundDrawablePadding(dp(10));
     }
 
+    private final java.util.Map<Integer, Runnable> restoreOpening = new java.util.HashMap<>();
+
+    private void openingEnabled(MaterialButton button, boolean enabled) {
+        if (button.isEnabled() == enabled) return;
+        if (enabled) {
+            // Restore stateful selectors before Material propagates the enabled state.
+            final Runnable restore = restoreOpening.remove(button.getId());
+            if (restore != null) restore.run();
+            button.setEnabled(true);
+            return;
+        }
+        final var ink = button.getTextColors();
+        final var fill = button.getBackgroundTintList();
+        final var stroke = button.getStrokeColor();
+        final int width = button.getStrokeWidth();
+        final var foreground = button.getForeground();
+        restoreOpening.put(button.getId(), () -> {
+            button.setTextColor(ink);
+            button.setBackgroundTintList(fill);
+            button.setStrokeColor(stroke);
+            button.setStrokeWidth(width);
+            button.setForeground(foreground);
+        });
+        button.setEnabled(false);
+        if (zorro) {
+            button.setStrokeWidth(0);
+            button.setForeground(owner.getDrawable(R.drawable.e_editor_button_off_outline));
+        } else {
+            button.setTextColor(owner.getColorStateList(R.color.b_on_disabled));
+            button.setBackgroundTintList(owner.getColorStateList(R.color.b_disabled_container));
+            button.setStrokeColor(owner.getColorStateList(R.color.b_disabled_outline));
+            button.setStrokeWidth(dp(1));
+        }
+    }
+
     void opening(OpeningPresentation shown, String address) {
         final MaterialButton web = owner.findViewById(R.id.action_preview);
         final MaterialButton nym = owner.findViewById(R.id.clean_open_nym);
@@ -72,9 +107,11 @@ final class CleaningDesign {
             action.setVisibility(fixed ? View.GONE : View.VISIBLE);
             action.setContentDescription(action.getText());
         }
-        final boolean nymEligible = !fixed && NymDestinationPolicy.permitsExplicitVisit(address);
+        openingEnabled(web, shown.supported());
+        openingEnabled(owner.findViewById(R.id.clean_open_tor), shown.supported() && !fixed);
+        openingEnabled(owner.findViewById(R.id.action_open_link), shown.supported() && !fixed);
+        final boolean nymEligible = shown.supported() && !fixed && NymDestinationPolicy.permitsExplicitVisit(address);
         if (nym.isEnabled() != nymEligible) {
-            nym.setEnabled(nymEligible);
             nym.setIcon(nymEligible ? null : owner.getDrawable(zorro ? R.drawable.e_ic_lock : R.drawable.b_ic_lock));
             if (zorro) {
                 nym.setStrokeWidth(nymEligible ? owner.getResources().getDimensionPixelSize(R.dimen.e_stroke_ink) : 0);
@@ -89,6 +126,7 @@ final class CleaningDesign {
                 nym.setTextColor(nymEligible ? web.getTextColors() : disabledInk);
                 nym.setIconTint(nymEligible ? web.getIconTint() : disabledInk);
             }
+            nym.setEnabled(nymEligible);
         }
         // The same localized reason remains on the button for accessibility, without a second spoken stop.
         owner.findViewById(R.id.clean_nym_unavailable).setVisibility(!fixed && !nymEligible ? View.VISIBLE : View.GONE);

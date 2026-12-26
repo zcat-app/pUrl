@@ -18,9 +18,9 @@ realmNative = "10.19.0-purl-openssl3510"
 torAndroid = "0.4.9.18.1"
 webkit = "1.18.0"
 jsoup = "1.24.1"
-mime4j = "0.8.15"
+mime4j = "0.8.16"
 # Source-built scalar JPEG completeness validation inside the owned raster worker.
-jpegTurbo = "3.2.1"
+jpegTurbo = "3.2.2"
 
 desugar = "2.1.5"
 bouncycastle = "1.87"

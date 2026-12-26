@@ -8,12 +8,12 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-nym-client-core = "=3.0.1"
-nym-sdk = { version = "=3.0.1", default-features = false, features = ["socks5", "credentials"] }
-tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync", "time"] }
+nym-client-core = "=4.0.0"
+nym-sdk = { version = "=4.0.0", default-features = false, features = ["socks5", "credentials", "tls-ring"] }
+tokio = { version = "=1.55.0", features = ["rt-multi-thread", "sync", "time"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "=0.22.4"
+jni = "=0.22.5"
 rustls-platform-verifier = "=0.7.1"
 
 [profile.release]
@@ -22,10 +22,10 @@ debug = 0
 strip = "debuginfo"
 
 [patch.crates-io]
-nym-sdk = { path = "nym-sdk-3.0.1" }
-nym-socks5-client-core = { path = "nym-socks5-client-core-3.0.1" }
+nym-sdk = { path = "nym-sdk-4.0.0" }
+nym-socks5-client-core = { path = "nym-socks5-client-core-4.0.0" }
 cosmrs = { path = "cosmrs-0.22.0" }
 cosmos-sdk-proto = { path = "cosmos-sdk-proto-0.27.0" }
-nym-api-requests = { path = "nym-api-requests-3.0.1" }
-nym-validator-client = { path = "nym-validator-client-3.0.1" }
-nym-sqlcipher = { path = "nym-sqlcipher-3.0.1" }
+nym-api-requests = { path = "nym-api-requests-4.0.0" }
+nym-validator-client = { path = "nym-validator-client-4.0.0" }
+nym-sqlcipher = { path = "nym-sqlcipher-4.0.0" }

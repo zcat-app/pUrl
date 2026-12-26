@@ -12,11 +12,11 @@ import tarfile
 CRATE_ARCHIVES = {
     "cosmrs-0.22.0": "34e74fa7a22930fe0579bef560f2d64b78415d4c47b9dd976c0635136809471d",
     "cosmos-sdk-proto-0.27.0": "95ac39be7373404accccaede7cc1ec942ccef14f0ca18d209967a756bf1dbb1f",
-    "nym-api-requests-3.0.1": "061d4fee16e8e64ea754e617f89dd2012161a764613a48bbe5d23321cf2a5fb6",
-    "nym-sqlcipher-3.0.1": "4eed720f77b7696297b770c0a305ee181a3e877a68c452376b725b6b458afedb",
-    "nym-validator-client-3.0.1": "7e16fe751dfaad4ba564c8f75a0093b65454221ce26bd0e2bc555326f97d886b",
-    "nym-sdk-3.0.1": "d13fd4376589a7e999c0bcf867b7d1170fbae85a051bcbe31d64a21abe89c409",
-    "nym-socks5-client-core-3.0.1": "a0018400fdb1c58a18ab3ca8eb8496fa860c396a46cf3b6924f5efb02b237e77",
+    "nym-api-requests-4.0.0": "c002fec3cb99102881e113ae3ac7cf67d2bc448f076e74ff52dd9e3d12233ad0",
+    "nym-sqlcipher-4.0.0": "cde71736fa8edc77360237d7d806156b421805aedc33be7332b411538a4d14db",
+    "nym-validator-client-4.0.0": "b21d141492ffa45ca9e1e4aa89a500481e968f7aa7feddd7561e5c42aadd2be4",
+    "nym-sdk-4.0.0": "7f350cfa6c80d6cbd152b5100b04c3d409868669089ef18521c2c66738b01726",
+    "nym-socks5-client-core-4.0.0": "4de27b2dc838ea2adfb419b051fec22beaa8d1071d9f3977f64c78305cc3809a",
 }
 ROOT = Path(__file__).resolve().parent
 

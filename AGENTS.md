@@ -217,7 +217,7 @@ CMake or extra JNI framework is required. Install that NDK through the SDK or se
 path. The owned-storage guard library contains only that guard; owned-recovery fixtures/native
 crash controls require the explicit recovery init script/property and are not
 release artifacts. The separate ordinary `liveDeliveryNative` module additionally
-requires a local Go **1.27.4** SDK, selected with `purlGoPath` in untracked Gradle
+requires a local Go **1.27.5** SDK, selected with `purlGoPath` in untracked Gradle
 configuration. Its offline task generates the Java bindings and JNI library for
 four ABIs using the same NDK; it refuses toolchain downloads and source drift.
 Do not commit the Go SDK, generated bindings, native binaries or machine paths.
@@ -419,7 +419,7 @@ owned guest and8192MiB launch floor; see the local runner guide. It investigates
 a possible original MEMORY_BEGIN cancellation/receipt race without changing the
 production service. No allocation is refunded from a cancellation ACK or missing
 client receipt. Preserve original charges until actual retirement is proved.
-P-048's separate raster library source-builds pinned scalar libjpeg-turbo 3.2.1
+P-048's separate raster library source-builds pinned scalar libjpeg-turbo 3.2.2
 from `vendor/libjpeg-turbo/`, verified/extracted offline by `gradle/jpeg-vendor.gradle`
 using the version catalog and existing NDK. Native compilation uses one job; no
 CMake, downloaded codec binary or additional SDK is needed. Warning-fatal JPEG

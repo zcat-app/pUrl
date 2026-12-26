@@ -160,7 +160,7 @@ def main():
  cache=(args.cache or MODULE/'build/go-cache').resolve();cache.mkdir(parents=True,exist_ok=True);env['GOCACHE']=str(cache);env['TMPDIR']=str(temporary)
  env['PATH']=str(go.parent)+os.pathsep+env.get('PATH','')
  version=command([go,'version'],MODULE,env,logs,'go-version')
- require(re.fullmatch(r'go version go1\.27\.4 [^\s]+\s*',version),'Go1.27.4 required')
+ require(re.fullmatch(r'go version go1\.27\.5 [^\s]+\s*',version),'Go1.27.5 required')
  tool=out/'gobind';command([go,'build','-trimpath','-o',tool,'golang.org/x/mobile/cmd/gobind'],MODULE/'tools/go',env,logs,'build-gobind')
  # Minimal clone-relative projections, not copied trees/caches. Source/manifests remain read-only.
  source=MODULE/'src/main/go';work=out/'module';work.mkdir()

@@ -6,14 +6,14 @@ the affected behavior. Integration changes are needed if the update breaks an
 API, local patch or runtime contract pURL relies on.
 
 Compare the exact upstream tag or commit with the source pURL uses. The pins
-below describe the checkout on 2026-11-23. Recheck the linked files when planning
+below describe the checkout on 2026-12-26. Recheck the linked files when planning
 an update. Scope device checks to the affected paths and record which APK and
 device configuration produced each result. See the [local testing guide](local-testing.md).
 
 ## Tor Android
 
 pURL consumes Guardian Project's `info.guardianproject:tor-android` AAR. The
-catalog pin is `0.4.9.14`. A compatible patch is normally a catalog change and a
+catalog pin is `0.4.9.18.1`. A compatible patch is normally a catalog change and a
 rebuild. Check the publication and the `TorService` API used by pURL, including
 the service binder and status handling, before changing the pin. Review ABI and
 native library changes in the resulting APK. [Version catalog](../../gradle/libs.versions.toml) ·
@@ -28,10 +28,11 @@ change affects the route or socket behavior used by Wormhole.
 
 ## Embedded Nym
 
-pURL source-builds `nym-sdk` and `nym-client-core` at `1.21.6`. Cargo substitutes
-locally patched copies of `nym-sdk` and `nym-socks5-client-core` from verified
-registry archives. The production build uses the P-061 lockfile as its hashed
-input, then applies a production lockfile patch and four source patches for the
+pURL source-builds `nym-sdk` and `nym-client-core` at `4.0.0` with Tokio
+`1.55.0`. The SDK now requires an explicit TLS provider when default features
+are disabled. Select `tls-ring` to preserve the previous provider. Cargo
+uses the checked-in lockfile. The preparation script verifies seven crate
+archives and applies five patches covering the dependency versions,
 bound-listener receipt, numeric SOCKS address, requester directory check and
 Entry gateway catalog. [Cargo manifest](../../app/src/main/nym/Cargo.toml) ·
 [Preparation script](../../app/src/main/nym/prepare.py) ·
@@ -80,7 +81,7 @@ ACK handling, preserve and retest the affected behavior.
 Refresh affected checksums, source inventories, provenance and license notices
 with the vendor mirror. Check any changed runtime package closure or JNI
 generator output against the build's existing checks. The current build uses
-Go `1.26.9` via local `purlGoPath` and generates four Android ABI libraries.
+Go `1.27.5` via local `purlGoPath` and generates four Android ABI libraries.
 [Native module build and contracts](../../liveDeliveryNative/README.md) ·
 [Gradle library task](../../liveDeliveryNative/build.gradle) ·
 [Build checks](../../liveDeliveryNative/tools/build.py)

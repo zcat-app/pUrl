@@ -1,7 +1,7 @@
 # Nym DNS pair checks
 
 These are qualification inputs. No result or permission to contact a public service is implied.
-Use JDK 25, Android SDK 37.2 and 37.1, NDK 30.0.16248370, Go 1.27.4
+Use JDK 25, Android SDK 37.2 and 37.1, NDK 30.0.16248370, Go 1.27.5
 (`purlGoPath`) and populated offline Gradle caches. Follow the project approval
 and device resource rules before running anything.
 

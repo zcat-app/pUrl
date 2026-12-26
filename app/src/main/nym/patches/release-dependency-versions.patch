@@ -51,8 +51,8 @@
  
  [dependencies.tonic]
  version = "0.13"
---- a/nym-api-requests-3.0.1/Cargo.toml
-+++ b/nym-api-requests-3.0.1/Cargo.toml
+--- a/nym-api-requests-4.0.0/Cargo.toml
++++ b/nym-api-requests-4.0.0/Cargo.toml
 @@ -169,10 +169,10 @@
  version = "0.28.0"
  
@@ -66,8 +66,8 @@
  
  [dependencies.thiserror]
  version = "2.0"
---- a/nym-sqlcipher-3.0.1/Cargo.toml
-+++ b/nym-sqlcipher-3.0.1/Cargo.toml
+--- a/nym-sqlcipher-4.0.0/Cargo.toml
++++ b/nym-sqlcipher-4.0.0/Cargo.toml
 @@ -44,7 +44,7 @@
  version = "0.4.3"
  
@@ -77,10 +77,10 @@
  
  [dependencies.rand]
  version = "0.10.2"
---- a/nym-validator-client-3.0.1/Cargo.toml
-+++ b/nym-validator-client-3.0.1/Cargo.toml
+--- a/nym-validator-client-4.0.0/Cargo.toml
++++ b/nym-validator-client-4.0.0/Cargo.toml
 @@ -167,7 +167,7 @@
- version = "3.0.1"
+ version = "4.0.0"
  
  [dependencies.prost]
 -version = "0.13"

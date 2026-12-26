@@ -9,9 +9,9 @@ patches, build scripts and notices together with the distributed version.
 | --- | --- |
 | I2P | Four upstream 2.14.1 modules, source commit `a1c317c73c9cbd0b25c210dd5bd7b6baa71197c7`, with pURL's `2.14.1-purl-bc213.1-wire2` replacements and BC relocation. [Pinned inputs, maintained patches and reproduction](../vendor/i2p/README.md) · [Current upstream notices](../licenses/I2P). |
 | Tor Android | AAR `0.4.9.18.1`, SHA-256 `85083f2e4dcffdda46849b10cda81cbfaf7e484fb0fad3c23b91ee5f7c9ab061`. [Wrapper release commit](https://github.com/guardianproject/tor-android/commit/ddbcc4d3c4bb7b969df21f8d485a2212ffb3ffc6) · [Published AAR](https://repo.maven.apache.org/maven2/info/guardianproject/tor-android/0.4.9.18.1/tor-android-0.4.9.18.1.aar) · [Source and notice hashes](tor-sources.json). The AAR also includes the IPFire-derived GeoIP data and the Tor control client. |
-| libjpeg-turbo | Upstream `3.2.1`, built from the pinned in-tree source archive with the scalar configuration. [Archive, version and notices](../vendor/libjpeg-turbo/README.md). |
-| Magic Wormhole | Go `1.27.4`, checked-in vendored sources and pinned bindings generator. [Source inputs, tooling and notice inventory](../liveDeliveryNative/README.md). |
-| Nym | Patched `nym-sdk` and `nym-socks5-client-core` `3.0.1`, Rust/Cargo `1.100.1`, the [locked dependency graph](../app/src/main/nym/Cargo.lock) and [ordinary native build](../app/src/main/nym/build-native.sh). The Android verifier uses the Rust crate `0.7.1` and the separate platform verifier AAR `0.2.0`, SHA-256 `aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b`. |
+| libjpeg-turbo | Upstream `3.2.2`, built from the pinned in-tree source archive with the scalar configuration. [Archive, version and notices](../vendor/libjpeg-turbo/README.md). |
+| Magic Wormhole | Go `1.27.5`, checked-in vendored sources and pinned bindings generator. [Source inputs, tooling and notice inventory](../liveDeliveryNative/README.md). |
+| Nym | Patched `nym-sdk` and `nym-socks5-client-core` `4.0.0`, Rust/Cargo `1.100.1`, the [locked dependency graph](../app/src/main/nym/Cargo.lock) and [ordinary native build](../app/src/main/nym/build-native.sh). The Android verifier uses the Rust crate `0.7.1` and the separate platform verifier AAR `0.2.0`, SHA-256 `aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b`. |
 
 The [Android and Java dependency index](android-java-sources.json) records the
 exact release runtime and desugaring inputs, their licence declarations, source
@@ -38,9 +38,9 @@ the source archives.
 
 The [Nym notice summary](nym-notice-bundle.json) identifies the release
 attachment `nym-arm64-notices.zip` by SHA-256. The archive contains the full
-texts and the [635-package index](nym-arm64-notice-resolution.json). The
-repository supplies the [Nym SDK licence](../licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt)
-from source revision `46d99321940f056afd14ad9bd046b3d5519da527` and the complete
+texts and the [633-package index](nym-arm64-notice-resolution.json). The
+repository supplies the [Nym SDK licence](../licenses/Nym-ARM64/Nym-SDK-4.0.0-Apache-2.0.txt)
+from source revision `fae2c2a0bb856f4be52d314dd1851ae4c50f92ae` and the complete
 Android platform verifier [Apache licence](../licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-APACHE)
 and [MIT licence](../licenses/Nym-ARM64/rustls-platform-verifier-0.2.0/LICENSE-MIT).
 The summary also records the original verifier reference files and their hashes.

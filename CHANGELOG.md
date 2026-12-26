@@ -27,6 +27,10 @@ Changes since [2.0.0](https://github.com/zcat-app/pUrl/releases/tag/purl-v2.0.0)
 - Settings keeps Back and Menu in place when an appearance change is pending.
 - Zorro Guide progress dots follow the final instructions on each page. Several controls and messages are easier to read with large text.
 
+## Dependencies
+
+- Updated the embedded Nym SDK and client to 4.0.0, the JPEG decoder to libjpeg-turbo 3.2.2 and the archive parser to Apache Mime4j 0.8.16. Refreshed the Android and file transfer libraries.
+
 ## Localized release notes
 
 [English](fastlane/metadata/android/en-US/changelogs/11.txt) · [Czech](fastlane/metadata/android/cs-CZ/changelogs/11.txt) · [Spanish](fastlane/metadata/android/es-ES/changelogs/11.txt) · [Russian](fastlane/metadata/android/ru-RU/changelogs/11.txt)

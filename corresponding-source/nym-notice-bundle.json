@@ -1,9 +1,9 @@
 {
-  "cargo_lock_sha256": "e6b4f42d0e788106a531a418986a534ba1b75751178215ff018a7e2e06bf80a1",
+  "cargo_lock_sha256": "dbdcbd6c673b703e42c0d1e5a4d58c9c8c9290baacfa379881c7d45f5203e39a",
   "companion_bundle": {
-    "bytes": 637375,
+    "bytes": 637595,
     "filename": "nym-arm64-notices.zip",
-    "sha256": "69f10e4b1a67a1576914e438f80395d0b20e377272179dfc0a5bc52ae13564d9"
+    "sha256": "4b23c7962c5065eadfeabcf90cb5550c843de478e2bcf5b5904663ca5f66f54f"
   },
   "companion_verifier_aar": {
     "artifact_path": "android-release-support/maven/org/rustls/rustls-platform-verifier/0.2.0/rustls-platform-verifier-0.2.0.aar",
@@ -41,15 +41,15 @@
   },
   "counts_by_basis": {
     "declared SPDX expression in published manifest and exact upstream tree": 1,
-    "exact upstream repository notice file and crate licence expression": 133,
-    "notice file in exact published crate archive": 500,
+    "exact upstream repository notice file and crate licence expression": 132,
+    "notice file in exact published crate archive": 499,
     "pURL-owned crate and approved project licence": 1
   },
-  "dependency_rows": 635,
+  "dependency_rows": 633,
   "full_inventory": {
-    "bytes": 498437,
+    "bytes": 499873,
     "filename": "nym-arm64-notice-resolution.json",
-    "sha256": "5866298483a8b22135f94f361ef370da1b9104125524ad92fe0370931df8f10e"
+    "sha256": "864f1081572f4d9f4496ae94408c394ff57d47e01fcad396b64642bb6f8317a6"
   },
   "offline_assets": [
     {
@@ -64,7 +64,7 @@
     },
     {
       "bytes": 11357,
-      "path": "licenses/Nym-ARM64/Nym-SDK-3.0.1-Apache-2.0.txt",
+      "path": "licenses/Nym-ARM64/Nym-SDK-4.0.0-Apache-2.0.txt",
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
     }
   ],
@@ -124,5 +124,5 @@
     }
   ],
   "scope": "Locked normal and build dependencies for the selected aarch64-linux-android release graph.",
-  "unique_notice_and_manifest_texts": 356
+  "unique_notice_and_manifest_texts": 357
 }

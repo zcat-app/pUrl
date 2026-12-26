@@ -584,7 +584,7 @@ copy them into the ignored evidence directory before another run overwrites them
 
 Stop the emulator before independent review. The runner does so automatically,
 including failed test commands, and never uses a broad process-name kill. This
-workflow supplements the verification requirements in [workflow.md](workflow.md).
+workflow supplements the verification requirements in workflow.md (local `workflow.md`).
 
 ## P-065 Settings device checks
 

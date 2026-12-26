@@ -80,12 +80,12 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
 - `docs/HANDOFF.md` (local) is a dated session record with findings and
   proposals. Consult it for related follow-up work; recheck its Git state, test
   results, and hypotheses. Its historical workflow proposal is superseded by
-  [docs/process/workflow.md](docs/process/workflow.md).
+  docs/process/workflow.md (local `docs/process/workflow.md`).
 - `docs/plan/README.md` (local) indexes candidate improvements. Use the
-  workflow and [ticket template](docs/process/ticket-template.md) for selected work;
+  workflow and ticket template (local `docs/process/ticket-template.md`) for selected work;
   the candidate list does not authorize implementation by itself.
 - Follow [Review scope](#review-scope) and the local
-  [reviewer procedure](docs/process/reviewer-prompt.md) when available.
+  reviewer procedure (local `docs/process/reviewer-prompt.md`) when available.
   The rules below apply even in worktrees without local process notes.
 - `docs/agents/COMPARISON.md` (local) explains how this guide
   combines repository initialization with the previous Claude guide. Its input
@@ -674,7 +674,7 @@ By default, a ticket gets one independent review and one re-review. Honor any
 user-specified stopping round. Each further round requires explicit authorization.
 After a second substantive REWORK, stop correction work and reassess the original
 diagnosis and approach using all findings. Reassess sooner when evidence contradicts
-the premise. Follow [the workflow](docs/process/workflow.md#review-limit-and-reassessment)
+the premise. Follow the workflow (local `docs/process/workflow.md#review-limit-and-reassessment`)
 for the review limit and reassessment. Implement a focused change, run relevant
 checks, and report remaining limitations. Update this guide
 or its architecture reference when the documented behavior changes. Update the spec

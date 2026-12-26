@@ -140,7 +140,7 @@ actual underlying-network metering: target-Q VPNs otherwise default to metered.
 This flag grants no unmetered exception. The initial API36 observation correctly
 refused a default-metered VPN; the corrected API36 inherited-metering admission
 check passed on the owned Google APIs cell. This is not engine/bootstrap or DNS-containment verification;
-see the [exact scoped result](../verification/P-053-dns-vpn-feasibility.md).
+see the exact scoped result (local `../verification/P-053-dns-vpn-feasibility.md`).
 
 `--archive-capture` adds only `app/src/archiveCapture/java` to androidTest through
 `test-archive-capture.init.gradle`; it adds no product manifest or source overlay.
@@ -174,7 +174,7 @@ APK DEX/manifest exclusion check are still required after returning from them.
 
 The separate P-053 narrow hint investigation uses `PURL_DNS_PREFETCH_TRIAL=1`
 with the exact focused `--full` method documented in
-[its evidence record](../verification/P-053-dns-prefetch-suppression.md).
+its evidence record (local `../verification/P-053-dns-prefetch-suppression.md`).
 It retains the8192MiB DNS observation admission floor, the owned read-only API30/36
 cell, fixed limits, current-boot health and exact XML checks. Its test-only helper
 adds no shipping source/manifest or VPN. The independent observer and artifact
@@ -250,7 +250,7 @@ browser use alongside tests. On 2026-10-07 the user authorized restoring the
 admission floor. The higher cap allows more host consumption; it has not yet
 been validated with the current Intel/preview-emulator full suite. See the earlier
 measurements in
-[P-029](../plan/tickets/P-029-request-debugger.md).
+P-029 (local `../plan/tickets/P-029-request-debugger.md`).
 
 On2026-10-09 the user additionally authorized raising emulator memory limits when
 needed. P-049's scratch focused-four combined run selects6GiB high/8GiB hard and
@@ -328,10 +328,10 @@ using an ordinary test APK.** An actual no-init incremental packaging run retain
 four Suite class descriptors because test compilation/dex outputs were up to date.
 Do not infer absence from the source-set configuration or a successful assembly;
 inspect the clean ordinary APK's defined DEX class descriptors. The stale artifact
-and completed clean-build check for the identified ordinary APK are recorded in [P-036 verification](../verification/P-036-device-compatibility.md).
+and completed clean-build check for the identified ordinary APK are recorded in P-036 verification (local `../verification/P-036-device-compatibility.md`).
 Exact XML preserves scope.
 Unfiltered raw instrumentation fails missing required
-matrix arguments. See [P-036](../plan/tickets/P-036-device-compatibility.md) for exact
+matrix arguments. See P-036 (local `../plan/tickets/P-036-device-compatibility.md`) for exact
 selectors, scope and the unavailable strict-mode boundary.
 
 Guest page admission uses one valid `getconf PAGE_SIZE` result where available,
@@ -507,7 +507,7 @@ guarantee. The emulator documents this environment variable in `-help-feature`;
 Android documents disabling Vulkan for browser rendering problems in its
 [troubleshooting guide](https://developer.android.com/studio/run/emulator-troubleshooting#cannot_open_webpage_correctly). The final checked-in host profile with Vulkan disabled passed its smoke1/1;
 NVIDIA GLES was observed, with no high/max/OOM events and owned cleanup. See the
-verification and review gates in [P-010](../plan/tickets/P-010-emulator-gpu.md).
+verification and review gates in P-010 (local `../plan/tickets/P-010-emulator-gpu.md`).
 
 The runner's refusal and cleanup paths can be checked without a real emulator:
 
@@ -543,7 +543,7 @@ fixtures; the diagnostic cleartext exceptions and Activity are absent from ordin
 APKs. Safe Browsing is disabled for this isolated synthetic control. It is not a
 production onion/I2P implementation, real Tor test or DNS/UDP containment result.
 Fixed aggregate logs are retained in `hidden-route-logcat.txt`. See
-[P-045](../plan/tickets/P-045-hidden-route-feasibility.md) for observed scope/failures.
+P-045 (local `../plan/tickets/P-045-hidden-route-feasibility.md`) for observed scope/failures.
 
 The `--i2p-feasibility` profile applies `scripts/test-i2p-feasibility.init.gradle`
 and `-PpurlI2pFeasibility=true` to both build phases. It requires
@@ -555,7 +555,7 @@ It checks pinned classes/crypto/context/internal queues with dummy network/peer/
 tunnel implementations; it does not run the router, connect a session, bootstrap,
 resolve names or establish eepsite/native/TLS routing. Forced worker death is
 diagnostic retirement, not product Stop evidence. Fixed diagnostics are retained
-in `i2p-feasibility-logcat.txt`. See [P-046](../plan/tickets/P-046-embedded-i2p-feasibility.md)
+in `i2p-feasibility-logcat.txt`. See P-046 (local `../plan/tickets/P-046-embedded-i2p-feasibility.md`)
 for actual outcomes and the remaining runtime gates. Ordinary builds omit this
 source set and the four diagnostic jar dependencies. After an opt-in build, use
 `:app:clean` before ordinary target/test assembly: incremental Android-test DEX
@@ -634,10 +634,10 @@ It uses the same
 memory floor, cgroup caps, lock, build-before-emulator order and cleanup as other
 modes. Synthetic observations and screenshots are collected before shutdown.
 This does not run the production suite or establish Tor isolation. See
-[P-018](../plan/tickets/P-018-viewer-lab.md) and
-[P-019](../plan/tickets/P-019-cdp-gates.md), and
-[P-020](../plan/tickets/P-020-gecko-gates.md), and
-[P-021](../plan/tickets/P-021-purl-fit.md). Do not distribute the lab APKs.
+P-018 (local `../plan/tickets/P-018-viewer-lab.md`) and
+P-019 (local `../plan/tickets/P-019-cdp-gates.md`), and
+P-020 (local `../plan/tickets/P-020-gecko-gates.md`), and
+P-021 (local `../plan/tickets/P-021-purl-fit.md`). Do not distribute the lab APKs.
 
 ## Opt-in scanner isolation discriminator
 
@@ -662,7 +662,7 @@ archive scanning, scanner coverage or universal vendor isolation verification.
 Never distribute its APK. After opt-in compilation, clean ordinary debug, test
 and release assembly and inspect actual DEX/manifest/resource exclusion before
 using normal APKs; source-set declarations alone cannot prove artifact exclusion.
-See [P-047](../plan/tickets/P-047-local-archive-scanning-feasibility.md).
+See P-047 (local `../plan/tickets/P-047-local-archive-scanning-feasibility.md`).
 
 
 ### Hidden-network foundation checks

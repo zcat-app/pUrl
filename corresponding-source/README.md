@@ -1,6 +1,6 @@
 # Corresponding source and dependency records
 
-This index accompanies the pURL 2.0.0 source. The root [licence](../LICENSE) and
+This index accompanies the pURL 2.1.0 source. The root [licence](../LICENSE) and
 [licensing scope](../LICENSING.md) cover pURL-owned code. Third-party components
 retain their original terms. Keep applicable upstream source, licence headers,
 patches, build scripts and notices together with the distributed version.

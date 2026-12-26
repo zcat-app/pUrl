@@ -60,8 +60,8 @@ Entry gateway catalog. [Cargo manifest](../../app/src/main/nym/Cargo.toml) ·
    Android, page-size and WebView cells were directly exercised and record any
    known-broken WebView builds in the optional provider exclusion denylist.
    [Release admission](../../app/src/main/java/crypto/crab/app/purl/nym/NymReleaseAdmission.java) ·
-   [Release qualification record](../verification/P-063-nym-release-qualification.md) ·
-   [P-063 evidence and test scope](../plan/tickets/P-063-nym-viewer-integration.md)
+   Release qualification record (local `../verification/P-063-nym-release-qualification.md`) ·
+   P-063 evidence and test scope (local `../plan/tickets/P-063-nym-viewer-integration.md`)
 
 ## Magic Wormhole
 
@@ -90,5 +90,5 @@ test is `go test -race -mod=vendor -p=1 ./deliverycore` from
 `liveDeliveryNative/src/main/go` with the pinned local Go SDK. Use the focused
 `--live-delivery` profiles for Direct and Tor as affected. Check byte and ACK
 fidelity for transfer changes, cancellation and retirement for lifecycle changes,
-and the independent Python peer option for protocol changes. [P-060 test evidence](../slices/P-060-general-file-transfer.md) ·
+and the independent Python peer option for protocol changes. P-060 test evidence (local `../slices/P-060-general-file-transfer.md`) ·
 [Live-transfer profiles](local-testing.md#explicit-live-transfer-functional-checks)

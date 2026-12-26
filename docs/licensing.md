@@ -17,7 +17,7 @@ own terms.
 | JPEG codec | [libjpeg-turbo notices](../licenses/libjpeg-turbo.txt) |
 
 The [corresponding-source index](../corresponding-source/README.md) records the
-matching dependency versions, build inputs and source archives for pURL 2.0.0.
+matching dependency versions, build inputs and source archives for pURL 2.1.0.
 
 ## Artwork
 

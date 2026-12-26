@@ -36,11 +36,11 @@ See the visual **[User Guide](docs/USER_GUIDE.md)** for the main screens and ste
 - Files are accessed only through Android's system file picker (no broad storage permissions on Android 11+).
 
 **Uses the network**
-- Opening websites (in-app viewer or external `Browser`), Tor bootstrap and routing, I2P HTTPS reseed (StormyCloud) and routing, Nym gateways, directory/certificate-revocation validation, and pURL-managed DNS (Quad9), Google Safe Browsing (`Site checks`, enabled by default; can be turned off in Settings), and Magic Wormhole live transfers.
+- Opening websites (in-app viewer or external `Browser`), Tor bootstrap and routing, I2P HTTPS reseed (StormyCloud) and routing, Nym gateways, directory/certificate-revocation validation, and the selected Web DNS provider (Android by default for Direct, Quad9 Secure by default for Nym), Google Safe Browsing (`Site checks`, enabled by default; can be turned off in Settings), and Magic Wormhole live transfers.
 
 **Known limitations**
 - **DNS hints & Safe Browsing**: Browser DNS hints can use Android's system resolver outside Tor, I2P, and Nym even with JavaScript off. Google Safe Browsing lookup routing is unverified.
-- **Status vs. leak tests**: Viewer network details (**Details** in Direct/Tor, **Options → Network details** in I2P, **⋮ → Network** in Nym) show a passive Android `VPN` observation plus `DNS leak: Not tested` and `WebRTC leak: Not tested` — pURL 2.0.0 does not run active leak tests.
+- **Status vs. leak tests**: Viewer network details (**Details** in Direct/Tor, **Options → Network details** in I2P, **⋮ → Network** in Nym) show a passive Android `VPN` observation plus `DNS leak: Not tested` and `WebRTC leak: Not tested` — pURL does not run active leak tests.
 - **Not Tor Browser**: pURL does not promise Tor Browser-equivalent anonymity or fingerprint resistance. Closing a Tor viewer does not stop pURL's process-lifetime Tor service until Android ends the pURL process (for example via Force stop).
 - **Private library & received files**: Kept items live in Android's `noBackupFilesDir` (excluded from Android backup and device transfer, deleted on uninstall or Clear data, not encrypted at rest, and have no file export — only `Send live`; `Save a copy…` applies to opaque received files). Received content is **Not scanned** for malware.
 
@@ -48,8 +48,9 @@ See the visual **[User Guide](docs/USER_GUIDE.md)** for the main screens and ste
 
 ## Download, Requirements & Building
 
+- [Changes in pURL 2.1.0](CHANGELOG.md)
 - **Requirements**: Android 11 or newer (API 30+).
-- **Download**: Universal APK releases (`purl-2.0.0.apk`) are published on [GitHub Releases](https://github.com/zcat-app/pUrl/releases) with `SHA256SUMS` and signing verification receipts (see [Release & verification guide](docs/process/releasing.md)). There is currently no Google Play or official F-Droid store listing.
+- **Download**: Universal APK releases are published on [GitHub Releases](https://github.com/zcat-app/pUrl/releases) with `SHA256SUMS` and signing verification receipts (see [Release & verification guide](docs/process/releasing.md)). There is currently no Google Play or official F-Droid store listing.
 - **zcat-app F-Droid repository**: Install and update via F-Droid, Droid-ify, or Neo Store using the [1-tap repository page](https://zcat-app.github.io/fdroid/) or repo URL `https://zcat-app.github.io/fdroid/repo` (repo signing SHA-256: `A3:44:DE:A5:1A:6B:35:5F:F2:2D:1A:20:83:E9:8F:39:E9:E3:CC:8E:A0:27:CA:2E:42:83:0A:FC:CD:6A:2A:59`).
 - **Obtainium**: Add `https://github.com/zcat-app/pUrl` using the **GitHub** source with release-title regex `^pURL [0-9]+\.[0-9]+\.[0-9]+$` and APK regex `^purl-[0-9]+\.[0-9]+\.[0-9]+\.apk$` (prereleases disabled, sort by date).
 - **Signing certificate (AppVerifier / `apksigner`)**: Verify `crypto.crab.app.purl` (`CN=pURL, O=zcat-app`, RSA-4096, APK Signature Scheme v2 + v3) against the official SHA-256 fingerprint:

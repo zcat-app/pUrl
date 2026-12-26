@@ -1,0 +1,8 @@
+pURL 2.1.0
+• Choose a link from a shared message.
+• Keep YouTube timestamps, playlists and Google Maps searches when cleaning links.
+• Keep your route choice while editing a link on Home.
+• Choose a Web DNS provider for Direct and Nym visits.
+• Clear a Saved search in one tap and review oversized links before export.
+• Send or receive files from Home, with clearer progress and code errors.
+• Settings navigation stays in place at large text sizes.

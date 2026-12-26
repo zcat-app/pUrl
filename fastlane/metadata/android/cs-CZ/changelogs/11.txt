@@ -1,0 +1,8 @@
+pURL 2.1.0
+• Vyberte odkaz ze sdílené zprávy.
+• Při čištění odkazů se zachová čas a seznam videí na YouTube i hledaný výraz v Mapách Google.
+• Při úpravě odkazu na úvodní obrazovce se zachová zvolená trasa.
+• Vyberte poskytovatele DNS pro přímé návštěvy a síť Nym.
+• Jedním klepnutím vymažte hledání. Před exportem zkontrolujte příliš dlouhé odkazy.
+• Odesílejte a přijímejte soubory z úvodní obrazovky.
+• Navigace v nastavení zůstává na místě i při zvětšení textu.

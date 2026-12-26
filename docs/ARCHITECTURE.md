@@ -26,11 +26,11 @@ endpoint during controlled Tor form cases, including the unfiltered baseline.
 All finite page/security assertions reached passing receipts, but neither trial
 is an admitted privacy/compatibility pass. No endpoint forwarding or payload
 observation is claimed. Keep the warning; see
-[the negative investigation record](verification/P-053-dns-prefetch-suppression.md).
+the negative investigation record (local `verification/P-053-dns-prefetch-suppression.md`).
 The excluded P-053 `dnsVpn` overlay is an explicitly approved disposable-emulator
 feasibility trial, admitted only by `test-dns-vpn.init.gradle` and the `--dns-vpn`/
 `--dns-vpn-i2p-admission`/`--dns-vpn-i2p-bootstrap` runner modes.
-Its [scoped Direct/resolver evidence](verification/P-053-dns-vpn-feasibility.md)
+Its scoped Direct/resolver evidence (local `verification/P-053-dns-vpn-feasibility.md`)
 does not enable a production VPN or establish all-DNS protection.
 The separately approved excluded `dnsSeed`/`test-dns-seed.init.gradle` and
 `--dns-vpn-i2p-seed` mode source-pin original Controller/Service/counted TLS copies.
@@ -78,7 +78,7 @@ cell. P-053 revalidation covered real-page capture of
 reopening, plus a separate 144-byte local parent launching one real I2P child after
 original renderer/reader retirement, full Stop and explicit same-byte recovery.
 The captured MHT is not the child method's parent fixture. Earlier failed child
-attempts remain recorded in [scoped evidence](verification/P-053-i2p-archive.md).
+attempts remain recorded in scoped evidence (local `verification/P-053-i2p-archive.md`).
 Full P-053 review and main integration remain open.
 Actual DocumentsUI/all-provider and additional runtime coverage are not established.
 The branch's archive-child handoff now distinguishes Direct/Tor/I2P explicitly
@@ -90,7 +90,7 @@ reuse their renderer/native retirement and local recovery flow. This child exten
 has compiled and passed four JVM route cases and seven actual local grant/entry
 cases on the Android11 emulator, including one use, tampering, controlled expiry,
 shared capacity, recreation and cancelled/refused Start. See
-[scoped evidence](verification/P-053-archive-children.md). Actual ordinary parent
+scoped evidence (local `verification/P-053-archive-children.md`). Actual ordinary parent
 WebView/reader retirement/native IDLE before the real child and exact offline
 recovery after Stop/recreation passed on API30. The later7-case local adverse class
 also passed pending Cancel/pause/recreate/close, controlled launch failure, actual
@@ -117,9 +117,9 @@ and API36/WebView133, with controlled adapters and actual WebViews. Those adjace
 checks do not establish native Tor/I2P transport. The host fixture can explicitly
 reuse bounded public peer records through its existing initialized-netDb branch;
 this copies no Android identity/state and changes no Android bootstrap policy.
-See [debugger evidence](verification/P-053-debugger-resource-gate.md); full independent
+See debugger evidence (local `verification/P-053-debugger-resource-gate.md`); full independent
 review and local integration remain gates.
-The [product specification](SPEC.md) defines intended behavior; [design notes](design/README.md)
+The [product specification](SPEC.md) defines intended behavior; design notes (local `design/README.md`)
 describe proposed changes. Existing defects described here do not override that contract.
 
 ## URL cleaning (the core)
@@ -143,13 +143,13 @@ normalizes host case and a trailing DNS dot, and matches listed domains or their
 dot-delimited subdomains. Country variants are bundled offline, never inferred
 from a provider label or public suffix. Malformed/partial/non-HTTP input does not
 activate a default; source syntax is not rewritten. See the
-[domain evidence and extension rules](design/cleaning.md#known-site-query-defaults-p-011).
+domain evidence and extension rules (local `design/cleaning.md#known-site-query-defaults-p-011`).
 
 Ordinary fragments stay untouched. `FragmentQueryRules` explicitly recognizes flat
 `#name=value&…` fragments on `novinky.cz` and its subdomains, matching the actual
 HTTP(S) host. These occurrences can be toggled but always rebuild after `#`.
 Unknown hosts and route-style fragments stay opaque. See
-[the cleaning design](design/cleaning.md) for exact recognition and extension rules.
+the cleaning design (local `design/cleaning.md`) for exact recognition and extension rules.
 
 The editor and clipboard route both call the shared rebuilder. OpenLinkActivity
 forwards to the editor; its unused duplicate fast-clean/rebuild methods were removed.
@@ -172,7 +172,7 @@ occurrence and the current selections. The input fields do not save redundant
 framework text snapshots. The decoder accepts earlier full-string and array
 drafts. This reduces parcel size without imposing a size limit. Arbitrary
 unrelated large source and output edits can still exceed Android transaction
-budgets. See [P-040](plan/tickets/P-040-cleaning-explanations-undo.md).
+budgets. See P-040 (local `plan/tickets/P-040-cleaning-explanations-undo.md`).
 
 `CleaningRowsLayout` keeps the existing editor ScrollView, header and skin-specific
 row layouts while constructing parameter rows near the viewport or as keyboard and
@@ -307,10 +307,10 @@ P-049's approved onion contract is implemented. The reviewed foundation
 (`ViewerDestination`, `NativeRouteBroker`, `NativeRouteConnector`,
 `NativeRouteIdentity` and preconnection redirect admission) now has production
 entry/viewer callers in the working tree. The coupled route/archive/UI change is
-covered by the bounded [independent integration review](verification/P-049-integration-review/report.md),
+covered by the bounded independent integration review (local `verification/P-049-integration-review/report.md`),
 including subsequent fresh-emulator evidence and minimum-API refusal checks.
 Earlier contaminated runs remain historical failures in
-[P-049](plan/tickets/P-049-public-onion-routing.md). The review records source and
+P-049 (local `plan/tickets/P-049-public-onion-routing.md`). The review records source and
 provider limits; it does not approve the unresolved P-050 popup capture gap or
 establish DNS/Safe Browsing containment.
 
@@ -445,7 +445,7 @@ establish DNS/Safe Browsing containment.
   The Nym destination relay accepts TLS openings on the admitted public
   host and port. WebView and OkHttp still verify the server name and certificate.
   SDK certificate-revocation fetches operate independently of the viewer broker.
-  The [release qualification record](verification/P-063-nym-release-qualification.md)
+  The release qualification record (local `verification/P-063-nym-release-qualification.md`)
   records the runtime admission rules, directly exercised cells and optional
   provider exclusions. `NymReleaseAdmission` admits ordinary non-debuggable
   Android 11+ (API 30+) builds across all supported app ABIs (`arm64-v8a`,
@@ -567,7 +567,7 @@ establish DNS/Safe Browsing containment.
   Requests using `context://` or `file://` return null for platform local/archive handling,
   bypassing the parent client's request logger.
   This design is not proof that every kind of WebView traffic is intercepted.
-  [P-007's API 36/WebView 133 investigation](verification/P-007-tor-coverage.md)
+  P-007's API 36/WebView 133 investigation (local `verification/P-007-tor-coverage.md`)
   observed proxied document/resources/frame/XHR/redirect traffic, but native
   WebSocket and worker-registration direct TCP attempts and direct WebRTC STUN,
   including after controlled Tor failure. A test-only browser SOCKS override
@@ -597,7 +597,7 @@ establish DNS/Safe Browsing containment.
   browser's clone): wrapped `FormData` `append`/`set`/`delete` calls during dispatch
   update it, later edits do not, and a change through an unobserved route fails capture.
   UTF-16 documents and labels submit UTF-8, as HTML requires. Under ISO-2022-JP, ESC/SO/SI
-  are sent as `&#65533;`, matching that encoder's error handling ([P-027](plan/tickets/P-027-legacy-control-chars.md)).
+  are sent as `&#65533;`, matching that encoder's error handling (P-027 (local `plan/tickets/P-027-legacy-control-chars.md`)).
   The candidate preserves UTF-8 URL-encoded/text/plain and byte-identical ASCII
   legacy forms, including charset-list selection. General non-ASCII legacy/file
   preservation remains unverified; this description does not approve a capability
@@ -608,7 +608,7 @@ establish DNS/Safe Browsing containment.
   This uses inspector 1.1.4's native backups and recorder hooks; upgrades require
   source and real-wire checks. It is request fidelity, not a network security boundary
   against native mechanisms or hostile script bypass. See
-  [P-026](plan/tickets/P-026-body-capture.md).
+  P-026 (local `plan/tickets/P-026-body-capture.md`).
 - **Tor viewer containment (P-028, P-049).** Every online Tor viewer holds a
   `NativeFormProxyCoordinator` fixed policy-broker lease before navigation. The
   broker admits native browser TCP such as WebSockets and workers to the current
@@ -658,19 +658,19 @@ establish DNS/Safe Browsing containment.
   investigation measured no direct TCP and 0 UDP on 11 WebRTC escape probes in a
   scripts-on Tor viewer; CSP `webrtc 'block'` was not enforced. WebRTC removal is a
   page-level control, not a UDP guarantee. The override uses `socks://` (SOCKS5 at
-  the fixtures). [P-041](verification/P-041-tor-privacy-measurements.md) measured
+  the fixtures). P-041 (local `verification/P-041-tor-privacy-measurements.md`) measured
   successful native WebSocket and active service-worker exchanges through that
   route, and domain-address SOCKS delivery for the tested native destinations.
   Manual page DNS-prefetch nevertheless emitted direct system-resolver A/AAAA
   questions with Tor ready and unavailable. Static hints also leaked with scripts
   off; an off DNS-prefetch response header did not contain the measured static or
-  dynamic hints. The [P-049 special-suffix measurement](verification/P-049-special-suffix-dns.md)
+  dynamic hints. The P-049 special-suffix measurement (local `verification/P-049-special-suffix-dns.md`)
   on WebView 154 also observed ordinary resolver A/AAAA questions for synthetic
   onion and I2P static/dynamic hints with Tor selected, including scripts off.
   It used a controlled SOCKS route, not a native Tor circuit. Safe Browsing detected the official
   test threat on both routes; its Google/system-service lookup route remains
   unattributed. Other unmeasured native/DNS paths remain unverified, outside
-  SPEC B-2's TCP requirement. See [P-028](plan/tickets/P-028-tor-containment.md).
+  SPEC B-2's TCP requirement. See P-028 (local `plan/tickets/P-028-tor-containment.md`).
 - **Scripts-off native forms (P-026, SPEC B-3).** No script can capture a body with
   JavaScript off, so after explicit per-viewer consent an uncaptured scripts-off POST
   is returned to WebView (`null`) and the browser sends the original body. The viewer
@@ -835,8 +835,8 @@ paths. The first exchange preserves WebView's supplied header; redirect response
 policies constrain subsequent headers without restoring information already removed.
 Until an explicit redirect policy is known, follow-ups preserve existing forwarding;
 the source document policy is unavailable and no additional default is inferred. This changes wire headers, not the renderer's URL/origin or DOM referrer.
-See [P-022](plan/tickets/P-022-redirect-referrer.md) for validation and limits.
-See [P-014](plan/tickets/P-014-session-cookies.md) for implementation evidence and
+See P-022 (local `plan/tickets/P-022-redirect-referrer.md`) for validation and limits.
+See P-014 (local `plan/tickets/P-014-session-cookies.md`) for implementation evidence and
 cookie-store timeout/replacement limits (one already-submitted native write can
 finish after timeout; no request replay follows). URL matching is not full browser SameSite,
 partitioned, third-party or fetch-credentials policy.
@@ -880,7 +880,7 @@ implicit VIEW that can resolve back to pURL when pURL is default. The chooser us
 alternate intents so more than three browsers remain selectable. If no external
 browser is available or launch fails, the existing explicit in-app viewer fallback
 is used; cancelling a chooser starts no fallback. No external browser preference is persisted here.
-See [P-056](plan/tickets/P-056-default-browser.md) for scoped validation and remaining gates.
+See P-056 (local `plan/tickets/P-056-default-browser.md`) for scoped validation and remaining gates.
 The Cleaning result groups **Web**, **Tor**, **Nym**, and **Browser** under
 **Visit** in both Clear and Zorro. Each command uses the exact current edited
 output. Web pins Direct in the in-app viewer, and Tor pins Tor. Nym uses the
@@ -897,15 +897,15 @@ address or I2P for an eepsite, the Cleaning result shows only the required
 command and uses its existing viewer, confirmation, and admission rules.
 The shared dispatcher also classifies these destinations before any external
 launch. Entry, rendering, and recreation grant no browser launch or request
-authority. See [P-067](plan/tickets/P-067-cleaning-composition.md).
+authority. See P-067 (local `plan/tickets/P-067-cleaning-composition.md`).
 
 P-056 is integrated into local main; see its
-[local integration record](verification/P-056-local-integration.md). Builds, test-source compilation,
+local integration record (local `verification/P-056-local-integration.md`). Builds, test-source compilation,
 focused host tests and lint have passed within the
-[host validation scope](verification/P-056-host-validation.md). Actual Android
+host validation scope (local `verification/P-056-host-validation.md`). Actual Android
 browser-role/chooser/exact external handoff and cancellation checks passed on
 API30/API36 with owned offline receivers; see the
-[offline record](verification/P-056-offline-verification.md). Native compact/wide
+offline record (local `verification/P-056-offline-verification.md`). Native compact/wide
 normal/200% keyboard/IME/node checks also passed, with the
 API30 disposable-guest font-cleanup qualification retained. The verified
 permission-eligibility correction passed29 host cases and both API30/API36 native
@@ -920,7 +920,7 @@ uses bounded internal-session lookup/connect and exact destination/port admissio
 charged until its worker retires, including a revoked acquisition that returns late.
 These classes alone do not enable I2P Visit or a router controller. The coupled
 controller/private-worker/viewer integration and its scoped functional evidence are
-tracked in [the production acceptance index](verification/P-046-production-i2p-review/acceptance-evidence.md).
+tracked in the production acceptance index (local `verification/P-046-production-i2p-review/acceptance-evidence.md`).
 
 `I2pOwnedSession` now owns the internal manager behind the connector factory. It
 pins protocol/idle options, permits one initial connect, resets late streams and
@@ -1020,7 +1020,7 @@ system-resolver DNS hints with scripts off and on, with positive Direct/resolver
 controls. The localized persistent notice describes this measured limitation;
 the current session's DNS status remains Not tested. This does not establish
 containment or other-provider coverage. See
-[the scoped observation](verification/P-046-production-i2p-review/dns-observations.md).
+the scoped observation (local `verification/P-046-production-i2p-review/dns-observations.md`).
 After a real stop closes its routing owner, the returning viewer retains only a
 read-only reference to that generation's controller snapshot for the retirement
 status and specific cause. Activity-local refresh stops with visibility or completed
@@ -1112,7 +1112,7 @@ production Start/Visit and earlier intermittent data stress failures remain open
   global Tor preference on; `TorController.hasStarted` is an existing-owner startup
   observation, not readiness or permission to restart. Current native lease and
   route checks still govern every request. Device verification is recorded in P-053.
-  See [D-2](SPEC.md#d-2-bookmark-editing) and [P-037](plan/tickets/P-037-bookmark-editing.md).
+  See [D-2](SPEC.md#d-2-bookmark-editing) and P-037 (local `plan/tickets/P-037-bookmark-editing.md`).
   The address-book transfer button launches non-exported `BookmarkTransferActivity`.
   `BookmarkTransferCoordinator` owns one no-queue background worker, application
   context, immutable bounded stage/DTOs, session token, selection and terminal state;
@@ -1130,7 +1130,7 @@ production Start/Visit and earlier intermittent data stress failures remain open
   Schema remains 1 and manual edit timestamp behavior is unchanged. See
   [D-3](SPEC.md#d-3-local-bookmark-export-and-import),
   [format/bounds/provider limits](bookmark-transfer-format.md) and
-  [P-039](plan/tickets/P-039-bookmark-transfer.md).
+  P-039 (local `plan/tickets/P-039-bookmark-transfer.md`).
 - **Browsing and language** use one private `browsing-v1` record through
   `SharedPreferencesUtils`. On first use, migrate the legacy SharedPreferences values.
   A serial worker writes changes. Readers see the confirmed snapshot until the synced
@@ -1208,11 +1208,11 @@ HTML select picker windows without supported public pre-display control. The
 four-locale Settings explanation warns that website selection menus may remain
 visible in captures. Activity/page and app-controlled dialog protection remain
 required. Full P-050 acceptance remains pending the
-[current evidence map](verification/P-050-acceptance-map.md); Activity protection
+current evidence map (local `verification/P-050-acceptance-map.md`); Activity protection
 does not establish native-picker coverage. Other recording/recents/accessibility checks retain their recorded
 scopes and limitations. See the accepted
 [U-2 contract](SPEC.md#u-2-screen-capture-protection) and
-[P-050 verification plan](plan/tickets/P-050-screen-capture-protection.md).
+P-050 verification plan (local `plan/tickets/P-050-screen-capture-protection.md`).
 
 `model.OwnedContentLedger`, `OwnedContentStore`, `OwnedContentJournal` and
 `AndroidOwnedContentFiles` provide the shared owned store. The private-library
@@ -1296,7 +1296,7 @@ retirement or an actual kernel reboot. Fresh-context reviewer
 `/root/ordinary_transfer_integration_review` (`gpt-6-astra`, high effort,
 `fork_turns=none`) returned APPROVE for this bounded prerequisite scope. The exact
 report, source identities, raw evidence and remaining gates are recorded in
-[P-051](plan/tickets/P-051-live-transfer-feasibility.md#ordinary-transfer-only-integration-accepted--2026-10-15).
+P-051 (local `plan/tickets/P-051-live-transfer-feasibility.md#ordinary-transfer-only-integration-accepted--2026-10-15`).
 That earlier prerequisite acceptance did not enable Send/Receive; the current
 product composition is described under Live sharing below.
 
@@ -1456,7 +1456,7 @@ Both classes disclose **Not scanned** and their distinct sensitivity limits. Fut
 optional scanning has only a narrow interface, with no production provider.
 P-047 remains deferred; live delivery is integrated separately under P-051.
 See [SPEC D-4](SPEC.md#d-4-owned-private-content-and-explicit-local-library) and
-[P-048](plan/tickets/P-048-selected-post-and-library.md) for completion/review status.
+P-048 (local `plan/tickets/P-048-selected-post-and-library.md`) for completion/review status.
 
 ### Archive storage profiles (S1)
 
@@ -1697,8 +1697,8 @@ The separately packaged `viewerLab` module is included only with
 `-PpurlViewerLab=true`. It compares adapter, app-local CDP and bundled GeckoView
 inspection against synthetic loopback fixtures; it is not used by any production
 screen. Its diagnostic controls and native cookie policies do not amend the product
-contract. See [design](design/viewer-lab.md) and
-[P-018 evidence](verification/P-018-viewer-lab.md) before drawing conclusions.
+contract. See design (local `design/viewer-lab.md`) and
+P-018 evidence (local `verification/P-018-viewer-lab.md`) before drawing conclusions.
 
 ## Bounded redirect delivery (P-025)
 
@@ -1808,8 +1808,8 @@ through destination flush/close and scrubs copy buffers after closure.
 Scanning remains optional/deferred (P-047), with **Not scanned** disclosed.
 
 The P-060 implementation and validation status are recorded in
-[the slice record](slices/P-060-general-file-transfer.md). Earlier independent review and runtime evidence are recorded in
-[P-051](plan/tickets/P-051-live-transfer-feasibility.md). The existing resource-aware
+the slice record (local `slices/P-060-general-file-transfer.md`). Earlier independent review and runtime evidence are recorded in
+P-051 (local `plan/tickets/P-051-live-transfer-feasibility.md`). The existing resource-aware
 `--live-delivery` runner uses an explicit synthetic Linux counterpart built from the
 same pinned file-v1 dependency, only during the selected ordinary-package UI tests.
 Codes travel through private pipes and transient app-cache controls; only synthetic
@@ -2018,7 +2018,7 @@ follow-ups have independent bounded Astra/high APPROVE verdicts; their earlier
 failed tests and review history remain recorded. No network testing or universal
 AAA/all-device claim follows; C01 remains explicitly deferred.
 
-The [local integration record](verification/P-054-local-integration.md) identifies
+The local integration record (local `verification/P-054-local-integration.md`) identifies
 the reviewed source and canonical verification. Unfinished P-056 browser changes
 are preserved byte-for-byte in a separate checkpoint/worktree; they are not part
 of this P-054 production tree. Later P-056 integration must retain both skins and

@@ -1,7 +1,7 @@
 # P-046 first offline cell
 
 Opt-in offline diagnostic, prepared2026-10-08. Actual build/runtime outcomes and
-remaining gates are recorded in [P-046](../../../docs/plan/tickets/P-046-embedded-i2p-feasibility.md).
+remaining gates are recorded in P-046 (local `../../../docs/plan/tickets/P-046-embedded-i2p-feasibility.md`).
 Ignored `.scratch/P-046-runtime-1/source-and-jar-receipts.json` records the source
 packet and four binary receipts. Jar inventories were read as ZIP/class bytes;
 javap was used only for public API signatures. No public bootstrap or hidden-site

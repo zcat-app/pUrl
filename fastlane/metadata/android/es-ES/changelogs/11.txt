@@ -1,0 +1,8 @@
+pURL 2.1.0
+• Elige un enlace de un mensaje compartido.
+• Conserva las marcas de tiempo y listas de YouTube y las búsquedas de Google Maps al limpiar enlaces.
+• La ruta elegida se mantiene al editar el enlace en Inicio.
+• Elige un proveedor DNS para visitas directas y con Nym.
+• Borra la búsqueda con un toque y revisa los enlaces demasiado largos antes de exportar.
+• Envía y recibe archivos desde Inicio.
+• La navegación de Ajustes se mantiene en su sitio con texto grande.

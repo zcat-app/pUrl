@@ -66,7 +66,7 @@ privacy-oriented viewer with optional Tor routing, JavaScript controls, request
 inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
 
 - [docs/SPEC.md](docs/SPEC.md) defines the baseline product contract. Read its
-  relevant requirements before behavior changes. [docs/design/](docs/design/README.md)
+  relevant requirements before behavior changes. docs/design/ (local `docs/design/README.md`)
   holds proposed approaches and open decisions; proposals are not accepted behavior.
 - **Spec changes require the user's explicit approval.** Do not create, edit,
   replace, or delete product-spec content without approval for the proposed change.
@@ -77,17 +77,17 @@ inspection, and MHT archiving. Package: `crypto.crab.app.purl`.
   intent routing, browsing/Tor, persistence, or localization. It includes the screen map.
 - See the [dependency upgrade guide](docs/process/dependency-upgrade.md) for the
   Tor Android, embedded Nym and Magic Wormhole pins, build inputs and validation.
-- [docs/HANDOFF.md](docs/HANDOFF.md) is a dated session record with findings and
+- `docs/HANDOFF.md` (local) is a dated session record with findings and
   proposals. Consult it for related follow-up work; recheck its Git state, test
   results, and hypotheses. Its historical workflow proposal is superseded by
   [docs/process/workflow.md](docs/process/workflow.md).
-- [docs/plan/README.md](docs/plan/README.md) indexes candidate improvements. Use the
+- `docs/plan/README.md` (local) indexes candidate improvements. Use the
   workflow and [ticket template](docs/process/ticket-template.md) for selected work;
   the candidate list does not authorize implementation by itself.
 - Follow [Review scope](#review-scope) and the local
   [reviewer procedure](docs/process/reviewer-prompt.md) when available.
   The rules below apply even in worktrees without local process notes.
-- [docs/agents/COMPARISON.md](docs/agents/COMPARISON.md) explains how this guide
+- `docs/agents/COMPARISON.md` (local) explains how this guide
   combines repository initialization with the previous Claude guide. Its input
   snapshots are historical evidence, not additional instruction sources.
 
@@ -538,23 +538,23 @@ This is not broad product coverage.
 - Preserve WebView request interception through OkHttp and request-body support
   from the request-inspector dependency. Do not assume it intercepts all possible
   WebView traffic; local archive paths and upstream limitations need care.
-  [P-007 measurements](docs/verification/P-007-tor-coverage.md) found native
+  P-007 measurements (local `docs/verification/P-007-tor-coverage.md`) found native
   WebSocket/worker direct TCP attempts and WebRTC direct STUN with Tor selected,
-  including unavailable-Tor state. [P-028](docs/plan/tickets/P-028-tor-containment.md)
+  including unavailable-Tor state. P-028 (local `docs/plan/tickets/P-028-tor-containment.md`)
   introduced native route containment and document-start WebRTC removal. The
-  explicitly approved [P-049 contract](docs/plan/tickets/P-049-public-onion-routing.md)
+  explicitly approved P-049 contract (local `docs/plan/tickets/P-049-public-onion-routing.md`)
   now requires matching native leases for every online Direct/Tor renderer;
   local imported snapshots acquire no online lease and do not start Tor. The coupled
   production integration is still under runtime verification and independent review.
   Keep recoverable refusal, no direct fallback and document-start WebRTC removal
   (scripts stay off without that support). Tor scripts wait for the
   route and never start in a document committed with scripts off. Preserve these; the
-  WebRTC removal is page-level. [P-041 measurements](docs/verification/P-041-tor-privacy-measurements.md)
+  WebRTC removal is page-level. P-041 measurements (local `docs/verification/P-041-tor-privacy-measurements.md`)
   confirmed direct system-resolver DNS from manual page DNS-prefetch with Tor ready
   and unavailable; static hints also leaked with scripts off, and an off response
   header did not contain either measured hint mechanism. The measured native
   destination paths delivered hostnames through SOCKS; this does not contain every
-  DNS mechanism. [P-049 special-suffix measurements](docs/verification/P-049-special-suffix-dns.md)
+  DNS mechanism. P-049 special-suffix measurements (local `docs/verification/P-049-special-suffix-dns.md`)
   on WebView 154 observed ordinary resolver A/AAAA questions for synthetic onion
   and I2P hints with Tor selected, including scripts off, using a controlled SOCKS
   fixture rather than a native circuit. Safe Browsing threat detection
@@ -694,10 +694,10 @@ policy are separate follow-up decisions; this setup does not select them.
 `viewerLab/` is a separate, opt-in diagnostic application (`-PpurlViewerLab=true`).
 It is not a production viewer replacement. Use `scripts/test-local.sh --viewer-lab`
 for bounded non-debuggable lab instrumentation; see
-[P-018](docs/plan/tickets/P-018-viewer-lab.md) and
-[P-019](docs/plan/tickets/P-019-cdp-gates.md), and
-[P-020](docs/plan/tickets/P-020-gecko-gates.md), and
-[P-021](docs/plan/tickets/P-021-purl-fit.md). The suite includes comparison, CDP, Gecko and pURL-fit
+P-018 (local `docs/plan/tickets/P-018-viewer-lab.md`) and
+P-019 (local `docs/plan/tickets/P-019-cdp-gates.md`), and
+P-020 (local `docs/plan/tickets/P-020-gecko-gates.md`), and
+P-021 (local `docs/plan/tickets/P-021-purl-fit.md`). The suite includes comparison, CDP, Gecko and pURL-fit
 feasibility probes, including expected negative privacy observations. It has English synthetic
 fixture/diagnostic UI, no production locale/preferences/data dependency, and local
 debug-key signing only. Keep investigations tied to pURL feature preservation and maintenance decisions;

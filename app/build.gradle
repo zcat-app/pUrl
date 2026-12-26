@@ -36,8 +36,8 @@ android {
         applicationId "crypto.crab.app.purl"
         minSdk 30
         targetSdk 36
-        versionCode 10
-        versionName "2.0.0"
+        versionCode 11
+        versionName "2.1.0"
         buildConfigField 'String', 'I2P_RUNTIME_VERSION', '"' + i2pRuntimeVersion + '"'
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

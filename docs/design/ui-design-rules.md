@@ -274,11 +274,11 @@ Snapshot date: 2026-11-13. The following entries preserve the scoped disposition
 
 Tracked original inputs are historical design anchors. Later explicit approvals govern their specific changes. Local evidence under .scratch preserves reports and prepared or rejected revisions; it is unavailable in a fresh public clone and grants no new approval. Historical Home/walkthrough branch status describes the inspected 2026-11-13 snapshot. The Cleaning section records the later 2026-11-14 approvals and verified lessons; it does not establish runtime or integration completion. Recheck the active SPEC and later decisions before implementation.
 
-- [Selected presentation inputs](P-054/README.md)
-- [Clear design](P-054/option-b-clear-cards/DESIGN.md)
-- [Zorro design](P-054/option-e-zorro/DESIGN.md)
-- [Approved editor D-2 amendment](P-054/screen-reviews/editor-approved-d2-amendment-handoff.md)
-- [Tracked Trusted names controls](../verification/P-054-trusted-names-controls.md)
+- Selected presentation inputs (local `P-054/README.md`)
+- Clear design (local `P-054/option-b-clear-cards/DESIGN.md`)
+- Zorro design (local `P-054/option-e-zorro/DESIGN.md`)
+- Approved editor D-2 amendment (local `P-054/screen-reviews/editor-approved-d2-amendment-handoff.md`)
+- Tracked Trusted names controls (local `../verification/P-054-trusted-names-controls.md`)
 - [Canonical U-3.6](../SPEC.md)
 
 

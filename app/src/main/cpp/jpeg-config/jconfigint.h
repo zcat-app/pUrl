@@ -1,10 +1,10 @@
 /* Deterministic scalar Clang/GCC configuration, independent of workstation paths. */
-#define BUILD "purl-source-3.1.4.1"
+#define BUILD "purl-source-3.2.2"
 #define HIDDEN __attribute__((visibility("hidden")))
 #define INLINE __inline__ __attribute__((always_inline))
 #define THREAD_LOCAL __thread
 #define PACKAGE_NAME "libjpeg-turbo"
-#define VERSION "3.1.4.1"
+#define VERSION "3.2.2"
 #define SIZEOF_SIZE_T __SIZEOF_SIZE_T__
 #define HAVE_BUILTIN_CTZL 1
 #if defined(__has_attribute) && __has_attribute(fallthrough)

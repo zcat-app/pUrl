@@ -392,6 +392,40 @@ public final class NymBrowsingDeviceTest {
         }
     }
 
+    @Test public void liveCatalogGatewayRequiresExactEntryAndRetiresAfterLoad() throws Exception {
+        final var args = InstrumentationRegistry.getArguments();
+        Assume.assumeTrue("Explicit live Nym gateway check required",
+                "true".equals(args.getString("purlNymLiveEntry")));
+        final var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertEquals(PACKAGE, context.getPackageName());
+        assertNull(NymEntryPicker.savedGateway(context));
+        final var profile = NymRequesterPolicy.PRODUCTION.select(NymRequesterPolicy.Resolver.QUAD9_SECURE);
+        assertNotNull(profile);
+        final var rows = NymEntryCatalog.fetch(context).get(90, java.util.concurrent.TimeUnit.SECONDS);
+        assertFalse("Expected a live Nym gateway directory", rows.isEmpty());
+        final int index = Integer.parseInt(args.getString("purlNymEntryIndex", "0"));
+        final var entry = rows.get(index);
+        assertEquals(entry, NymEntryCatalog.recentGateway(entry.identity()));
+        stage("LIVE_DIRECTORY_ROWS_" + rows.size() + "_SELECTED_INDEX_" + index);
+        final var prefs = crypto.crab.app.purl.utils.SharedPreferencesUtils.getSharedPreferences(context);
+        try {
+            assertTrue(prefs.edit().putString("APP_NYM_DEFAULT_GATEWAY", entry.identity()).commit());
+            assertEquals(entry.identity(), NymEntryPicker.savedGateway(context));
+            try (var scenario = ActivityScenario.<NymVisitActivity>launch(RequestUtils.nymViewerIntent(context, URL));
+                 var cleanup = BoundedActivityAction.finishBeforeClose(scenario)) {
+                startReady(scenario, profile);
+                BoundedActivityAction.onActivity(scenario, activity ->
+                        assertEquals(entry.identity(), readField(NymVisitController.class,
+                                controller(activity), "exactGateway", String.class)));
+                loadPublicPage(scenario);
+                stopLoaded(scenario);
+                stage("EXACT_GATEWAY_HTTPS_LOADED_STOPPED");
+            }
+        } finally {
+            assertTrue(prefs.edit().remove("APP_NYM_DEFAULT_GATEWAY").commit());
+        }
+    }
+
     @Test public void packagedNativeRefusesMalformedRequesterWithoutOpeningListener() {
         Assume.assumeTrue("Explicit isolated native refusal check required", "true".equals(
                 InstrumentationRegistry.getArguments().getString("purlNymNativeRefusal")));

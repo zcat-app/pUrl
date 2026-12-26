@@ -12,6 +12,6 @@ pixel conversion; it grants no scanner result or separate publication receipt.
 The no-backing-store manager fails rather than creating a temporary file. The
 32 MiB codec limit remains inside the original precharged raster workspace.
 
-Keep LICENSE.md and README.ijg with redistributions. The production APK includes
-these notices in assets/licenses/libjpeg-turbo.txt. This dependency does not select
+Keep LICENSE.md and README.ijg with redistributions. The companion licence archive includes
+these notices in licenses/libjpeg-turbo.txt. This dependency does not select
 a license for pURL itself. See P-048 and its workflow verification record.

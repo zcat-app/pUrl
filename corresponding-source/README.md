@@ -49,6 +49,13 @@ The published `ed25519-consensus` 2.1.0 manifest declares MIT OR Apache-2.0.
 The licence companion provides the [Apache-2.0 option and original declaration](../licenses/Nym-ARM64/ed25519-consensus-2.1.0/README.md).
 The unchanged crate remains in the corresponding-source attachment.
 
+The [attachment record](attachment.json) pins the separate corresponding-source
+ZIP. Its I2P subset includes the upstream core, router, streaming and
+ministreaming sources, build files and licences. The tagged pURL tree supplies
+the derivative patches and relocation procedure. The Android dependency
+index retains the 2.0.0 unsigned digest as historical evidence. The release
+ledger records the actual 2.1.0 APK digest separately.
+
 Before distribution, verify the I2P derivative, Tor build inputs, Nym
 locked crates and Android and Java archives against the final APK and the
 release checksums. The [release checklist](../docs/process/releasing.md)

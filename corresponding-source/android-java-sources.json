@@ -1,7 +1,7 @@
 {
   "scope": "Exact releaseRuntimeClasspath and coreLibraryDesugaring resolution. Resolved inputs can include metadata or code that the APK shrinker discards.",
-  "verified_unsigned_apk_sha256": "a0b7d117432ec41aa8952b81fc1c9cdc287329b1d23a84c964a4d2280b55e3a2",
-  "corresponding_source_companion": "purl-2.0.0-corresponding-source.zip",
+  "historical_2_0_0_unsigned_apk_sha256": "a0b7d117432ec41aa8952b81fc1c9cdc287329b1d23a84c964a4d2280b55e3a2",
+  "corresponding_source_companion": "purl-2.1.0-corresponding-source.zip",
   "configuration_counts": {
     "releaseRuntimeClasspath": 103,
     "coreLibraryDesugaring": 2

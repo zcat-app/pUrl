@@ -46,6 +46,17 @@ against the paths and hashes in the [dependency index](../../corresponding-sourc
 Keep the original ARM64 notice attachment and include the crate-specific
 licence supplement from the release tree in the general licence archive.
 
+### Source companion for 2.1.0
+
+From the selected tree, run `python3 scripts/release-source.py INPUT_ZIP I2P_TARBALL OUTPUT_DIR`.
+Use the reviewed dependency archive with the matching Maven, Tor, Realm
+and Nym inputs and the original I2P tarball identified in the vendor receipt.
+The script checks the inputs and regenerates the source indexes and internal
+checksums. Compare the output with the [attachment record](../../corresponding-source/attachment.json).
+For dependency changes regenerate and review the record before freezing the
+release. Stage the versioned ZIP alongside `licences.zip` and the Nym notices.
+Check all three against the selected commit before signing.
+
 ## Establish the signing identity
 
 Obtain a trusted previously distributed APK and inspect its signature with SDK

@@ -21,11 +21,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import crypto.crab.app.purl.R;
 import crypto.crab.app.purl.ViewTapReadiness;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.matcher.RootMatchers.withDecorView;
-import static org.hamcrest.Matchers.sameInstance;
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 
 /** Offline picker checks. Supply an in-flight directory only while the UI subscribes. */
@@ -677,9 +672,7 @@ public final class NymEntryPickerDeviceTest {
 
     private static void tapAction(ActivityScenario<?> screen, android.app.Dialog dialog, String description) {
         // Inject through the focused Android window after the drag, with real event times.
-        ViewTapReadiness.await(screen, a -> dialog.findViewById(R.id.nym_exit_apply), description);
-        onView(withId(R.id.nym_exit_apply))
-                .inRoot(withDecorView(sameInstance(dialog.getWindow().getDecorView()))).perform(click());
+        ViewTapReadiness.tapOnce(screen, a -> dialog.findViewById(R.id.nym_exit_apply), description);
     }
 
     private static void tapView(android.view.View decor, android.view.View target) {

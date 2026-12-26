@@ -3,7 +3,10 @@ package crypto.crab.app.purl;
 import android.app.Activity;
 import android.graphics.Rect;
 import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.View;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.core.app.ActivityScenario;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -32,6 +35,36 @@ public final class ViewTapReadiness {
             SystemClock.sleep(25);
         } while (SystemClock.uptimeMillis() < deadline);
         throw new AssertionError(description + " did not settle: " + latest.get());
+    }
+
+    /** Fail on a rejected press or release instead of silently injecting another tap. */
+    public static <A extends Activity> void tapOnce(ActivityScenario<A> scenario,
+            Function<A, View> target, String description) {
+        final View settled = await(scenario, target, description);
+        final var center = new float[2];
+        BoundedActivityAction.onActivity(scenario, activity -> {
+            final var current = observe(target.apply(activity));
+            if (current.target() != settled || !current.ready()) {
+                throw new AssertionError(description + " lost its touch target");
+            }
+            center[0] = current.screen().exactCenterX();
+            center[1] = current.screen().exactCenterY();
+        });
+        final var instrumentation = InstrumentationRegistry.getInstrumentation();
+        final var automation = instrumentation.getUiAutomation();
+        final long down = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            final var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, center[0], center[1], 0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            try {
+                if (!automation.injectInputEvent(event, true)) {
+                    throw new AssertionError(description + " rejected " + MotionEvent.actionToString(action));
+                }
+            } finally {
+                event.recycle();
+            }
+        }
+        instrumentation.waitForIdleSync();
     }
 
     private static Observation observe(View target) {

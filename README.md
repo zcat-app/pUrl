@@ -6,6 +6,12 @@
 
 ---
 
+## pURL 2.1.0 — AI slop for privacy!
+
+[![A woman winks and flashes a peace sign beside the pURL logo. Download the pURL 2.1.0 video.](docs/images/purl-2.1.0-video.jpg)](https://github.com/zcat-app/pUrl/releases/download/purl-v2.1.0/pURL-2.1.0.mp4)
+
+[Download the 101-second tour](https://github.com/zcat-app/pUrl/releases/download/purl-v2.1.0/pURL-2.1.0.mp4) · MP4 · 1080p · 179 MiB
+
 ## Preview
 
 | Clear cards — Home | Clear cards — Parameter cleaning | Clear cards — Tor viewer & details | Zorro (Night) — Home |
